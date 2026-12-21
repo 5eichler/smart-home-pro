@@ -13,7 +13,38 @@ type: custom:smart-home-pro-card
 title: Smart Home Pro
 ```
 
-## Neu in 1.8.0
+## Version 2.6.0
+- Neue Aktualisieren-Schaltfläche in der Kopfzeile lädt Bereiche, Geräte und Entitäten sowie Energie-, Wetter- und Kalenderdaten erneut aus Home Assistant. Lokale Dashboard-Einstellungen bleiben erhalten.
+- Raumkacheln sind kompakter; Raum-Icon und -Name stehen am oberen Rand der Kachel.
+- Übersichtspopups verwenden die lesbaren Namen und aktuellen Zustände der Home-Assistant-Entitäten.
+- Popups bleiben bei Klicks auf den Bildschirm geöffnet und schließen nur noch über das Schließen-Symbol.
+
+
+## Version 2.5.0
+- Raumkacheln sind kompakter; Raumnamen stehen neben dem Bereichs-Icon.
+- Hintergrundbilder für Netz, Haus und Batterie werden über stabile CSS-Pseudo-Elemente dargestellt; Fahrzeug-Hintergründe verwenden dieselbe flackerarme Technik.
+- Leistungswerte in W/kW werden ohne Minuszeichen angezeigt. Netz und Batterie erhalten abhängig von Bezug/Einspeisung bzw. Laden/Entladen eine grüne oder rote Hervorhebung.
+- Energieeinstellungen werden zusätzlich unter einem stabilen Backup-Schlüssel im Browser-localStorage gesichert und beim Laden wiederhergestellt.
+- Fehlende, unbekannte oder nicht verfügbare Entitätszustände lösen alle 60 Sekunden einen erneuten Abruf der Register aus.
+- NINA-Warnzustände werden anhand zusätzlicher Warnattribute und Statusvarianten erkannt.
+
+Hinweis: Browser-localStorage ist an Browser und HA-Adresse gebunden; es synchronisiert Einstellungen nicht zwischen verschiedenen Browsern/Geräten und kann gelöschte Website-Daten nicht wiederherstellen. Der automatische Wiederholungsabruf versucht, fehlende Zustände erneut einzulesen; er kann eine nicht erreichbare Integration oder einen dauerhaft nicht verfügbaren Sensor nicht reparieren.
+
+
+## Version 2.4.0
+- Kopfzeilen-Popups mit opakem Hintergrund; Kalendertermine (nächste 14 Tage) und 5-Tage-Wettervorhersage, sofern die entsprechenden Home-Assistant-Integrationen Daten liefern.
+- Raum-Popup-Kopfzeile zeigt die Summe verfügbarer Leistungssensoren und Energiesensoren.
+- Übersichtskacheln für Licht, Schalter sowie Türen/Fenster erhalten eigene Hintergrundbilder.
+- Energieansicht ohne Flusspfeile; Solar und Netz sind dauerhaft untereinander angeordnet.
+- Energie-Leistungssensoren lassen sich ausdrücklich auswählen; die automatische Auswahl ist entfernt. Sensorwahl und Vorzeichen bleiben lokal im Browser gespeichert.
+- Einzelgeräte zeigen Leistung und Energieverbrauch gemeinsam unter dem in Home Assistant konfigurierten Gerätenamen.
+- Fahrzeugseite startet leer. Fahrzeuge werden bewusst über die Geräteauswahl hinzugefügt und über Minus entfernt; pro ausgewähltem Home-Assistant-Gerät erscheint eine Kachel mit seinen Entitäten. Ein Klick auf eine Entität öffnet den Home-Assistant-Detaildialog.
+- Neues Fahrzeug-Hintergrundbild `smart-home-pro-assets/vehicle.webp`.
+
+Hinweis: Kalender- und Wetterdaten werden über die in Home Assistant eingerichteten Integrationen abgefragt. Für die Kalenderanzeige muss mindestens eine `calendar.*`-Entität vorhanden sein. Fahrzeugauswahl und Energiekonfiguration werden im localStorage des jeweiligen Browsers gespeichert.
+
+
+## Version 1.8.0
 - Energieflussdiagramm mit vier gleichwertigen Kacheln: Solar, Netz, Hausverbrauch und Batterie.
 - Gerade, gestrichelte Verbindungen mit animierter Bewegungsrichtung. Bei Netzbezug/Einspeisung und Batterieladung/-entladung wird die Richtung anhand des Vorzeichens des verfügbaren Leistungssensors umgekehrt.
 - Geräte-/Entitäten-Ausblendung liegt in einem eigenen Tab innerhalb der Einstellungen.
@@ -31,44 +62,3 @@ Die Energiequellen werden weiterhin schreibgeschützt aus Home Assistant (`energ
 Version 2.1.0: neue Kopfzeile mit cyanfarbenem Logo, Übersichts-Popups für Licht/Schalter/Kontakte, konfigurierbare Energie-Einzelgeräte sowie fünf neue Energie-Hintergrundbilder.
 
 
-## Neu in 2.4.0
-- Kopfzeilen-Popups mit opakem Hintergrund; Kalendertermine (nächste 14 Tage) und 5-Tage-Wettervorhersage, sofern die entsprechenden Home-Assistant-Integrationen Daten liefern.
-- Raum-Popup-Kopfzeile zeigt die Summe verfügbarer Leistungssensoren und Energiesensoren.
-- Übersichtskacheln für Licht, Schalter sowie Türen/Fenster erhalten eigene Hintergrundbilder.
-- Energieansicht ohne Flusspfeile; Solar und Netz sind dauerhaft untereinander angeordnet.
-- Energie-Leistungssensoren lassen sich ausdrücklich auswählen; die automatische Auswahl ist entfernt. Sensorwahl und Vorzeichen bleiben lokal im Browser gespeichert.
-- Einzelgeräte zeigen Leistung und Energieverbrauch gemeinsam unter dem in Home Assistant konfigurierten Gerätenamen.
-- Fahrzeugseite startet leer. Fahrzeuge werden bewusst über die Geräteauswahl hinzugefügt und über Minus entfernt; pro ausgewähltem Home-Assistant-Gerät erscheint eine Kachel mit seinen Entitäten. Ein Klick auf eine Entität öffnet den Home-Assistant-Detaildialog.
-- Neues Fahrzeug-Hintergrundbild `smart-home-pro-assets/vehicle.webp`.
-
-Hinweis: Kalender- und Wetterdaten werden über die in Home Assistant eingerichteten Integrationen abgefragt. Für die Kalenderanzeige muss mindestens eine `calendar.*`-Entität vorhanden sein. Fahrzeugauswahl und Energiekonfiguration werden im localStorage des jeweiligen Browsers gespeichert.
-
-
-## Version 2.4.0
-- Weather entity and NINA warning sensor selectable in settings.
-- Header highlights calendar events today/tomorrow and active NINA warnings.
-- Removed the unassigned menu item.
-- Room tiles show power/energy and can be reordered by drag and drop.
-- Room popups include window/door contact cards and grouped switch energy.
-- Energy view adds a summary section and removes room-consumption breakdown.
-- Individual energy devices support custom display names.
-- Vehicle cards show key vehicle metrics and provide an all-entities popup.
-- Dropdown controls open a custom selection popup.
-
-
-## Version 2.4.0
-- Added a climate overview tile with minimum and maximum current temperatures.
-- Overview popups for lights, switches and climate use the same device controls as room popups; contact popup uses dedicated contact cards.
-- Removed the energy flow autonomy/self-consumption badges and the Home Assistant energy configuration summary card.
-- Energy and vehicle views no longer rebuild on every Home Assistant state update, preventing background-image flicker.
-
-
-## Version 2.5.0
-- Raumkacheln sind kompakter; Raumnamen stehen neben dem Bereichs-Icon.
-- Hintergrundbilder für Netz, Haus und Batterie werden über stabile CSS-Pseudo-Elemente dargestellt; Fahrzeug-Hintergründe verwenden dieselbe flackerarme Technik.
-- Leistungswerte in W/kW werden ohne Minuszeichen angezeigt. Netz und Batterie erhalten abhängig von Bezug/Einspeisung bzw. Laden/Entladen eine grüne oder rote Hervorhebung.
-- Energieeinstellungen werden zusätzlich unter einem stabilen Backup-Schlüssel im Browser-localStorage gesichert und beim Laden wiederhergestellt.
-- Fehlende, unbekannte oder nicht verfügbare Entitätszustände lösen alle 60 Sekunden einen erneuten Abruf der Register aus.
-- NINA-Warnzustände werden anhand zusätzlicher Warnattribute und Statusvarianten erkannt.
-
-Hinweis: Browser-localStorage ist an Browser und HA-Adresse gebunden; es synchronisiert Einstellungen nicht zwischen verschiedenen Browsern/Geräten und kann gelöschte Website-Daten nicht wiederherstellen. Der automatische Wiederholungsabruf versucht, fehlende Zustände erneut einzulesen; er kann eine nicht erreichbare Integration oder einen dauerhaft nicht verfügbaren Sensor nicht reparieren.
