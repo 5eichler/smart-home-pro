@@ -1,4 +1,4 @@
-# Smart Home Pro – Version 2.6.4
+# Smart Home Pro – Version 2.6.5
 
 ## Installation
 1. Entpacke das ZIP-Paket.
@@ -21,7 +21,9 @@ title: Smart Home Pro
 - Auswahl-Popups bleiben bis zur Auswahl eines Items oder zum Klick auf das Schließen-Symbol geöffnet.
 - Widgets im Energiefluss sind schmaler; animierte gestrichelte Verbindungen zeigen den Energiefluss abhängig von Leistung und Vorzeichen, auch im mobilen Layout.
 - Die Widgets im Energiefluss sind kompakter und etwa halb so hoch wie zuvor.
-- Zusätzliche Leistungssensoren können direkt unter dem Energiefluss per Auswahl und Plus-Button hinzugefügt und wieder entfernt werden.
+- Zusätzliche Leistungssensoren können direkt unter dem Energiefluss per Plus-Icon und Popup-Auswahl hinzugefügt und wieder entfernt werden.
+- Die Energie-Zusammenfassungen lassen sich einzeln auf Aktuell, Tag, Monat oder Jahr umstellen. Zeiträume verwenden Home-Assistant-Langzeitstatistiken; Energiewerte werden in kWh angezeigt.
+- Leistungssensoren und Fahrzeuge werden über ein Plus-Icon hinzugefügt; nach der Auswahl im Popup wird das Element direkt übernommen.
 
 ## Version 2.6.0
 - Neue Aktualisieren-Schaltfläche in der Kopfzeile lädt Bereiche, Geräte und Entitäten sowie Wetter- und Kalenderdaten erneut aus Home Assistant. Lokale Dashboard-Einstellungen bleiben erhalten.

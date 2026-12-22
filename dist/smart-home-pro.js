@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "2.6.4";
+const CARD_VERSION = "2.6.5";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -70,7 +70,6 @@ class SmartHomeProCard extends HTMLElement {
     this._headerDataLoaded = false;
     this._vehicleStorageKey = "smart-home-pro-vehicles-v1";
     try { this._vehicleDeviceIds = new Set(JSON.parse(this._readPersistentValue(this._vehicleStorageKey) || "[]")); } catch(e) { this._vehicleDeviceIds = new Set(); }
-    this._vehicleAddDevice = "";
     this._page = "home";
     this._energyConfigStorageKey = "smart-home-pro-energy-entity-config-v1";
     this._energyConfigBackupKey = "smart-home-pro-energy-config-backup";
@@ -88,7 +87,17 @@ class SmartHomeProCard extends HTMLElement {
     } catch(e) {}
     this._energyDeviceStorageKey = "smart-home-pro-energy-devices-v1";
     this._energyDisplayIds = new Set();
-    this._energyDeviceAddId = "";
+    this._energySummaryPeriodStorageKey = "smart-home-pro-energy-summary-periods-v1";
+    this._energySummaryPeriods = { solar: "current", home: "current", grid: "current", battery: "current", autarky: "current", wallbox: "current" };
+    try {
+      const savedPeriods = JSON.parse(this._readPersistentValue(this._energySummaryPeriodStorageKey) || "null");
+      for (const key of Object.keys(this._energySummaryPeriods)) {
+        if (["current", "day", "month", "year"].includes(savedPeriods?.[key])) this._energySummaryPeriods[key] = savedPeriods[key];
+      }
+    } catch (err) { console.warn("Smart Home Pro: Zusammenfassungszeiträume konnten nicht gelesen werden", err); }
+    this._energySummaryStatsCache = new Map();
+    this._energySummaryStatsLoading = new Set();
+    this._energySummaryStatsErrors = new Map();
     try {
       const savedEnergyIds = JSON.parse(this._readPersistentValue(this._energyDeviceStorageKey) || "null");
       if (Array.isArray(savedEnergyIds)) this._energyDisplayIds = new Set(savedEnergyIds);
@@ -193,6 +202,7 @@ class SmartHomeProCard extends HTMLElement {
     // weiterhin regulär; Uhrzeit wird separat aktualisiert.
     if (this._page === "energy") {
       this._updateEnergyFlowAnimations();
+      this._updateEnergySummaryValues();
       return;
     }
     if ((this._page === "home" && this._selected === "overview") || this._page === "vehicles") return;
@@ -315,11 +325,12 @@ class SmartHomeProCard extends HTMLElement {
     return entity.stateObj?.attributes?.friendly_name || entity.name || entity.original_name || entity.entity_id;
   }
 
-  _choiceControl(id, label, value, options, placeholder = "Auswählen …") {
+  _choiceControl(id, label, value, options, placeholder = "Auswählen …", triggerIcon = "") {
     const selected = options.find(option => String(option.value) === String(value));
     const currentLabel = selected?.label || placeholder;
     const optionRows = options.map(option => `<button type="button" class="choice-pool-option" data-choice-value="${this._esc(option.value)}" data-choice-label="${this._esc(option.label)}" data-choice-detail="${this._esc(option.detail || "")}" ${String(option.value) === String(value) ? 'aria-selected="true"' : ""}><span>${this._esc(option.label)}</span>${option.detail ? `<small>${this._esc(option.detail)}</small>` : ""}</button>`).join("");
-    return `<div class="choice-control" data-choice-action="${this._esc(id)}"><button type="button" class="choice-trigger" data-choice-open data-choice-label="${this._esc(label)}" aria-haspopup="dialog" ${options.length ? "" : "disabled"}><span>${this._esc(currentLabel)}</span>${this._icon("mdi:chevron-down",19)}</button><div class="choice-pool" hidden>${optionRows}</div></div>`;
+    const triggerContent = triggerIcon ? this._icon(triggerIcon,22) : `<span>${this._esc(currentLabel)}</span>${this._icon("mdi:chevron-down",19)}`;
+    return `<div class="choice-control" data-choice-action="${this._esc(id)}"><button type="button" class="choice-trigger ${triggerIcon ? "choice-trigger-icon" : ""}" data-choice-open data-choice-label="${this._esc(label)}" aria-label="${this._esc(label)}" title="${this._esc(label)}" aria-haspopup="dialog" ${options.length ? "" : "disabled"}>${triggerContent}</button><div class="choice-pool" hidden>${optionRows}</div></div>`;
   }
 
   _openChoicePopup(trigger) {
@@ -365,12 +376,25 @@ class SmartHomeProCard extends HTMLElement {
       this._ninaEntity = value;
       this._writePersistentValue("smart-home-pro-nina-entity-v1", value);
       this._render();
-    } else if (action === "vehicle") {
-      this._vehicleAddDevice = value;
-      this._render();
-    } else if (action === "energy-device") {
-      this._energyDeviceAddId = value;
-      this._render();
+    } else if (action === "vehicle-add") {
+      if (value && !this._vehicleDeviceIds.has(value)) {
+        this._vehicleDeviceIds.add(value);
+        this._writePersistentValue(this._vehicleStorageKey, JSON.stringify([...this._vehicleDeviceIds]));
+        this._render();
+      }
+    } else if (action === "energy-device-add") {
+      if (value && !this._energyDisplayIds.has(value)) {
+        this._energyDisplayIds.add(value);
+        this._persistEnergyDisplayIds();
+        this._render();
+      }
+    } else if (action.startsWith("energy-summary-period:")) {
+      const key = action.slice("energy-summary-period:".length);
+      if (Object.prototype.hasOwnProperty.call(this._energySummaryPeriods, key) && ["current", "day", "month", "year"].includes(value)) {
+        this._energySummaryPeriods[key] = value;
+        this._writePersistentValue(this._energySummaryPeriodStorageKey, JSON.stringify(this._energySummaryPeriods));
+        this._render();
+      }
     } else if (action.startsWith("climate:")) {
       const entityId = action.slice("climate:".length);
       this._hass.callService("climate", "set_hvac_mode", { entity_id: entityId, hvac_mode: value })
@@ -481,7 +505,7 @@ class SmartHomeProCard extends HTMLElement {
             <button class="nav ${this._page === "settings" ? "selected" : ""}" data-page="settings">${this._icon("mdi:cog-outline")}<span>Einstellungen</span></button>
           </aside>
           <main class="main">
-            <div class="page-title"><div><h1>${this._esc(title)}</h1>${this._page === "settings" ? `<p>Darstellung und Verhalten anpassen</p>` : this._page === "home" && this._selected !== "overview" ? `<p>Geräte und Funktionen in deinem Zuhause</p>` : ""}</div></div>
+            ${this._page !== "energy" ? `<div class="page-title"><div><h1>${this._esc(title)}</h1>${this._page === "settings" ? `<p>Darstellung und Verhalten anpassen</p>` : this._page === "home" && this._selected !== "overview" ? `<p>Geräte und Funktionen in deinem Zuhause</p>` : ""}</div></div>` : ""}
             ${this._registryError ? `<div class="warning">${this._esc(this._registryError)}</div>` : ""}
             ${content}
           </main>
@@ -681,10 +705,131 @@ class SmartHomeProCard extends HTMLElement {
   }
 
   _energyShare(source, total) { const a=Number(source?.state?.state ?? source?.state), b=Number(total?.state?.state ?? total?.state); return Number.isFinite(a)&&Number.isFinite(b)&&b!==0?Math.max(0,Math.min(100,Math.round(Math.abs(a)/Math.abs(b)*100))):0; }
-  _energyAutarky(solar, grid) { const a=Number(solar?.state), b=Number(grid?.state); return Number.isFinite(a)&&Number.isFinite(b)&&a+b>0?Math.round(a/(a+b)*100):0; }
+  _energyAutarky(solar, grid) { const a=Number(solar?.state?.state ?? solar?.state), b=Number(grid?.state?.state ?? grid?.state); return Number.isFinite(a)&&Number.isFinite(b)&&a+b>0?Math.round(Math.abs(a)/(Math.abs(a)+Math.max(0,b))*100):0; }
   _energySelfUse(solar, grid) { const a=Number(solar?.state), b=Number(grid?.state); return Number.isFinite(a)&&Number.isFinite(b)&&a>0?Math.max(0,Math.min(100,Math.round((a-Math.max(0,-b))/a*100))):0; }
 
-  _summaryTile(label,entity,icon) { return `<article class="summary-tile"><span>${this._icon(icon,22)}</span><small>${label}</small><strong>${this._energyFormat(entity,"W")}</strong></article>`; }
+  _energyStatisticsWindow(period, now = new Date()) {
+    const start = period === "day"
+      ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
+      : period === "month"
+        ? new Date(now.getFullYear(), now.getMonth(), 1)
+        : new Date(now.getFullYear(), 0, 1);
+    return { start, end: now, bucket: period === "day" ? "hour" : "day" };
+  }
+
+  _energySummaryStatisticsKey(period, entities, window) {
+    const ids = [...new Set(Object.values(entities).filter(Boolean).map(entity => entity.id).filter(Boolean))].sort();
+    return `${period}:${window.start.getTime()}:${ids.join(",")}`;
+  }
+
+  _ensureEnergySummaryStatistics(period, entities) {
+    if (!this._hass?.callWS) return null;
+    const window = this._energyStatisticsWindow(period);
+    const ids = [...new Set(Object.values(entities).filter(Boolean).map(entity => entity.id).filter(Boolean))].sort();
+    const key = this._energySummaryStatisticsKey(period, entities, window);
+    const cached = this._energySummaryStatsCache.get(key);
+    if (cached?.expiresAt > Date.now()) return key;
+    if (this._energySummaryStatsLoading.has(key)) return key;
+    if (this._energySummaryStatsErrors.get(key)?.expiresAt > Date.now()) return key;
+    this._energySummaryStatsCache.delete(key);
+    this._energySummaryStatsErrors.delete(key);
+    if (!ids.length) {
+      this._energySummaryStatsCache.set(key, { values: new Map(), expiresAt: Date.now() + 600000 });
+      return key;
+    }
+
+    this._energySummaryStatsLoading.add(key);
+    Promise.resolve().then(() => this._hass.callWS({
+      type: "recorder/statistics_during_period",
+      start_time: window.start.toISOString(),
+      end_time: window.end.toISOString(),
+      statistic_ids: ids,
+      period: window.bucket,
+      types: ["mean"],
+    })).then(result => {
+      const values = new Map();
+      for (const id of ids) {
+        const unit = String(this._hass.states[id]?.attributes?.unit_of_measurement || "W").toLowerCase();
+        const multiplier = unit === "kw" ? 1000 : unit === "w" ? 1 : null;
+        if (multiplier === null) throw new Error(`Nicht unterstützte Leistungseinheit für ${id}: ${unit}`);
+        const stats = result?.[id] || result?.statistics?.[id] || [];
+        let positiveWh = 0;
+        let negativeWh = 0;
+        let hasData = false;
+        for (const stat of stats) {
+          if (stat.mean == null || stat.mean === "") continue;
+          const mean = Number(stat.mean);
+          const startMs = typeof stat.start === "number" ? stat.start : Date.parse(stat.start);
+          if (!Number.isFinite(mean) || !Number.isFinite(startMs)) continue;
+          let bucketEndMs = typeof stat.end === "number" ? stat.end : stat.end ? Date.parse(stat.end) : NaN;
+          if (!Number.isFinite(bucketEndMs)) {
+            const bucketEnd = new Date(startMs);
+            if (window.bucket === "hour") bucketEnd.setHours(bucketEnd.getHours() + 1);
+            else bucketEnd.setDate(bucketEnd.getDate() + 1);
+            bucketEndMs = bucketEnd.getTime();
+          }
+          const overlapMs = Math.max(0, Math.min(bucketEndMs, window.end.getTime()) - Math.max(startMs, window.start.getTime()));
+          if (!overlapMs) continue;
+          const watts = mean * multiplier * (this._energyConfig.invert?.[id] ? -1 : 1);
+          const wattHours = watts * overlapMs / 3600000;
+          positiveWh += Math.max(0, wattHours);
+          negativeWh += Math.max(0, -wattHours);
+          hasData = true;
+        }
+        if (hasData) values.set(id, { positiveWh, negativeWh });
+      }
+      this._energySummaryStatsCache.set(key, { values, expiresAt: Date.now() + 600000 });
+      this._energySummaryStatsErrors.delete(key);
+    }).catch(err => {
+      this._energySummaryStatsErrors.set(key, { error: err, expiresAt: Date.now() + 300000 });
+      console.warn("Smart Home Pro: Energie-Statistiken konnten nicht geladen werden", err);
+    }).finally(() => {
+      this._energySummaryStatsLoading.delete(key);
+      if (this._page === "energy") this._render();
+    });
+    return key;
+  }
+
+  _summaryTileValue(key, entities, period, statsKey) {
+    if (period === "current") {
+      const power = entity => this._energyFormat(entity, "W");
+      if (key === "autarky") return `${this._energyAutarky(entities.solar, entities.grid && Number(entities.grid.state?.state) > 0 ? entities.grid : null)} %`;
+      if (key === "grid") return power(entities.grid && Number(entities.grid.state?.state) > 0 ? entities.grid : null);
+      return power(entities[key]);
+    }
+
+    const cached = this._energySummaryStatsCache.get(statsKey);
+    if (!cached) return this._energySummaryStatsErrors.has(statsKey) ? "Statistik nicht verfügbar" : "Lade …";
+    const energyFor = (role, positiveOnly = false) => {
+      const entity = entities[role];
+      const value = entity && cached.values.get(entity.id);
+      if (!value) return null;
+      return positiveOnly ? value.positiveWh / 1000 : (value.positiveWh + value.negativeWh) / 1000;
+    };
+    if (key === "autarky") {
+      const solar = energyFor("solar");
+      const grid = energyFor("grid", true);
+      return solar === null || grid === null ? "Keine Statistik" : solar + grid === 0 ? "–" : `${Math.round(solar / (solar + grid) * 100)} %`;
+    }
+    const value = key === "battery"
+      ? (() => { const entity = entities.battery; const stats = entity && cached.values.get(entity.id); return stats ? (stats.positiveWh - stats.negativeWh) / 1000 : null; })()
+      : energyFor(key, key === "grid");
+    if (value === null) return "Keine Statistik";
+    return this._energyFormat({ state: { state: String(value), attributes: { unit_of_measurement: "kWh" } } });
+  }
+
+  _summaryTile(key, label, entities, icon) {
+    const period = this._energySummaryPeriods[key];
+    const statsKey = period === "current" ? null : this._ensureEnergySummaryStatistics(period, entities);
+    const options = [
+      { value: "current", label: "Aktuell" },
+      { value: "day", label: "Tag" },
+      { value: "month", label: "Monat" },
+      { value: "year", label: "Jahr" },
+    ];
+    const value = statsKey ? this._summaryTileValue(key, entities, period, statsKey) : period === "current" ? this._summaryTileValue(key, entities, period, statsKey) : "Statistik nicht verfügbar";
+    return `<article class="summary-tile"><span>${this._icon(icon,22)}</span><small>${label}</small>${this._choiceControl(`energy-summary-period:${key}`, `${label} Zeitraum`, period, options)}<strong data-energy-summary-value="${key}">${value}</strong></article>`;
+  }
   _energyFlowLineState(entity, reverseOnPositive = false) {
     const value = Number(entity?.state?.state);
     if (!Number.isFinite(value) || Math.abs(value) < 0.01) return "flow-idle";
@@ -717,6 +862,25 @@ class SmartHomeProCard extends HTMLElement {
     });
   }
 
+  _updateEnergySummaryValues() {
+    if (!this.shadowRoot) return;
+    const entities = {
+      solar: this._energyPowerEntity(null, "solar"),
+      home: this._energyPowerEntity(null, "home"),
+      grid: this._energyPowerEntity(null, "grid"),
+      battery: this._energyPowerEntity(null, "battery"),
+      wallbox: this._energyPowerEntity(null, "wallbox"),
+    };
+    for (const period of new Set(Object.values(this._energySummaryPeriods).filter(value => value !== "current"))) {
+      this._ensureEnergySummaryStatistics(period, entities);
+    }
+    this.shadowRoot.querySelectorAll("[data-energy-summary-value]").forEach(node => {
+      const key = node.dataset.energySummaryValue;
+      if (this._energySummaryPeriods[key] !== "current") return;
+      node.innerHTML = this._summaryTileValue(key, entities, "current", null);
+    });
+  }
+
   _energyView() {
     const solarPower = this._energyPowerEntity(null,"solar");
     const gridPower = this._energyPowerEntity(null,"grid");
@@ -724,6 +888,7 @@ class SmartHomeProCard extends HTMLElement {
     const homePower = this._energyPowerEntity(null,"home");
     const batteryPower = this._energyPowerEntity(null,"battery");
     const evPower = this._energyPowerEntity(null,"wallbox");
+    const summaryEntities = { solar: solarPower, home: homePower, grid: gridPower, battery: batteryPower, wallbox: evPower };
     const socState = this._energyEntityState(this._energyConfig.battery_soc);
     const powerSensors = this._energyDeviceEntities().filter(entity => this._isPowerEntity(entity));
     const deviceItems = this._selectedEnergyDevices(powerSensors);
@@ -731,10 +896,9 @@ class SmartHomeProCard extends HTMLElement {
     const deviceFlowActive = deviceItems.some(entity => Number.isFinite(Number(entity.stateObj?.state)) && Math.abs(Number(entity.stateObj.state)) >= 0.01);
     const soc = socState && Number.isFinite(Number(socState.state)) ? `${Number(socState.state).toLocaleString("de-DE",{maximumFractionDigits:0})} %` : "–";
     return `
-      <div class="energy-toolbar"><div></div></div>
       ${!solarPower && !gridPower && !homePower && !batteryPower && !evPower ? `<div class="warning">Wähle die Leistungssensoren in den Einstellungen unter „Energie“ aus.</div>` : ""}
       <div class="energy-scene">
-        
+        <div class="energy-scene-head"><strong>Energiefluss</strong></div>
         <div class="energy-canvas energy-canvas-v2">
           <svg class="flow-wires-v2 flow-wires-desktop" viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true">
             <path class="flow-line solar-line ${this._energyFlowLineState(solarPower)}" data-flow-source="solar" d="M285 155 C340 155 375 230 420 252"/>
@@ -757,16 +921,17 @@ class SmartHomeProCard extends HTMLElement {
           <div class="flow-source wallbox-source energy-photo-wallbox"><div class="flow-illustration wallbox-art">${this._icon("mdi:ev-station",54)}</div><div class="flow-source-info"><small>WALLBOX</small><strong>${this._energyFormat(evPower,"W")}</strong><span class="flow-status">${evPower ? "LADELEISTUNG" : "KEIN LEISTUNGSSENSOR"}</span></div></div>
         </div>
       </div>
-      <section class="energy-device-panel"><header class="energy-device-panel-head"><div><h2>Leistungssensoren</h2><p>Wähle Sensoren aus, die zusätzlich im Energiefluss angezeigt werden sollen.</p></div><div class="energy-device-add">${this._choiceControl("energy-device", "Leistungssensor auswählen", this._energyDeviceAddId, availableDeviceSensors.map(entity=>({value:entity.entity_id,label:this._friendly(entity),detail:entity.entity_id})), availableDeviceSensors.length?"Leistungssensor auswählen":"Keine weiteren Sensoren") }<button class="vehicle-add" type="button" data-energy-device-add ${this._energyDeviceAddId?"":"disabled"}>${this._icon("mdi:plus",20)} Hinzufügen</button></div></header>
+      <section class="energy-device-panel"><header class="energy-device-panel-head"><div><h2>Leistungssensoren</h2><p>Wähle Sensoren aus, die zusätzlich im Energiefluss angezeigt werden sollen.</p></div></header>
         <div class="energy-added-devices">${deviceItems.map(entity=>{const reading={id:entity.entity_id,state:entity.stateObj};const label=this._energyConfig.names?.[entity.entity_id]||this._friendly(entity);return `<article class="energy-added-device"><span class="energy-added-icon">${this._icon(/wallbox|elli|ev|auto|laden|charging/i.test(label)?"mdi:ev-station":"mdi:flash",21)}</span><div class="energy-added-name"><strong>${this._esc(label)}</strong><small>${this._esc(entity.entity_id)}</small></div><b>${this._energyFormat(reading,"W")}</b><button class="energy-device-remove" type="button" data-energy-device-remove="${this._esc(entity.entity_id)}" title="Sensor entfernen" aria-label="Sensor entfernen">${this._icon("mdi:close",18)}</button></article>`;}).join("")||`<p class="energy-added-empty">Noch keine zusätzlichen Leistungssensoren ausgewählt.</p>`}</div>
+        <div class="energy-device-add">${this._choiceControl("energy-device-add", "Leistungssensor hinzufügen", "", availableDeviceSensors.map(entity=>({value:entity.entity_id,label:this._friendly(entity),detail:entity.entity_id})), "", "mdi:plus")}</div>
       </section>
-      <section class="energy-summary"><div class="energy-toolbar"><h2>Zusammenfassung</h2></div><div class="energy-summary-grid">
-        ${this._summaryTile("Solarerzeugung",solarPower,"mdi:solar-power")}
-        ${this._summaryTile("Hausverbrauch",homePower,"mdi:home-lightning-bolt")}
-        ${this._summaryTile("Netzbezug",gridPower,"mdi:transmission-tower-import")}
-        ${this._summaryTile("Batterie +/-",batteryPower,"mdi:battery-charging")}
-        <article class="summary-tile"><span>${this._icon("mdi:home-percent",22)}</span><small>Autarkie</small><strong>${this._energyAutarky(solarPower,gridPower)} %</strong></article>
-        ${this._summaryTile("Wallbox",evPower,"mdi:ev-station")}
+      <section class="energy-summary"><div class="energy-summary-grid">
+        ${this._summaryTile("solar","Solarerzeugung",summaryEntities,"mdi:solar-power")}
+        ${this._summaryTile("home","Hausverbrauch",summaryEntities,"mdi:home-lightning-bolt")}
+        ${this._summaryTile("grid","Netzbezug",summaryEntities,"mdi:transmission-tower-import")}
+        ${this._summaryTile("battery","Batterie +/-",summaryEntities,"mdi:battery-charging")}
+        ${this._summaryTile("autarky","Autarkie",summaryEntities,"mdi:home-percent")}
+        ${this._summaryTile("wallbox","Wallbox",summaryEntities,"mdi:ev-station")}
       </div></section>
 
     `;
@@ -913,8 +1078,8 @@ class SmartHomeProCard extends HTMLElement {
     const popupEntities=popupDevice?this._allAssignedEntities().filter(e=>e.device_id===popupDevice.id):[];
     const popup=popupDevice?`<div class="room-modal-backdrop"><section class="room-modal" role="dialog" aria-modal="true"><header class="room-modal-head"><h2>${this._esc(popupDevice.name_by_user||popupDevice.name||"Fahrzeug")}</h2><button class="modal-close" data-close-vehicle>${this._icon("mdi:close",22)}</button></header><div class="popup-all-list">${popupEntities.map(e=>`<div class="popup-list-row"><span>${this._icon(this._iconFor(e),18)} <strong>${this._esc(this._friendly(e))}</strong></span><span>${this._esc(this._stateText(e))}</span><button class="detail-action" data-entity="${this._esc(e.entity_id)}">Details</button></div>`).join("")}</div></section></div>`:"";
     const availableDevices=devices.filter(d=>!this._vehicleDeviceIds.has(d.id));
-    const vehicleChoices=[{value:"",label:"Gerät auswählen …"},...availableDevices.map(d=>({value:d.id,label:d.name_by_user||d.name||d.id,detail:[d.manufacturer,d.model].filter(Boolean).join(" · ")}))];
-    return `<div class="vehicle-toolbar"><div class="vehicle-picker"><span>Fahrzeug hinzufügen</span>${this._choiceControl("vehicle","Fahrzeug hinzufügen",this._vehicleAddDevice,vehicleChoices,"Gerät auswählen …")}</div><button class="vehicle-add" data-vehicle-add title="Fahrzeug hinzufügen">${this._icon("mdi:plus",21)} Hinzufügen</button></div><div class="vehicle-grid">${cards||`<div class="empty">Noch keine Fahrzeuge hinzugefügt. Wähle oben ein Fahrzeuggerät aus und füge es mit „+“ hinzu.</div>`}</div>${popup}`;
+    const vehicleChoices=availableDevices.map(d=>({value:d.id,label:d.name_by_user||d.name||d.id,detail:[d.manufacturer,d.model].filter(Boolean).join(" · ")}));
+    return `<div class="vehicle-grid">${cards||`<div class="empty">Klicke unten auf + und wähle ein Fahrzeuggerät aus.</div>`}</div><div class="vehicle-toolbar">${this._choiceControl("vehicle-add","Fahrzeug hinzufügen","",vehicleChoices,"","mdi:plus")}</div>${popup}`;
   }
   _persistEnergyConfig(){ const value=JSON.stringify(this._energyConfig);this._writePersistentValue(this._energyConfigStorageKey,value);this._writePersistentValue(this._energyConfigBackupKey,value); }
 
@@ -925,14 +1090,12 @@ class SmartHomeProCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-close-vehicle]").forEach(el=>el.addEventListener("click",()=>{this._vehiclePopupDevice=null;this._render();}));
     this.shadowRoot.querySelectorAll("[data-area-card]").forEach(el=>{el.addEventListener("dragstart",ev=>{ev.dataTransfer.setData("text/plain",el.dataset.areaCard);});el.addEventListener("dragover",ev=>ev.preventDefault());el.addEventListener("drop",ev=>{ev.preventDefault();const from=ev.dataTransfer.getData("text/plain"),to=el.dataset.areaCard;if(from&&to&&from!==to){const ids=this._roomOrderedAreas(this._areas).map(a=>a.area_id);const fi=ids.indexOf(from),ti=ids.indexOf(to);ids.splice(fi,1);ids.splice(ti,0,from);this._roomOrder={order:ids};this._writePersistentValue(this._roomOrderKey,JSON.stringify(this._roomOrder));this._render();}});});
     this.shadowRoot.querySelectorAll("[data-energy-name]").forEach(el=>el.addEventListener("change",()=>{this._energyConfig.names=this._energyConfig.names||{};this._energyConfig.names[el.dataset.energyName]=el.value;this._persistEnergyConfig();}));
-    this.shadowRoot.querySelectorAll("[data-vehicle-add]").forEach(el=>el.addEventListener("click",()=>{const id=this._vehicleAddDevice;if(id){this._vehicleDeviceIds.add(id);this._vehicleAddDevice="";this._writePersistentValue(this._vehicleStorageKey,JSON.stringify([...this._vehicleDeviceIds]));this._render();}}));
     this.shadowRoot.querySelectorAll("[data-vehicle-remove]").forEach(el=>el.addEventListener("click",()=>{this._vehicleDeviceIds.delete(el.dataset.vehicleRemove);this._writePersistentValue(this._vehicleStorageKey,JSON.stringify([...this._vehicleDeviceIds]));this._render();}));
     this.shadowRoot.querySelectorAll("[data-close-header]").forEach(el=>el.addEventListener("click",()=>{this._headerPopup=null;this._render();}));
     this.shadowRoot.querySelectorAll("[data-room-popup]").forEach(el => el.addEventListener("click", () => { this._activeRoomPopup = el.dataset.roomPopup; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-overview-popup]").forEach(el => el.addEventListener("click", () => { this._activeOverviewPopup=el.dataset.overviewPopup; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-close-overview]").forEach(el => el.addEventListener("click", () => { this._activeOverviewPopup=null; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-popup-hide]").forEach(el => el.addEventListener("click", () => { const id=el.dataset.popupHide; if(el.dataset.popupHideType==="device") this._hiddenDevices.add(id); else this._hiddenEntities.add(id); this._persistHidden(); this._render(); }));
-    this.shadowRoot.querySelectorAll("[data-energy-device-add]").forEach(el=>el.addEventListener("click",()=>{const id=this._energyDeviceAddId;if(id){this._energyDisplayIds.add(id);this._energyDeviceAddId="";this._persistEnergyDisplayIds();this._render();}}));
     this.shadowRoot.querySelectorAll("[data-energy-device-remove]").forEach(el=>el.addEventListener("click",()=>{this._energyDisplayIds.delete(el.dataset.energyDeviceRemove);this._persistEnergyDisplayIds();this._render();}));
     this.shadowRoot.querySelectorAll("[data-close-room]").forEach(el => el.addEventListener("click", () => { this._activeRoomPopup = null; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-select]").forEach(el => el.addEventListener("click", () => {
@@ -1105,7 +1268,7 @@ class SmartHomeProCard extends HTMLElement {
       .mini-climate:before{background-image:url('${assetDirectoryUrl}energy-house.webp')}.mini-light:before{background-image:url('${assetDirectoryUrl}living.webp')}.mini-switch:before{background-image:url('${assetDirectoryUrl}garage.webp')}.mini-contact:before{background-image:url('${assetDirectoryUrl}bedroom.webp')}
       .header-popup{min-width:min(420px,calc(100vw - 32px));max-width:560px;max-height:80vh;overflow:auto}.forecast-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:18px}.forecast-day{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border:1px solid #ffffff20;border-radius:12px;background:#1a2a3d;text-align:center}.forecast-day small,.forecast-day span{color:#b6c8da;font-size:11px}.forecast-day ha-icon{color:#35d7ed}.forecast-day b{font-size:17px;color:#fff}.calendar-range{color:#b6c8da}.calendar-event{display:grid;gap:5px;padding:12px 0;border-bottom:1px solid #ffffff22}.calendar-event small{color:#35d7ed}.calendar-event strong{color:#fff}.calendar-event p{margin:0;color:#b6c8da;font-size:12px}
       .energy-canvas-v2{grid-template-rows:minmax(150px,1fr) minmax(150px,1fr) auto!important;min-height:620px!important}.energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:1!important;align-self:stretch!important}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:2!important;align-self:stretch!important}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantgrid-column:2!important;grid-row:1 / span 2!important}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3!important;grid-row:1!important;align-self:stretch!important}.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3!important;grid-row:2!important;align-self:stretch!important}.energy-canvas-v2 .flow-device-strip{grid-column:1/4!important;grid-row:3!important}.energy-pref-row{display:grid;grid-template-columns:minmax(100px,160px) minmax(220px,1fr);align-items:center;gap:18px}.energy-select-row{display:flex;align-items:center;gap:12px;min-width:0}.energy-select-row select{flex:1;min-width:0;width:100%;padding:9px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:var(--primary-text-color)}.energy-invert{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:var(--secondary-text-color)}.energy-invert input{width:18px;height:18px;accent-color:var(--primary-color)}
-      .vehicle-toolbar{display:flex;align-items:end;gap:12px;margin-bottom:18px;flex-wrap:wrap}.vehicle-toolbar label{display:grid;gap:6px;min-width:240px;color:var(--secondary-text-color);font-size:12px}.vehicle-toolbar select{padding:10px 12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--ha-card-background,var(--card-background-color));color:var(--primary-text-color);min-width:260px}.vehicle-add,.vehicle-remove{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #27d7ed66;border-radius:10px;padding:9px 13px;background:#27d7ed18;color:#27d7ed;cursor:pointer}.vehicle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.vehicle-card{position:relative;overflow:hidden;isolation:isolate;min-height:230px;padding:18px;border:1px solid #ffffff28;border-radius:18px;background:linear-gradient(90deg,#081522ed,#081522a8),url('${assetDirectoryUrl}vehicle.webp') center/cover!important;color:#fff}.vehicle-card header{display:flex;align-items:center;gap:12px;color:#35d7ef}.vehicle-card h2{margin:0;color:#fff}.vehicle-card small{color:#c2d2e8}.vehicle-remove{margin-left:auto;padding:7px}.vehicle-entity{width:100%;display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border:0;border-bottom:1px solid #ffffff26;background:#07132170;color:#fff;text-align:left;cursor:pointer}.vehicle-entity strong{color:#35d7ef}
+      .vehicle-toolbar{display:flex;align-items:end;gap:12px;margin:18px 0 0;flex-wrap:wrap}.vehicle-toolbar label{display:grid;gap:6px;min-width:240px;color:var(--secondary-text-color);font-size:12px}.vehicle-toolbar select{padding:10px 12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--ha-card-background,var(--card-background-color));color:var(--primary-text-color);min-width:260px}.vehicle-add,.vehicle-remove{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #27d7ed66;border-radius:10px;padding:9px 13px;background:#27d7ed18;color:#27d7ed;cursor:pointer}.vehicle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.vehicle-card{position:relative;overflow:hidden;isolation:isolate;min-height:230px;padding:18px;border:1px solid #ffffff28;border-radius:18px;background:linear-gradient(90deg,#081522ed,#081522a8),url('${assetDirectoryUrl}vehicle.webp') center/cover!important;color:#fff}.vehicle-card header{display:flex;align-items:center;gap:12px;color:#35d7ef}.vehicle-card h2{margin:0;color:#fff}.vehicle-card small{color:#c2d2e8}.vehicle-remove{margin-left:auto;padding:7px}.vehicle-entity{width:100%;display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border:0;border-bottom:1px solid #ffffff26;background:#07132170;color:#fff;text-align:left;cursor:pointer}.vehicle-entity strong{color:#35d7ef}
       @media(max-width:850px){.energy-canvas-v2{grid-template-columns:1fr!important;min-height:0!important}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:1!important}.energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:2!important}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:3!important}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:4!important}.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:5!important}.energy-canvas-v2 .flow-device-strip{grid-column:1!important;grid-row:6!important}}
       @media(max-width:520px){.forecast-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.energy-pref-row{grid-template-columns:1fr;gap:6px}.energy-canvas-v2 .flow-source{min-height:120px}}
 
@@ -1171,9 +1334,8 @@ class SmartHomeProCard extends HTMLElement {
       .energy-device-panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
       .energy-device-panel-head h2{margin:0 0 4px;font-size:16px;color:var(--primary-text-color)}
       .energy-device-panel-head p{margin:0;font-size:12px;color:var(--secondary-text-color)}
-      .energy-device-add{display:flex;align-items:center;gap:8px;flex:none}
-      .energy-device-add .choice-control{width:min(340px,38vw)}
-      .energy-device-add .vehicle-add:disabled{opacity:.5;cursor:not-allowed}
+      .energy-device-add{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px}
+      .energy-device-add .choice-control{width:auto;flex:none}
       .energy-added-devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:9px}
       .energy-added-device{display:flex;align-items:center;gap:10px;min-width:0;padding:11px;border:1px solid #ffffff1a;border-radius:12px;background:#111b2bd9;color:#eaf4ff}
       .energy-added-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#35d7ed14;color:#35d7ed}
@@ -1183,8 +1345,34 @@ class SmartHomeProCard extends HTMLElement {
       .energy-added-device>b{font-size:12px;color:#35d7ed;white-space:nowrap}
       .energy-device-remove{display:grid;place-items:center;width:30px;height:30px;flex:none;border:1px solid #ffffff1a;border-radius:9px;background:#ffffff08;color:#ff7189;cursor:pointer}
       .energy-added-empty{grid-column:1/-1;margin:0;padding:12px;color:var(--secondary-text-color);font-size:12px}
-      @media(max-width:700px){.energy-device-panel-head{align-items:stretch;flex-direction:column}.energy-device-add{width:100%}.energy-device-add .choice-control{width:auto;flex:1;min-width:0}}
+      @media(max-width:700px){.energy-device-panel-head{align-items:stretch;flex-direction:column}.energy-device-add{width:auto}.energy-device-add .choice-control{width:auto;flex:none;min-width:0}}
+      .choice-trigger-icon{width:42px;height:42px;justify-content:center;padding:0;border-color:rgba(129,225,242,.38);border-radius:13px;background:rgba(62,157,184,.14);color:#a5eff7}
+      .choice-trigger-icon:hover,.choice-trigger-icon:focus-visible{background:rgba(92,184,207,.24);box-shadow:0 0 18px rgba(111,225,241,.14)}
+      .choice-trigger-icon:disabled{opacity:.45}
       .vehicle-card{background:transparent!important;position:relative;isolation:isolate;overflow:hidden}.vehicle-card:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(90deg,#091521e8,#0915219c),url('${assetDirectoryUrl}vehicle.webp') center/cover no-repeat;pointer-events:none}
+      .energy-summary-grid .summary-tile .choice-control{width:100%;min-width:0}
+      .energy-summary-grid .summary-tile .choice-trigger{padding:7px 9px;border-color:rgba(195,225,247,.18);background:rgba(224,241,255,.07);color:#eaf5ff;font-size:11px}
+      .energy-summary-grid .summary-tile .choice-trigger:hover,.energy-summary-grid .summary-tile .choice-trigger:focus-visible{border-color:rgba(140,232,244,.55);background:rgba(92,184,207,.14)}
+      .energy-summary-grid .summary-tile>strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+      .energy-scene{border:1px solid rgba(180,218,248,.24);background:radial-gradient(ellipse at 50% 0%,rgba(51,86,117,.34),transparent 58%),linear-gradient(145deg,rgba(18,31,47,.94),rgba(6,13,24,.96));box-shadow:0 22px 60px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(22px) saturate(140%)}
+      .energy-scene-head{height:auto;padding:17px 20px 0;color:#d9eaff}.energy-scene-head strong{font-size:15px;letter-spacing:.04em;color:#f1f7ff}
+      .energy-canvas-v2 .flow-source,.energy-canvas-v2 .house-tile{border:1px solid rgba(199,226,250,.24);backdrop-filter:blur(18px) saturate(145%);box-shadow:0 14px 36px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.14);color:#f3f8ff}
+      .energy-canvas-v2 .flow-source{background:linear-gradient(135deg,rgba(22,39,57,.76),rgba(8,17,29,.72)),url('${assetDirectoryUrl}energy-solar.webp') center/cover no-repeat!important}
+      .energy-canvas-v2 .grid-source{background-image:linear-gradient(135deg,rgba(22,39,57,.76),rgba(8,17,29,.72)),url('${assetDirectoryUrl}energy-grid.webp')!important;background-size:cover!important;background-position:center!important}
+      .energy-canvas-v2 .battery-source{background-image:linear-gradient(135deg,rgba(22,39,57,.76),rgba(8,17,29,.72)),url('${assetDirectoryUrl}energy-battery.webp')!important;background-size:cover!important;background-position:center!important}
+      .energy-canvas-v2 .wallbox-source{background-image:linear-gradient(135deg,rgba(22,39,57,.76),rgba(8,17,29,.72)),url('${assetDirectoryUrl}energy-wallbox.webp')!important;background-size:cover!important;background-position:center!important}
+      .energy-canvas-v2 .solar-source:before{display:none}
+      .energy-canvas-v2 .house-tile{background:linear-gradient(135deg,rgba(20,39,57,.78),rgba(8,17,29,.76)),url('${assetDirectoryUrl}energy-house.webp') center/cover no-repeat!important}
+      .energy-summary-grid .summary-tile{border:1px solid rgba(190,222,247,.22);background:linear-gradient(145deg,rgba(27,45,64,.72),rgba(9,18,31,.78));box-shadow:0 12px 30px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.1);backdrop-filter:blur(16px) saturate(135%);color:#f2f7ff}
+      .energy-summary-grid .summary-tile>span{display:grid;place-items:center;width:38px;height:38px;border:1px solid rgba(123,216,239,.22);border-radius:12px;background:rgba(68,178,204,.12);color:#8ce8f4}
+      .energy-summary-grid .summary-tile small{color:#b8cbe0}.energy-summary-grid .summary-tile strong{color:#a7eff7}
+      .vehicle-card{border:1px solid rgba(194,224,247,.28);border-radius:20px;background:rgba(13,25,40,.44)!important;box-shadow:0 18px 42px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.14);backdrop-filter:blur(18px) saturate(140%)}
+      .vehicle-card:before{background:linear-gradient(135deg,rgba(8,19,32,.68),rgba(7,14,25,.58)),url('${assetDirectoryUrl}vehicle.webp') center/cover no-repeat}
+      .vehicle-card:after{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.09),transparent 46%,rgba(95,180,220,.08));pointer-events:none}
+      .vehicle-card>*{position:relative;z-index:1}.vehicle-card header{color:#a9eff7}.vehicle-card h2{color:#f3f8ff}
+      .vehicle-metrics span{border:1px solid rgba(205,228,248,.15);background:rgba(220,238,255,.09);backdrop-filter:blur(10px)}
+      .vehicle-details{border-color:rgba(129,225,242,.38);background:rgba(62,157,184,.14);color:#a5eff7}
+      .vehicle-toolbar{align-items:center;justify-content:flex-end}.vehicle-toolbar .choice-control{width:auto;min-width:0}
     `;
   }
 
