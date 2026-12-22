@@ -3,7 +3,7 @@
 ## Installation
 1. Entpacke das ZIP-Paket.
 2. Kopiere `smart-home-pro.js` nach `/config/www/smart-home-pro.js` und ersetze die vorhandene Datei.
-3. Kopiere den Ordner `smart-home-pro-assets` nach `/config/www/smart-home-pro-assets/` (falls bereits vorhanden, vorhandene Bilddateien beibehalten/ergänzen).
+3. Lege den Ordner `smart-home-pro-assets` neben `smart-home-pro.js` ab. Bei `/config/www/smart-home-pro.js` ist das `/config/www/smart-home-pro-assets/` (falls bereits vorhanden, vorhandene Bilddateien beibehalten/ergänzen).
 4. Dashboard in Safari mit `⌥ Option + ⌘ Command + R` hart neu laden.
 
 Die Lovelace-Kartenkonfiguration bleibt unverändert:
@@ -13,11 +13,15 @@ type: custom:smart-home-pro-card
 title: Smart Home Pro
 ```
 
+## Version 2.6.x
+- Ganz viele verschiedene Bugfixes und Änderungen
+
 ## Version 2.6.0
 - Neue Aktualisieren-Schaltfläche in der Kopfzeile lädt Bereiche, Geräte und Entitäten sowie Energie-, Wetter- und Kalenderdaten erneut aus Home Assistant. Lokale Dashboard-Einstellungen bleiben erhalten.
 - Raumkacheln sind kompakter; Raum-Icon und -Name stehen am oberen Rand der Kachel.
 - Übersichtspopups verwenden die lesbaren Namen und aktuellen Zustände der Home-Assistant-Entitäten.
 - Popups bleiben bei Klicks auf den Bildschirm geöffnet und schließen nur noch über das Schließen-Symbol.
+- Kachelbilder werden relativ zur Kartendatei geladen und funktionieren dadurch auch bei unterschiedlichen Installationspfaden.
 
 
 ## Version 2.5.0
