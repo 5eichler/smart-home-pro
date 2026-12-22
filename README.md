@@ -1,4 +1,4 @@
-# Smart Home Pro – Version 2.6.8
+# Smart Home Pro – Version 2.6.9
 
 ## Installation
 1. Entpacke das ZIP-Paket.
@@ -16,11 +16,12 @@ title: Smart Home Pro
 ## Version 2.6.x
 - Energiequellen und Einzelgeräte werden ausschließlich über die lokalen Einstellungen der Karte ausgewählt; Home-Assistant-Energieeinstellungen werden nicht mehr abgerufen.
 - Batterie-Ladestand kann als eigene Entität ausgewählt werden. Geräteauswahl und Sensorzuordnungen bleiben lokal im Browser gespeichert.
-- Alle Karteneinstellungen werden zusätzlich in einem versionsstabilen Sicherungsspeicher abgelegt und aus bestehenden Schlüsseln übernommen.
+- Alle Karteneinstellungen werden zusätzlich in einem versionsstabilen Sicherungsspeicher abgelegt; vorhandene und noch unbekannte Einstellungswerte bleiben bei Updates erhalten.
 - Auswahlfelder für Sensoren, Modi, Wetter, Warnungen und Fahrzeuge öffnen eine durchsuchbare Popup-Liste statt nativer Dropdown-Menüs.
 - Auswahl-Popups bleiben bis zur Auswahl eines Items oder zum Klick auf das Schließen-Symbol geöffnet.
 - Widgets im Energiefluss sind schmaler; animierte gestrichelte Verbindungen zeigen den Energiefluss abhängig von Leistung und Vorzeichen, auch im mobilen Layout.
 - Die Widgets im Energiefluss sind kompakter und etwa halb so hoch wie zuvor.
+- Die Höhe des Energiefluss-Widgets wurde moderat reduziert, auch auf schmalen Bildschirmen.
 - Zusätzliche Leistungssensoren können direkt unter dem Energiefluss per Plus-Icon und Popup-Auswahl hinzugefügt und wieder entfernt werden.
 - Das Plus-Icon für Leistungssensoren sitzt neben der Überschrift; der erklärende Untertitel wurde entfernt.
 - Leistungssensor-Kacheln zeigen den Namen der Sensor-Entität ohne Entity-ID-Unterzeile.
@@ -36,8 +37,11 @@ title: Smart Home Pro
 - Der Rahmen des Batterie-Widgets ist beim Laden grün und beim Entladen rot.
 - Der Rahmen des Wallbox-Widgets wird rot, wenn die Wallbox ein Fahrzeug lädt.
 - Die vier Übersichtskacheln stehen in einer Zeile; auf schmalen Bildschirmen ist ihr Inhalt kompakt angeordnet.
+- Auf der Übersichtsseite sind die vier Statuskacheln und alle Raumkacheln jeweils in eigene Haupt-Widgets („Übersicht“ und „Räume“) gruppiert.
+- Die Rahmen der Haupt-Widgets sind transparent und passen sich der Flächenoptik an; Unterwidget-Rahmen bleiben sichtbar.
 - Eigene Dialoge verwenden einheitlich die Breite des Raumkachel-Popups (maximal 900 px).
 - Leistungssensor-Kacheln, Zusammenfassungs-Kacheln und Fahrzeugkennzahlen heben sich mit einem helleren, cyan-akzentuierten Glasdesign von ihren Hauptkarten ab.
+- Ausblende-Einstellungen sind nach standardmäßig zugeklappten Räumen und aufklappbaren Geräten gruppiert; Gesamt- und Ausblendungszahlen werden angezeigt und das Ausblenden eines Geräts wählt alle seine Entitäten aus.
 
 ## Version 2.6.0
 - Neue Aktualisieren-Schaltfläche in der Kopfzeile lädt Bereiche, Geräte und Entitäten sowie Wetter- und Kalenderdaten erneut aus Home Assistant. Lokale Dashboard-Einstellungen bleiben erhalten.

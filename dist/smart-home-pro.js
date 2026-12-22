@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "2.6.8";
+const CARD_VERSION = "2.6.9";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -48,6 +48,11 @@ class SmartHomeProCard extends HTMLElement {
     try {
       const savedCollapsed = JSON.parse(this._readPersistentValue("smart-home-pro-hide-collapsed-v1") || "[]");
       this._collapsedHideDevices = new Set(Array.isArray(savedCollapsed) ? savedCollapsed : []);
+    } catch (err) { /* optionale UI-Präferenz */ }
+    this._expandedHideRooms = new Set();
+    try {
+      const savedExpandedRooms = JSON.parse(this._readPersistentValue("smart-home-pro-hide-expanded-rooms-v1") || "[]");
+      this._expandedHideRooms = new Set(Array.isArray(savedExpandedRooms) ? savedExpandedRooms : []);
     } catch (err) { /* optionale UI-Präferenz */ }
     this._hiddenStorageKey = "smart-home-pro-hidden-v1";
     try {
@@ -134,7 +139,7 @@ class SmartHomeProCard extends HTMLElement {
     }
     try {
       const values = {};
-      for (const storageKey of [this._persistentSettingsBackupKey, this._persistentSettingsStorageKey]) {
+      for (const storageKey of [this._persistentSettingsStorageKey, this._persistentSettingsBackupKey]) {
         const stored = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
         if (stored.values && typeof stored.values === "object") Object.assign(values, stored.values);
       }
@@ -151,6 +156,7 @@ class SmartHomeProCard extends HTMLElement {
     const keys = [
       this._settingsStorageKey,
       "smart-home-pro-hide-collapsed-v1",
+      "smart-home-pro-hide-expanded-rooms-v1",
       this._hiddenStorageKey,
       "smart-home-pro-weather-entity-v1",
       "smart-home-pro-nina-entity-v1",
@@ -159,11 +165,16 @@ class SmartHomeProCard extends HTMLElement {
       this._energyConfigStorageKey,
       this._energyConfigBackupKey,
       this._energyDeviceStorageKey,
+      this._energySummaryPeriodStorageKey,
     ];
     try {
       const values = {};
+      for (const storageKey of [this._persistentSettingsBackupKey, this._persistentSettingsStorageKey]) {
+        const stored = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
+        if (stored.values && typeof stored.values === "object" && !Array.isArray(stored.values)) Object.assign(values, stored.values);
+      }
       for (const key of keys) {
-        const value = this._readPersistentValue(key);
+        const value = window.localStorage.getItem(key);
         if (value !== null) values[key] = value;
       }
       const snapshot = JSON.stringify({ version: 1, values });
@@ -294,10 +305,42 @@ class SmartHomeProCard extends HTMLElement {
     this._writePersistentValue("smart-home-pro-hide-collapsed-v1", JSON.stringify([...this._collapsedHideDevices]));
   }
 
+  _persistExpandedHideRooms() {
+    this._writePersistentValue("smart-home-pro-hide-expanded-rooms-v1", JSON.stringify([...this._expandedHideRooms]));
+  }
+
   _persistHidden() {
     this._writePersistentValue(this._hiddenStorageKey, JSON.stringify({
       entities: [...this._hiddenEntities], devices: [...this._hiddenDevices],
     }));
+  }
+
+  _setHiddenDevice(deviceId, hidden) {
+    const entities = this._entities.filter(entity => entity.device_id === deviceId);
+    if (hidden) {
+      this._hiddenDevices.add(deviceId);
+      entities.forEach(entity => this._hiddenEntities.add(entity.entity_id));
+    } else {
+      this._hiddenDevices.delete(deviceId);
+      entities.forEach(entity => this._hiddenEntities.delete(entity.entity_id));
+    }
+  }
+
+  _setHiddenEntity(entityId, hidden) {
+    const entity = this._entities.find(item => item.entity_id === entityId);
+    const deviceEntities = entity?.device_id
+      ? this._entities.filter(item => item.device_id === entity.device_id)
+      : [];
+    if (entity?.device_id && this._hiddenDevices.has(entity.device_id)) {
+      deviceEntities.forEach(item => this._hiddenEntities.add(item.entity_id));
+      this._hiddenDevices.delete(entity.device_id);
+    }
+    if (hidden) this._hiddenEntities.add(entityId);
+    else this._hiddenEntities.delete(entityId);
+    if (entity?.device_id && deviceEntities.length) {
+      if (deviceEntities.every(item => this._hiddenEntities.has(item.entity_id))) this._hiddenDevices.add(entity.device_id);
+      else this._hiddenDevices.delete(entity.device_id);
+    }
   }
 
   _entityAreaId(entity) {
@@ -616,12 +659,19 @@ class SmartHomeProCard extends HTMLElement {
     const climates=all.filter(e=>e.entity_id.startsWith("climate.") && Number.isFinite(Number(e.stateObj?.attributes?.current_temperature)));
     const climateTemps=climates.map(e=>Number(e.stateObj.attributes.current_temperature));
     const climateMin=climateTemps.length?Math.min(...climateTemps):null, climateMax=climateTemps.length?Math.max(...climateTemps):null;
-    return `<div class="overview-mini-grid">
+    return `<section class="overview-main-widget">
+      <header class="overview-main-head"><h2>Übersicht</h2></header>
+      <div class="overview-mini-grid">
       <button class="overview-mini mini-climate" data-overview-popup="climate"><span class="mini-icon">${this._icon("mdi:thermometer",23)}</span><span><small>Klima</small><strong>${climateMin===null?"–":climateMin.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"} <em>bis</em> ${climateMax===null?"–":climateMax.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"}</strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
       <button class="overview-mini mini-light" data-overview-popup="light"><span class="mini-icon">${this._icon("mdi:lightbulb-group",23)}</span><span><small>Licht</small><strong>${activeLights} <em>/ ${visibleLights.length} eingeschaltet</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
       <button class="overview-mini mini-switch" data-overview-popup="switch"><span class="mini-icon">${this._icon("mdi:power-socket-eu",23)}</span><span><small>Schalter</small><strong>${activeSwitches} <em>/ ${visibleSwitches.length} eingeschaltet</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
       <button class="overview-mini mini-contact ${open ? "is-warning" : ""}" data-overview-popup="contact"><span class="mini-icon">${this._icon(open ? "mdi:door-open" : "mdi:door-closed",23)}</span><span><small>Türen & Fenster</small><strong>${open} <em>offen / ${contacts.length} gesamt</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
-    </div><div class="section-head"><div><h2>Deine Räume</h2></div></div>${areas.length ? `<div class="area-grid">${cards}</div>` : `<div class="empty">Es wurden noch keine Bereiche in Home Assistant gefunden.</div>`}`;
+      </div>
+    </section>
+    <section class="overview-main-widget overview-rooms-widget">
+      <header class="overview-main-head"><h2>Räume</h2></header>
+      ${areas.length ? `<div class="area-grid">${cards}</div>` : `<div class="empty">Es wurden noch keine Bereiche in Home Assistant gefunden.</div>`}
+    </section>`;
   }
 
   _overviewPopup(kind) {
@@ -976,24 +1026,41 @@ class SmartHomeProCard extends HTMLElement {
   _visibilitySettingsView() {
     const available = this._entities.filter(e => !e.disabled_by && this._hass?.states?.[e.entity_id]);
     if (!available.length) return `<div class="settings-card"><h2>Geräte und Entitäten ausblenden</h2><p>Es wurden noch keine Entitäten geladen.</p></div>`;
-    const deviceGroups = new Map();
-    const standalone = [];
-    for (const entity of available) {
-      if (entity.device_id) {
-        if (!deviceGroups.has(entity.device_id)) deviceGroups.set(entity.device_id, []);
-        deviceGroups.get(entity.device_id).push(entity);
-      } else standalone.push(entity);
-    }
-    const deviceRows = [...deviceGroups.entries()].map(([deviceId, entities]) => {
-      const device = this._devices.find(d => d.id === deviceId);
-      const deviceName = device?.name_by_user || device?.name || entities[0]?.original_name || deviceId;
-      const collapsed = this._collapsedHideDevices.has(deviceId);
-      return `<div class="hide-group ${collapsed ? "collapsed" : ""}"><div class="hide-device-head"><button class="hide-device-toggle" data-toggle-hide-device="${this._esc(deviceId)}" aria-expanded="${!collapsed}" aria-label="${collapsed ? "Aufklappen" : "Zuklappen"}: ${this._esc(deviceName)}"><ha-icon icon="${collapsed ? "mdi:chevron-right" : "mdi:chevron-down"}"></ha-icon><span><strong>${this._esc(deviceName)}</strong><small>Gerät · ${entities.length} Entitäten · ${this._esc(this._areaName(device?.area_id || this._entityAreaId(entities[0])))}</small></span></button><label class="hide-device-check" title="Ganzes Gerät ausblenden"><input type="checkbox" data-hide-device="${this._esc(deviceId)}" ${this._hiddenDevices.has(deviceId) ? "checked" : ""}><span>Gerät ausblenden</span></label></div>
-        <div class="hide-entities">${entities.map(e => `<label class="setting-row"><span><strong>${this._esc(this._friendly({...e, stateObj:this._hass.states[e.entity_id]}))}</strong><small>${this._esc(e.entity_id)}</small></span><input type="checkbox" data-hide-entity="${this._esc(e.entity_id)}" ${this._hiddenEntities.has(e.entity_id) ? "checked" : ""}></label>`).join("")}</div></div>`;
+    const isEntityHidden = entity => this._hiddenEntities.has(entity.entity_id) || (entity.device_id && this._hiddenDevices.has(entity.device_id));
+    const knownAreas = new Set(this._areas.map(area => area.area_id));
+    const rooms = this._areas.map(area => ({
+      id: area.area_id,
+      name: area.name,
+      entities: available.filter(entity => this._entityAreaId(entity) === area.area_id),
+    }));
+    const unassigned = available.filter(entity => !knownAreas.has(this._entityAreaId(entity)));
+    if (unassigned.length) rooms.push({ id: "__unassigned__", name: "Nicht zugewiesen", entities: unassigned });
+    const roomRows = rooms.map(room => {
+      const deviceGroups = new Map();
+      const standalone = [];
+      for (const entity of room.entities) {
+        if (entity.device_id) {
+          if (!deviceGroups.has(entity.device_id)) deviceGroups.set(entity.device_id, []);
+          deviceGroups.get(entity.device_id).push(entity);
+        } else standalone.push(entity);
+      }
+      const deviceRows = [...deviceGroups.entries()].map(([deviceId, entities]) => {
+        const device = this._devices.find(item => item.id === deviceId);
+        const deviceEntities = available.filter(entity => entity.device_id === deviceId);
+        const deviceName = device?.name_by_user || device?.name || entities[0]?.original_name || deviceId;
+        const collapsed = this._collapsedHideDevices.has(deviceId);
+        const hiddenCount = deviceEntities.filter(isEntityHidden).length;
+        const checked = deviceEntities.length > 0 && hiddenCount === deviceEntities.length;
+        return `<div class="hide-group ${collapsed ? "collapsed" : ""}"><div class="hide-device-head"><button class="hide-device-toggle" data-toggle-hide-device="${this._esc(deviceId)}" aria-expanded="${!collapsed}" aria-label="${collapsed ? "Aufklappen" : "Zuklappen"}: ${this._esc(deviceName)}"><ha-icon icon="${collapsed ? "mdi:chevron-right" : "mdi:chevron-down"}"></ha-icon><span><strong>${this._esc(deviceName)}</strong><small>Gerät · ${deviceEntities.length} Entitäten · ${hiddenCount} ausgeblendet</small></span></button><label class="hide-device-check" title="Ganzes Gerät ausblenden"><input type="checkbox" data-hide-device="${this._esc(deviceId)}" ${checked ? "checked" : ""}><span>Gerät ausblenden</span></label></div>
+          <div class="hide-entities">${entities.map(entity => `<label class="setting-row"><span><strong>${this._esc(this._friendly({...entity, stateObj:this._hass.states[entity.entity_id]}))}</strong><small>${this._esc(entity.entity_id)}</small></span><input type="checkbox" data-hide-entity="${this._esc(entity.entity_id)}" ${isEntityHidden(entity) ? "checked" : ""}></label>`).join("")}</div></div>`;
+      }).join("");
+      const standaloneRows = standalone.map(entity => `<label class="setting-row"><span><strong>${this._esc(this._friendly({...entity, stateObj:this._hass.states[entity.entity_id]}))}</strong><small>${this._esc(entity.entity_id)}</small></span><input type="checkbox" data-hide-entity="${this._esc(entity.entity_id)}" ${isEntityHidden(entity) ? "checked" : ""}></label>`).join("");
+      const hiddenCount = room.entities.filter(isEntityHidden).length;
+      const collapsed = !this._expandedHideRooms.has(room.id);
+      return `<section class="hide-room-group ${collapsed ? "collapsed" : ""}"><header class="hide-room-head"><button class="hide-room-toggle" data-toggle-hide-room="${this._esc(room.id)}" aria-expanded="${!collapsed}"><ha-icon icon="${collapsed ? "mdi:chevron-right" : "mdi:chevron-down"}"></ha-icon><span><strong>${this._esc(room.name)}</strong><small>${room.entities.length} Entitäten · ${hiddenCount} ausgeblendet</small></span></button></header><div class="hide-room-content">${deviceRows}${standaloneRows ? `<div class="hide-standalone-group"><h4>Einzelne Entitäten</h4>${standaloneRows}</div>` : ""}${room.entities.length ? "" : `<p class="hide-room-empty">Keine verfügbaren Entitäten in diesem Raum.</p>`}</div></section>`;
     }).join("");
-    const standaloneRows = standalone.map(e => `<label class="setting-row"><span><strong>${this._esc(this._friendly({...e, stateObj:this._hass.states[e.entity_id]}))}</strong><small>${this._esc(e.entity_id)} · ${this._esc(this._areaName(this._entityAreaId(e)))}</small></span><input type="checkbox" data-hide-entity="${this._esc(e.entity_id)}" ${this._hiddenEntities.has(e.entity_id) ? "checked" : ""}></label>`).join("");
-    const hiddenCount = this._hiddenEntities.size + this._hiddenDevices.size;
-    return `<div class="settings-card"><h2>Geräte und Entitäten ausblenden</h2><p>Aktiviere ein Kästchen, um ein ganzes Gerät oder nur eine einzelne Entität aus dem Smart Home Pro-Dashboard auszublenden. Die Geräte und Entitäten bleiben in Home Assistant unverändert erhalten.</p><p><strong>${hiddenCount}</strong> Ausblende-Regeln aktiv.</p>${deviceRows}${standaloneRows ? `<h3>Einzelne Entitäten ohne Gerät</h3>${standaloneRows}` : ""}<button class="refresh" data-reset-hidden>Alle wieder einblenden</button></div>`;
+    const hiddenCount = available.filter(isEntityHidden).length;
+    return `<div class="settings-card"><h2>Geräte und Entitäten ausblenden</h2><p>Klappe Räume und Geräte auf, um einzelne Entitäten auszublenden. Das Ausblenden eines Geräts wählt alle zugehörigen Entitäten aus. Die Geräte und Entitäten bleiben in Home Assistant unverändert erhalten.</p><p><strong>${hiddenCount}</strong> von ${available.length} Entitäten ausgeblendet.</p><div class="hide-room-groups">${roomRows}</div><button class="refresh" data-reset-hidden>Alle wieder einblenden</button></div>`;
   }
 
   _settingsView() {
@@ -1127,7 +1194,7 @@ class SmartHomeProCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-room-popup]").forEach(el => el.addEventListener("click", () => { this._activeRoomPopup = el.dataset.roomPopup; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-overview-popup]").forEach(el => el.addEventListener("click", () => { this._activeOverviewPopup=el.dataset.overviewPopup; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-close-overview]").forEach(el => el.addEventListener("click", () => { this._activeOverviewPopup=null; this._render(); }));
-    this.shadowRoot.querySelectorAll("[data-popup-hide]").forEach(el => el.addEventListener("click", () => { const id=el.dataset.popupHide; if(el.dataset.popupHideType==="device") this._hiddenDevices.add(id); else this._hiddenEntities.add(id); this._persistHidden(); this._render(); }));
+    this.shadowRoot.querySelectorAll("[data-popup-hide]").forEach(el => el.addEventListener("click", () => { const id=el.dataset.popupHide; if(el.dataset.popupHideType==="device") this._setHiddenDevice(id,true); else this._setHiddenEntity(id,true); this._persistHidden(); this._render(); }));
     this.shadowRoot.querySelectorAll("[data-energy-device-remove]").forEach(el=>el.addEventListener("click",()=>{this._energyDisplayIds.delete(el.dataset.energyDeviceRemove);this._persistEnergyDisplayIds();this._render();}));
     this.shadowRoot.querySelectorAll("[data-close-room]").forEach(el => el.addEventListener("click", () => { this._activeRoomPopup = null; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-select]").forEach(el => el.addEventListener("click", () => {
@@ -1148,16 +1215,23 @@ class SmartHomeProCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-toggle-hide-device]").forEach(el => el.addEventListener("click", () => {
       const id = el.dataset.toggleHideDevice;
       if (this._collapsedHideDevices.has(id)) this._collapsedHideDevices.delete(id); else this._collapsedHideDevices.add(id);
+      this._persistCollapsedHideDevices();
+      this._render();
+    }));
+    this.shadowRoot.querySelectorAll("[data-toggle-hide-room]").forEach(el => el.addEventListener("click", () => {
+      const id = el.dataset.toggleHideRoom;
+      if (this._expandedHideRooms.has(id)) this._expandedHideRooms.delete(id); else this._expandedHideRooms.add(id);
+      this._persistExpandedHideRooms();
       this._render();
     }));
     this.shadowRoot.querySelectorAll("[data-hide-entity]").forEach(el => el.addEventListener("change", () => {
       const id = el.dataset.hideEntity;
-      if (el.checked) this._hiddenEntities.add(id); else this._hiddenEntities.delete(id);
+      this._setHiddenEntity(id, el.checked);
       this._persistHidden(); this._render();
     }));
     this.shadowRoot.querySelectorAll("[data-hide-device]").forEach(el => el.addEventListener("change", () => {
       const id = el.dataset.hideDevice;
-      if (el.checked) this._hiddenDevices.add(id); else this._hiddenDevices.delete(id);
+      this._setHiddenDevice(id, el.checked);
       this._persistHidden(); this._render();
     }));
     this.shadowRoot.querySelectorAll("[data-reset-hidden]").forEach(el => el.addEventListener("click", () => {
@@ -1455,6 +1529,33 @@ class SmartHomeProCard extends HTMLElement {
       .vehicle-metrics span:hover{transform:translateY(-2px);box-shadow:inset 0 1px rgba(255,255,255,.16),0 10px 20px rgba(0,0,0,.3),0 0 16px rgba(77,215,237,.09)}
       .vehicle-metrics small{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:#b9d6e5}
       .vehicle-metrics b{font-variant-numeric:tabular-nums;color:#f1fbff}
+      .hide-room-groups{display:grid;gap:10px;margin:16px 0}
+      .hide-room-group{overflow:hidden;border:1px solid rgba(123,216,239,.2);border-radius:13px;background:rgba(9,21,34,.45)}
+      .hide-room-head{padding:0;border-bottom:1px solid rgba(123,216,239,.12);background:linear-gradient(100deg,rgba(49,121,145,.2),rgba(14,32,49,.24))}
+      .hide-room-toggle{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;background:transparent;color:#eaf4ff;text-align:left;cursor:pointer}
+      .hide-room-toggle ha-icon{flex:none;color:#77ddec}
+      .hide-room-toggle>span{display:grid;gap:3px;min-width:0}
+      .hide-room-toggle strong{font-size:14px}
+      .hide-room-toggle small{color:#abc2d4;font-size:11px}
+      .hide-room-content{padding:0 12px 12px}
+      .hide-room-group.collapsed .hide-room-content{display:none}
+      .hide-room-content>.hide-group:first-child{margin-top:0}
+      .hide-standalone-group{margin-top:12px}
+      .hide-standalone-group h4{margin:0;padding:10px 0 2px;color:#b8cfe0;font-size:12px}
+      .hide-room-empty{margin:0;padding:14px 2px;color:#abc2d4;font-size:12px}
+      @media(max-width:520px){.hide-room-toggle{padding:11px 10px}.hide-room-content{padding:0 8px 8px}.hide-device-check{white-space:normal}}
+      .overview-main-widget{margin:0 0 20px;padding:18px;border:1px solid rgba(125,205,230,.24);border-radius:20px;background:linear-gradient(145deg,rgba(17,35,53,.9),rgba(7,15,27,.94));box-shadow:0 18px 42px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(18px) saturate(135%)}
+      .overview-main-head{display:flex;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid rgba(140,210,231,.16)}
+      .overview-main-head h2{margin:0;color:#f1f7ff;font-size:17px;letter-spacing:.02em}
+      .overview-main-widget .overview-mini-grid{margin:0}
+      .overview-main-widget .area-grid{margin:0}
+      @media(max-width:520px){.overview-main-widget{padding:14px;border-radius:16px}.overview-main-head{margin-bottom:12px}}
+      .energy-canvas-v2{min-height:390px!important;grid-template-rows:minmax(100px,1fr) minmax(100px,1fr) auto!important}
+      .energy-canvas-v2>.flow-source{min-height:104px}
+      .energy-canvas-v2>.house-tile{min-height:116px}
+      @media(max-width:850px){.energy-canvas-v2{min-height:0!important;grid-template-rows:auto!important}.energy-canvas-v2>.flow-source{min-height:104px}.energy-canvas-v2>.house-tile{min-height:116px}}
+      @media(max-width:520px){.energy-canvas-v2>.flow-source{min-height:88px;padding:8px}.energy-canvas-v2>.house-tile{min-height:100px;padding:8px}}
+      .overview-main-widget,.energy-scene,.energy-device-panel,.energy-summary,.vehicle-card{border-color:transparent!important}
     `;
   }
 
