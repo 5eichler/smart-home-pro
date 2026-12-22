@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "2.5.0";
+const CARD_VERSION = "2.6.1";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -17,6 +17,11 @@ const CATEGORY_DEFS = [
 
 const ENERGY_WORDS = /pv|solar|sonnen|batter|akku|energie|energy|leistung|verbrauch|einspeis|netzbezug|wallbox|laden|charging|power|kwh|kw\b/i;
 const WEATHER_DOMAINS = ["weather"];
+const CARD_SCRIPT_URL = document.currentScript?.src ||
+  [...document.scripts].find(script => script.src.includes("smart-home-pro.js"))?.src;
+const ASSET_URL_PREFIX = CARD_SCRIPT_URL
+  ? new URL("smart-home-pro-assets/", CARD_SCRIPT_URL).href
+  : "/local/smart-home-pro-assets/";
 
 class SmartHomeProCard extends HTMLElement {
   constructor() {
@@ -330,7 +335,7 @@ class SmartHomeProCard extends HTMLElement {
     }
 
     this.shadowRoot.innerHTML = `
-      <style>${this._styles()}</style>
+      <style>${this._styles().replaceAll("/local/smart-home-pro-assets/", ASSET_URL_PREFIX)}</style>
       <div class="app ${this._settings.compact ? "compact" : ""}">
         <header class="topbar">
           <div class="brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 22.5 24 7l19 15.5v19H5z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/><path d="M19 41V27h10v14M26 13l-7 12h6l-3 9 10-14h-7z" fill="currentColor" stroke="none"/></svg></span><strong>${this._esc(this._config.title)}</strong><button class="dashboard-refresh ${this._dashboardRefreshRunning ? "is-loading" : ""}" type="button" data-dashboard-refresh title="${this._dashboardRefreshRunning ? "Daten werden neu geladen" : "Alle Geräte und Entitäten neu laden"}" aria-label="Alle Geräte und Entitäten neu laden" ${this._dashboardRefreshRunning ? "disabled" : ""}>${this._icon("mdi:refresh",19)}</button></div>
@@ -575,7 +580,7 @@ class SmartHomeProCard extends HTMLElement {
     return `<div class="energy-node ${cls}"><span>${this._icon(icon,22)}</span><small>${this._esc(name)}</small><strong>${this._energyFormat(power, "W")}</strong><small>${energy ? `Zähler: ${this._esc(energy.id)}` : "Kein Energiezähler hinterlegt"}</small></div>`;
   }
 
-  _energyShare(source, total) { const a=Number(source?.state?.state ?? source?.state), b=Number(total?.state?.state ?? total?.state); return Number.isFinite(a)&&Number.isFinite(b)&&b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0; }
+  _energyShare(source, total) { const a=Number(source?.state?.state ?? source?.state), b=Number(total?.state?.state ?? total?.state); return Number.isFinite(a)&&Number.isFinite(b)&&b!==0?Math.max(0,Math.min(100,Math.round(Math.abs(a)/Math.abs(b)*100))):0; }
   _energyAutarky(solar, grid) { const a=Number(solar?.state), b=Number(grid?.state); return Number.isFinite(a)&&Number.isFinite(b)&&a+b>0?Math.round(a/(a+b)*100):0; }
   _energySelfUse(solar, grid) { const a=Number(solar?.state), b=Number(grid?.state); return Number.isFinite(a)&&Number.isFinite(b)&&a>0?Math.max(0,Math.min(100,Math.round((a-Math.max(0,-b))/a*100))):0; }
 
@@ -595,10 +600,11 @@ class SmartHomeProCard extends HTMLElement {
     const socId = battery?.stat_soc || battery?.entity_soc;
     const socState = this._energyEntityState(socId);
     const gridPower = grid.map(s => this._energyPowerEntity(s,"grid")).find(Boolean);
+    const gridImportPower = gridPower && Number(gridPower.state?.state) > 0 ? gridPower : null;
     const rawHomePower = home.map(s => this._energyPowerEntity(s,"home")).find(Boolean);
     const rawBatteryPower = this._energyPowerEntity(battery,"battery");
-    const homePower = rawBatteryPower;
-    const batteryPower = rawHomePower;
+    const homePower = rawHomePower;
+    const batteryPower = rawBatteryPower;
     const solarPower = solar.map(s => this._energyPowerEntity(s,"solar")).find(Boolean);
     const evItems = deviceItems.filter(d => /wallbox|elli|ev|auto|laden|charging/i.test(`${d.name || ""} ${d.stat_consumption || ""}`));
     const evPower = evItems.map(d => this._energyPowerEntity(d,"wallbox")).find(Boolean);
@@ -613,7 +619,7 @@ class SmartHomeProCard extends HTMLElement {
         <div class="energy-canvas energy-canvas-v2">
           <div class="flow-source solar-source energy-photo-solar"><div class="flow-illustration solar-art">${this._icon("mdi:solar-panel-large",58)}</div><div class="flow-source-info"><small>SOLAR</small><strong>${this._energyFormat(solarPower,"W")}</strong><span class="flow-status">${solarPower ? "AKTIV" : "INAKTIV"}</span></div><b class="flow-percent">${this._energyShare(solarPower,homePower)} %</b></div>
           <div class="flow-source grid-source energy-photo-grid ${gridPower ? (Number(gridPower.state.state)<0?"direction-good":"direction-bad") : ""}"><div class="flow-source-info"><small>NETZ</small><strong>${this._energyFormat(gridPower,"W")}</strong><div class="energy-directions"><span>Bezug <b>${this._energyFormat(gridPower && Number(gridPower.state.state)>0 ? gridPower : null,"W")}</b></span><span>Einspeisung <b>${this._energyFormat(gridPower && Number(gridPower.state.state)<0 ? {state:{...gridPower.state,state:String(Math.abs(Number(gridPower.state.state)))}} : null,"W")}</b></span></div></div></div>
-          <div class="house-tile energy-photo-house"><div class="house-tile-icon">${this._icon("mdi:home-city",58)}</div><div class="house-tile-info"><small>HAUSVERBRAUCH</small><strong>${this._energyFormat(homePower,"W")}</strong><span>Aktueller Verbrauch</span><div class="house-tile-shares"><span>Solar ${this._energyShare(solarPower,homePower)} %</span><span>Netz ${this._energyShare(gridPower,homePower)} %</span></div></div></div>
+          <div class="house-tile energy-photo-house"><div class="house-tile-icon">${this._icon("mdi:home-city",58)}</div><div class="house-tile-info"><small>HAUSVERBRAUCH</small><strong>${this._energyFormat(homePower,"W")}</strong><span>Aktueller Verbrauch</span><div class="house-tile-shares"><span>Solar ${this._energyShare(solarPower,homePower)} %</span><span>Netz ${this._energyShare(gridImportPower,homePower)} %</span></div></div></div>
           <div class="flow-source battery-source energy-photo-battery ${batteryPower ? (Number(batteryPower.state.state)<0?"direction-good":"direction-bad") : ""}"><div class="flow-source-info"><small>BATTERIE</small><strong>${this._energyFormat(batteryPower,"W")}</strong><div class="energy-directions"><span>Laden <b>${this._energyFormat(batteryPower && Number(batteryPower.state.state)<0 ? {state:{...batteryPower.state,state:String(Math.abs(Number(batteryPower.state.state)))}} : null,"W")}</b></span><span>Entladen <b>${this._energyFormat(batteryPower && Number(batteryPower.state.state)>0 ? batteryPower : null,"W")}</b></span><span>Ladestand <b>${soc}</b></span></div></div></div>
           <div class="flow-source wallbox-source energy-photo-wallbox"><div class="flow-source-info"><small>WALLBOX</small><strong>${this._energyFormat(evPower,"W")}</strong><span class="flow-status">${evPower ? "LADELEISTUNG" : "KEIN LEISTUNGSSENSOR"}</span></div></div>
           <div class="flow-device-strip">${this._selectedEnergyDevices(deviceItems).map(d=>{const p=this._energyPowerEntity(d);const label=this._energyConfig.names?.[this._energyDeviceKey(d,deviceItems.indexOf(d))]||d.name||"Einzelgerät";return `<div class="flow-device"><span>${this._icon(/wallbox|elli|ev|auto|laden/i.test(label)?"mdi:ev-station":"mdi:power-plug",18)}</span><small>${this._esc(label)}</small><b>${this._energyFormat(p,"W")}</b><em>${this._energyFormat(this._energyStatEntity(d,"stat_consumption"),"kWh")}</em></div>`;}).join("")}</div>
