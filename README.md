@@ -16,6 +16,8 @@ title: Smart Home Pro
 ## Version 2.6.x
 - Energiequellen und Einzelgeräte werden ausschließlich über die lokalen Einstellungen der Karte ausgewählt; Home-Assistant-Energieeinstellungen werden nicht mehr abgerufen.
 - Batterie-Ladestand kann als eigene Entität ausgewählt werden. Geräteauswahl und Sensorzuordnungen bleiben lokal im Browser gespeichert.
+- Alle Karteneinstellungen werden zusätzlich in einem versionsstabilen Sicherungsspeicher abgelegt und aus bestehenden Schlüsseln übernommen.
+- Auswahlfelder für Sensoren, Modi, Wetter, Warnungen und Fahrzeuge öffnen eine durchsuchbare Popup-Liste statt nativer Dropdown-Menüs.
 
 ## Version 2.6.0
 - Neue Aktualisieren-Schaltfläche in der Kopfzeile lädt Bereiche, Geräte und Entitäten sowie Wetter- und Kalenderdaten erneut aus Home Assistant. Lokale Dashboard-Einstellungen bleiben erhalten.
@@ -58,7 +60,7 @@ Hinweis: Kalender- und Wetterdaten werden über die in Home Assistant eingericht
 - Auf-/Zuklappzustände der Geräte werden unter `smart-home-pro-hide-collapsed-v1` gespeichert.
 
 ## Persistenz
-Die Einstellungen werden im localStorage des jeweiligen Browsers gespeichert. Sie bleiben beim Austausch der JavaScript-Datei und bei Versionsupdates erhalten, solange Browserdaten/Website-Daten nicht gelöscht werden und dieselbe HA-Adresse bzw. derselbe Browser verwendet wird. Bei mehreren Geräten oder Browsern erfolgt keine automatische Synchronisierung.
+Alle Karteneinstellungen werden im localStorage des jeweiligen Browsers und zusätzlich in einer versionsstabilen Sicherung gespeichert. Beim Start werden ältere einzelne Einstellungs-Schlüssel übernommen; Updates der JavaScript-Datei überschreiben die gespeicherten Werte nicht. Die Einstellungen bleiben erhalten, solange Browserdaten/Website-Daten nicht gelöscht werden und dieselbe HA-Adresse bzw. derselbe Browser verwendet wird. Bei mehreren Geräten oder Browsern erfolgt keine automatische Synchronisierung.
 
 ## Hinweise
 Leistungssensoren, Batterie-Ladestand und die im Energiefluss angezeigten Energiegeräte werden direkt in den Karteneinstellungen ausgewählt und lokal gespeichert. Die Karte ruft keine Energieeinstellungen aus Home Assistant ab. Die Richtung bei Batterie und Netz richtet sich nach dem Vorzeichen des Sensors; falls deine Integration eine andere Vorzeichenkonvention verwendet, kann das Vorzeichen beim jeweiligen Leistungssensor in den Karteneinstellungen umgekehrt werden. Die Darstellung wurde syntaktisch geprüft, aber nicht live gegen deine Home-Assistant-Instanz getestet.

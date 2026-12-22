@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "2.6.2";
+const CARD_VERSION = "2.6.3";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -32,11 +32,13 @@ class SmartHomeProCard extends HTMLElement {
     this._selected = "overview";
     this._category = "all";
     this._page = "home";
+    this._persistentSettingsStorageKey = "smart-home-pro-persistent-settings";
+    this._persistentSettingsBackupKey = "smart-home-pro-persistent-settings-backup";
     this._settingsStorageKey = "smart-home-pro-settings-v1";
     this._settings = { compact: false };
     this._settingsTab = "general";
     try {
-      const savedSettings = JSON.parse(window.localStorage.getItem(this._settingsStorageKey) || "{}");
+      const savedSettings = JSON.parse(this._readPersistentValue(this._settingsStorageKey) || "{}");
       this._settings = { ...this._settings, ...(savedSettings.settings || {}) };
       this._settingsTab = ["general", "visibility", "energy"].includes(savedSettings.tab) ? savedSettings.tab : "general";
     } catch (err) { console.warn("Smart Home Pro: Einstellungen konnten nicht gelesen werden", err); }
@@ -44,12 +46,12 @@ class SmartHomeProCard extends HTMLElement {
     this._hiddenDevices = new Set();
     this._collapsedHideDevices = new Set();
     try {
-      const savedCollapsed = JSON.parse(window.localStorage.getItem("smart-home-pro-hide-collapsed-v1") || "[]");
+      const savedCollapsed = JSON.parse(this._readPersistentValue("smart-home-pro-hide-collapsed-v1") || "[]");
       this._collapsedHideDevices = new Set(Array.isArray(savedCollapsed) ? savedCollapsed : []);
     } catch (err) { /* optionale UI-Präferenz */ }
     this._hiddenStorageKey = "smart-home-pro-hidden-v1";
     try {
-      const saved = JSON.parse(window.localStorage.getItem(this._hiddenStorageKey) || "{}");
+      const saved = JSON.parse(this._readPersistentValue(this._hiddenStorageKey) || "{}");
       this._hiddenEntities = new Set(Array.isArray(saved.entities) ? saved.entities : []);
       this._hiddenDevices = new Set(Array.isArray(saved.devices) ? saved.devices : []);
     } catch (err) {
@@ -60,34 +62,106 @@ class SmartHomeProCard extends HTMLElement {
     this._headerPopup = null;
     this._headerForecast = [];
     this._calendarEvents = [];
-    this._headerWeatherEntity = localStorage.getItem("smart-home-pro-weather-entity-v1") || "";
-    this._ninaEntity = localStorage.getItem("smart-home-pro-nina-entity-v1") || "";
+    this._headerWeatherEntity = this._readPersistentValue("smart-home-pro-weather-entity-v1") || "";
+    this._ninaEntity = this._readPersistentValue("smart-home-pro-nina-entity-v1") || "";
     this._roomOrderKey = "smart-home-pro-room-order-v1";
-    try { this._roomOrder = JSON.parse(localStorage.getItem(this._roomOrderKey) || "{}"); } catch(e) { this._roomOrder = {}; }
+    try { this._roomOrder = JSON.parse(this._readPersistentValue(this._roomOrderKey) || "{}"); } catch(e) { this._roomOrder = {}; }
     this._vehiclePopupDevice = null;
     this._headerDataLoaded = false;
     this._vehicleStorageKey = "smart-home-pro-vehicles-v1";
-    try { this._vehicleDeviceIds = new Set(JSON.parse(localStorage.getItem(this._vehicleStorageKey) || "[]")); } catch(e) { this._vehicleDeviceIds = new Set(); }
+    try { this._vehicleDeviceIds = new Set(JSON.parse(this._readPersistentValue(this._vehicleStorageKey) || "[]")); } catch(e) { this._vehicleDeviceIds = new Set(); }
     this._vehicleAddDevice = "";
     this._page = "home";
     this._energyConfigStorageKey = "smart-home-pro-energy-entity-config-v1";
     this._energyConfigBackupKey = "smart-home-pro-energy-config-backup";
     this._energyConfig = { solar: "", grid: "", battery: "", home: "", wallbox: "", battery_soc: "", invert: {} };
     try {
-      const primary = JSON.parse(localStorage.getItem(this._energyConfigStorageKey) || "null");
-      const backup = JSON.parse(localStorage.getItem(this._energyConfigBackupKey) || "null");
-      this._energyConfig = { ...this._energyConfig, ...(primary || backup || {}) };
-      if (primary) localStorage.setItem(this._energyConfigBackupKey, JSON.stringify(primary));
+      const primary = JSON.parse(this._readPersistentValue(this._energyConfigStorageKey) || "null");
+      const backup = JSON.parse(this._readPersistentValue(this._energyConfigBackupKey) || "null");
+      this._energyConfig = {
+        ...this._energyConfig,
+        ...(backup || {}),
+        ...(primary || {}),
+        invert: { ...(backup?.invert || {}), ...(primary?.invert || {}) },
+      };
+      if (primary) this._writePersistentValue(this._energyConfigBackupKey, JSON.stringify(primary));
     } catch(e) {}
     this._energyDeviceStorageKey = "smart-home-pro-energy-devices-v1";
     this._energyDisplayIds = new Set();
     try {
-      const savedEnergyIds = JSON.parse(window.localStorage.getItem(this._energyDeviceStorageKey) || "null");
+      const savedEnergyIds = JSON.parse(this._readPersistentValue(this._energyDeviceStorageKey) || "null");
       if (Array.isArray(savedEnergyIds)) this._energyDisplayIds = new Set(savedEnergyIds);
     } catch (err) { console.warn("Smart Home Pro: Einzelgeräte-Auswahl konnte nicht gelesen werden", err); }
     this._lastRegistryLoad = 0;
     this._dashboardRefreshRunning = false;
     this._timer = null;
+    this._migratePersistentSettings();
+  }
+
+  _readPersistentValue(key) {
+    try {
+      const current = window.localStorage.getItem(key);
+      if (current !== null) return current;
+    } catch (err) {
+      console.warn(`Smart Home Pro: Einstellung "${key}" konnte nicht gelesen werden`, err);
+    }
+    for (const storageKey of [this._persistentSettingsStorageKey, this._persistentSettingsBackupKey]) {
+      try {
+        const stored = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
+        if (typeof stored.values?.[key] === "string") return stored.values[key];
+      } catch (err) {
+        console.warn(`Smart Home Pro: Sicherung "${storageKey}" konnte nicht gelesen werden`, err);
+      }
+    }
+    return null;
+  }
+
+  _writePersistentValue(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (err) {
+      console.warn(`Smart Home Pro: Einstellung "${key}" konnte nicht gespeichert werden`, err);
+    }
+    try {
+      const values = {};
+      for (const storageKey of [this._persistentSettingsBackupKey, this._persistentSettingsStorageKey]) {
+        const stored = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
+        if (stored.values && typeof stored.values === "object") Object.assign(values, stored.values);
+      }
+      values[key] = value;
+      const snapshot = JSON.stringify({ version: 1, values });
+      window.localStorage.setItem(this._persistentSettingsStorageKey, snapshot);
+      window.localStorage.setItem(this._persistentSettingsBackupKey, snapshot);
+    } catch (err) {
+      console.warn("Smart Home Pro: Sicherung der Einstellungen konnte nicht aktualisiert werden", err);
+    }
+  }
+
+  _migratePersistentSettings() {
+    const keys = [
+      this._settingsStorageKey,
+      "smart-home-pro-hide-collapsed-v1",
+      this._hiddenStorageKey,
+      "smart-home-pro-weather-entity-v1",
+      "smart-home-pro-nina-entity-v1",
+      this._roomOrderKey,
+      this._vehicleStorageKey,
+      this._energyConfigStorageKey,
+      this._energyConfigBackupKey,
+      this._energyDeviceStorageKey,
+    ];
+    try {
+      const values = {};
+      for (const key of keys) {
+        const value = this._readPersistentValue(key);
+        if (value !== null) values[key] = value;
+      }
+      const snapshot = JSON.stringify({ version: 1, values });
+      window.localStorage.setItem(this._persistentSettingsStorageKey, snapshot);
+      window.localStorage.setItem(this._persistentSettingsBackupKey, snapshot);
+    } catch (err) {
+      console.warn("Smart Home Pro: Vorhandene Einstellungen konnten nicht gesichert werden", err);
+    }
   }
 
   setConfig(config) {
@@ -199,23 +273,17 @@ class SmartHomeProCard extends HTMLElement {
   }
 
   _persistSettings() {
-    try { window.localStorage.setItem(this._settingsStorageKey, JSON.stringify({ settings: this._settings, tab: this._settingsTab })); }
-    catch (err) { console.warn("Smart Home Pro: Einstellungen konnten nicht gespeichert werden", err); }
+    this._writePersistentValue(this._settingsStorageKey, JSON.stringify({ settings: this._settings, tab: this._settingsTab }));
   }
 
   _persistCollapsedHideDevices() {
-    try { window.localStorage.setItem("smart-home-pro-hide-collapsed-v1", JSON.stringify([...this._collapsedHideDevices])); }
-    catch (err) { console.warn("Smart Home Pro: Klappzustände konnten nicht gespeichert werden", err); }
+    this._writePersistentValue("smart-home-pro-hide-collapsed-v1", JSON.stringify([...this._collapsedHideDevices]));
   }
 
   _persistHidden() {
-    try {
-      window.localStorage.setItem(this._hiddenStorageKey, JSON.stringify({
-        entities: [...this._hiddenEntities], devices: [...this._hiddenDevices],
-      }));
-    } catch (err) {
-      console.warn("Smart Home Pro: Ausblende-Einstellungen konnten nicht gespeichert werden", err);
-    }
+    this._writePersistentValue(this._hiddenStorageKey, JSON.stringify({
+      entities: [...this._hiddenEntities], devices: [...this._hiddenDevices],
+    }));
   }
 
   _entityAreaId(entity) {
@@ -241,6 +309,69 @@ class SmartHomeProCard extends HTMLElement {
 
   _friendly(entity) {
     return entity.stateObj?.attributes?.friendly_name || entity.name || entity.original_name || entity.entity_id;
+  }
+
+  _choiceControl(id, label, value, options, placeholder = "Auswählen …") {
+    const selected = options.find(option => String(option.value) === String(value));
+    const currentLabel = selected?.label || placeholder;
+    const optionRows = options.map(option => `<button type="button" class="choice-pool-option" data-choice-value="${this._esc(option.value)}" data-choice-label="${this._esc(option.label)}" data-choice-detail="${this._esc(option.detail || "")}" ${String(option.value) === String(value) ? 'aria-selected="true"' : ""}><span>${this._esc(option.label)}</span>${option.detail ? `<small>${this._esc(option.detail)}</small>` : ""}</button>`).join("");
+    return `<div class="choice-control" data-choice-action="${this._esc(id)}"><button type="button" class="choice-trigger" data-choice-open data-choice-label="${this._esc(label)}" aria-haspopup="dialog" ${options.length ? "" : "disabled"}><span>${this._esc(currentLabel)}</span>${this._icon("mdi:chevron-down",19)}</button><div class="choice-pool" hidden>${optionRows}</div></div>`;
+  }
+
+  _openChoicePopup(trigger) {
+    const pool = trigger.parentElement.querySelector(".choice-pool");
+    if (!pool) return;
+    this.shadowRoot.querySelector(".choice-overlay")?.remove();
+    const options = [...pool.querySelectorAll(".choice-pool-option")];
+    const search = options.length > 7 ? `<label class="choice-search"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" placeholder="Suchen …" aria-label="Auswahlliste durchsuchen"></label>` : "";
+    const optionRows = options.map(option => `<button type="button" class="choice-option ${option.getAttribute("aria-selected") === "true" ? "selected" : ""}" data-choice-value="${this._esc(option.dataset.choiceValue)}" data-choice-label="${this._esc(option.dataset.choiceLabel)}" data-choice-detail="${this._esc(option.dataset.choiceDetail || "")}"><span>${this._esc(option.dataset.choiceLabel)}</span>${option.dataset.choiceDetail ? `<small>${this._esc(option.dataset.choiceDetail)}</small>` : ""}${option.getAttribute("aria-selected") === "true" ? this._icon("mdi:check",18) : ""}</button>`).join("");
+    const overlay = document.createElement("div");
+    overlay.className = "choice-overlay";
+    overlay.innerHTML = `<section class="choice-dialog" role="dialog" aria-modal="true" aria-label="${this._esc(trigger.dataset.choiceLabel)}"><header><div><small>Auswahl</small><strong>${this._esc(trigger.dataset.choiceLabel)}</strong></div><button class="choice-close" type="button" aria-label="Schließen">${this._icon("mdi:close",21)}</button></header>${search}<div class="choice-options">${optionRows || `<p class="choice-empty">Keine Auswahlmöglichkeiten vorhanden.</p>`}</div></section>`;
+    this.shadowRoot.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener("click", event => {
+      if (event.target === overlay || event.target.closest(".choice-close")) close();
+    });
+    overlay.addEventListener("keydown", event => {
+      if (event.key === "Escape") close();
+    });
+    overlay.querySelector(".choice-search input")?.addEventListener("input", event => {
+      const query = event.target.value.trim().toLocaleLowerCase();
+      overlay.querySelectorAll(".choice-option").forEach(option => {
+        option.hidden = !`${option.dataset.choiceLabel} ${option.dataset.choiceDetail}`.toLocaleLowerCase().includes(query);
+      });
+    });
+    overlay.querySelectorAll(".choice-option").forEach(option => option.addEventListener("click", () => {
+      this._applyChoice(trigger.parentElement.dataset.choiceAction, option.dataset.choiceValue);
+      close();
+    }));
+    (overlay.querySelector(".choice-search input") || overlay.querySelector(".choice-option") || overlay.querySelector(".choice-close"))?.focus();
+  }
+
+  _applyChoice(action, value) {
+    if (action.startsWith("energy:")) {
+      const key = action.slice("energy:".length);
+      this._energyConfig[key] = value;
+      this._persistEnergyConfig();
+      this._render();
+    } else if (action === "weather") {
+      this._headerWeatherEntity = value;
+      this._writePersistentValue("smart-home-pro-weather-entity-v1", value);
+      this._headerDataLoaded = false;
+      this._render();
+    } else if (action === "nina") {
+      this._ninaEntity = value;
+      this._writePersistentValue("smart-home-pro-nina-entity-v1", value);
+      this._render();
+    } else if (action === "vehicle") {
+      this._vehicleAddDevice = value;
+      this._render();
+    } else if (action.startsWith("climate:")) {
+      const entityId = action.slice("climate:".length);
+      this._hass.callService("climate", "set_hvac_mode", { entity_id: entityId, hvac_mode: value })
+        .catch(err => console.error("Smart Home Pro: Klimamodus konnte nicht gesetzt werden", err));
+    }
   }
 
   _areaName(areaId) {
@@ -391,7 +522,7 @@ class SmartHomeProCard extends HTMLElement {
       const min = Number(attrs.min_temp ?? 5), max = Number(attrs.max_temp ?? 30);
       const current = attrs.current_temperature;
       const modes = (attrs.hvac_modes || []).filter(m => m !== "off");
-      return `<article class="popup-device climate-control"><div class="popup-device-top"><span class="popup-device-icon">${this._icon("mdi:thermostat",25)}</span><span class="popup-pill">${this._esc(attrs.hvac_action || state.state || "—")}</span></div><strong>${this._esc(this._friendly(e))}</strong><div class="climate-temperatures"><span><small>Raumtemperatur</small><b>${current == null ? "–" : this._esc(current)+"°"}</b></span><span><small>Solltemperatur</small><b data-temp-value="${this._esc(id)}">${target}°</b></span></div><input class="temp-slider" type="range" min="${min}" max="${max}" step="0.5" value="${target}" data-climate-temp="${this._esc(id)}"><div class="climate-actions"><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="-0.5">−</button><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="0.5">+</button>${modes.length ? `<select data-climate-mode="${this._esc(id)}">${modes.map(m=>`<option value="${this._esc(m)}" ${state.state===m?"selected":""}>${this._esc(m)}</option>`).join("")}</select>` : ""}<button class="quick-action" data-climate-off="${this._esc(id)}">Aus</button></div></article>`;
+      return `<article class="popup-device climate-control"><div class="popup-device-top"><span class="popup-device-icon">${this._icon("mdi:thermostat",25)}</span><span class="popup-pill">${this._esc(attrs.hvac_action || state.state || "—")}</span></div><strong>${this._esc(this._friendly(e))}</strong><div class="climate-temperatures"><span><small>Raumtemperatur</small><b>${current == null ? "–" : this._esc(current)+"°"}</b></span><span><small>Solltemperatur</small><b data-temp-value="${this._esc(id)}">${target}°</b></span></div><input class="temp-slider" type="range" min="${min}" max="${max}" step="0.5" value="${target}" data-climate-temp="${this._esc(id)}"><div class="climate-actions"><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="-0.5">−</button><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="0.5">+</button>${modes.length ? this._choiceControl(`climate:${id}`, "Klimamodus", state.state, modes.map(mode=>({value:mode,label:mode})), "Modus auswählen …") : ""}<button class="quick-action" data-climate-off="${this._esc(id)}">Aus</button></div></article>`;
     }
     const on = state.state === "on";
     return `<article class="popup-device ${on?"is-on":""}"><div class="popup-device-top"><span class="popup-device-icon">${this._icon(this._iconFor(e),25)}</span><button class="toggle-switch ${on?"checked":""}" data-toggle="${this._esc(id)}" aria-label="${on?"Ausschalten":"Einschalten"}"><i></i></button></div><strong>${this._esc(this._friendly(e))}</strong><small>${on?"Eingeschaltet":"Ausgeschaltet"}</small></article>`;
@@ -590,8 +721,7 @@ class SmartHomeProCard extends HTMLElement {
     return items.filter(entity => this._energyDisplayIds.has(entity.entity_id));
   }
   _persistEnergyDisplayIds() {
-    try { window.localStorage.setItem(this._energyDeviceStorageKey, JSON.stringify([...this._energyDisplayIds])); }
-    catch(err) { console.warn("Smart Home Pro: Einzelgeräte-Auswahl konnte nicht gespeichert werden",err); }
+    this._writePersistentValue(this._energyDeviceStorageKey, JSON.stringify([...this._energyDisplayIds]));
   }
 
   _energySettingsView() {
@@ -606,7 +736,10 @@ class SmartHomeProCard extends HTMLElement {
       { id: "wallbox", label: "Wallbox", options: powerSensors },
       { id: "battery_soc", label: "Batterie-Ladestand", options: batterySocSensors },
     ];
-    const selectorRows = selectors.map(({ id, label, options }) => `<div class="energy-pref-row"><strong>${label}</strong><select data-energy-select="${id}"><option value="">Keine Entität ausgewählt</option>${options.map(e=>`<option value="${this._esc(e.entity_id)}" ${this._energyConfig[id]===e.entity_id?"selected":""}>${this._esc(this._friendly(e))}</option>`).join("")}</select>${id!=="battery_soc"&&this._energyConfig[id]?`<label class="setting-row"><span>Vorzeichen umkehren</span><input type="checkbox" data-energy-invert="${this._esc(this._energyConfig[id])}" ${this._energyConfig.invert?.[this._energyConfig[id]]?"checked":""}></label>`:""}</div>`).join("");
+    const selectorRows = selectors.map(({ id, label, options }) => {
+      const choices = [{ value: "", label: "Keine Entität ausgewählt" }, ...options.map(entity => ({ value: entity.entity_id, label: this._friendly(entity), detail: entity.entity_id }))];
+      return `<div class="energy-pref-row"><strong>${label}</strong><div class="energy-select-row">${this._choiceControl(`energy:${id}`, label, this._energyConfig[id], choices, "Keine Entität ausgewählt")}${id!=="battery_soc"&&this._energyConfig[id]?`<label class="energy-invert"><input type="checkbox" data-energy-invert="${this._esc(this._energyConfig[id])}" ${this._energyConfig.invert?.[this._energyConfig[id]]?"checked":""}><span>Vorzeichen umkehren</span></label>`:""}</div></div>`;
+    }).join("");
     const devices = this._energyDeviceEntities();
     const deviceRows = devices.map(e => `<label class="setting-row"><span><strong>${this._esc(this._friendly(e))}</strong><small>${this._esc(e.entity_id)} · ${this._esc(this._stateText(e))}</small></span><input type="checkbox" data-energy-device-toggle="${this._esc(e.entity_id)}" ${this._energyDisplayIds.has(e.entity_id)?"checked":""}></label>`).join("");
     return `<div class="settings-card"><h2>Leistungssensoren</h2><p>Wähle die Entitäten für Solar, Netz, Hausverbrauch, Batterie und Wallbox direkt aus. Die Auswahl wird lokal in diesem Browser gespeichert.</p>${selectorRows}</div>
@@ -648,8 +781,8 @@ class SmartHomeProCard extends HTMLElement {
       </div>
       <div class="settings-card"><h2>Automatische Erkennung</h2><p>Bereiche, Geräte und Entitätszuordnungen werden direkt aus den Home-Assistant-Registern gelesen. Neue Zuordnungen können hier in den Einstellungen eingelesen werden.</p><p><strong>Zuletzt geladen:</strong> ${this._lastRegistryLoad ? new Date(this._lastRegistryLoad).toLocaleString("de-DE") : "Noch nicht geladen"}</p><button class="primary" data-refresh>${this._icon("mdi:refresh",17)} Register neu laden</button></div>
       <div class="settings-card"><h2>Wetter und Warnungen</h2><p>Wähle die Wetter-Integration für Kopfzeile und Vorhersage sowie den von der NINA-Integration bereitgestellten Warnsensor.</p>
-        <label class="setting-row"><span><strong>Wetter-Entität</strong><small>Quelle für aktuelle Wetteranzeige und Vorhersage</small></span><select data-header-weather><option value="">Automatisch</option>${Object.values(this._hass.states).filter(x=>x.entity_id.startsWith("weather.")).map(x=>`<option value="${this._esc(x.entity_id)}" ${this._headerWeatherEntity===x.entity_id?"selected":""}>${this._esc(x.attributes.friendly_name||x.entity_id)}</option>`).join("")}</select></label>
-        <label class="setting-row"><span><strong>NINA-Warnsensor</strong><small>Entität aus der NINA-Integration mit aktiven Warnungen</small></span><select data-nina-entity><option value="">Nicht ausgewählt</option>${Object.values(this._hass.states).filter(x=>/nina|warn|alert/i.test(x.entity_id+" "+(x.attributes.friendly_name||""))).map(x=>`<option value="${this._esc(x.entity_id)}" ${this._ninaEntity===x.entity_id?"selected":""}>${this._esc(x.attributes.friendly_name||x.entity_id)}</option>`).join("")}</select></label>
+        <div class="setting-row choice-setting-row"><span><strong>Wetter-Entität</strong><small>Quelle für aktuelle Wetteranzeige und Vorhersage</small></span>${this._choiceControl("weather", "Wetter-Entität", this._headerWeatherEntity, [{value:"",label:"Automatisch"}, ...Object.values(this._hass.states).filter(x=>x.entity_id.startsWith("weather.")).map(x=>({value:x.entity_id,label:x.attributes.friendly_name||x.entity_id,detail:x.entity_id}))], "Automatisch")}</div>
+        <div class="setting-row choice-setting-row"><span><strong>NINA-Warnsensor</strong><small>Entität aus der NINA-Integration mit aktiven Warnungen</small></span>${this._choiceControl("nina", "NINA-Warnsensor", this._ninaEntity, [{value:"",label:"Nicht ausgewählt"}, ...Object.values(this._hass.states).filter(x=>/nina|warn|alert/i.test(x.entity_id+" "+(x.attributes.friendly_name||""))).map(x=>({value:x.entity_id,label:x.attributes.friendly_name||x.entity_id,detail:x.entity_id}))], "Nicht ausgewählt")}</div>
         <p><strong>Aktuell:</strong> ${this._esc(this._weatherText())}</p></div>
       <div class="settings-card"><h2>Hinweis</h2><p>Persönliche Dashboard-Einstellungen werden lokal im Browser gespeichert und bei Versionsupdates beibehalten.</p></div>`;
     return `<div class="settings-tabs" role="tablist">${tabButtons}</div><div class="settings-tab-content">${body}</div>`;
@@ -726,37 +859,21 @@ class SmartHomeProCard extends HTMLElement {
     const popupDevice=this._vehiclePopupDevice?devices.find(d=>d.id===this._vehiclePopupDevice):null;
     const popupEntities=popupDevice?this._allAssignedEntities().filter(e=>e.device_id===popupDevice.id):[];
     const popup=popupDevice?`<div class="room-modal-backdrop"><section class="room-modal" role="dialog" aria-modal="true"><header class="room-modal-head"><h2>${this._esc(popupDevice.name_by_user||popupDevice.name||"Fahrzeug")}</h2><button class="modal-close" data-close-vehicle>${this._icon("mdi:close",22)}</button></header><div class="popup-all-list">${popupEntities.map(e=>`<div class="popup-list-row"><span>${this._icon(this._iconFor(e),18)} <strong>${this._esc(this._friendly(e))}</strong></span><span>${this._esc(this._stateText(e))}</span><button class="detail-action" data-entity="${this._esc(e.entity_id)}">Details</button></div>`).join("")}</div></section></div>`:"";
-    return `<div class="vehicle-toolbar"><label>Fahrzeug hinzufügen<select id="vehicle-device-select"><option value="">Gerät auswählen …</option>${devices.filter(d=>!this._vehicleDeviceIds.has(d.id)).map(d=>`<option value="${this._esc(d.id)}">${this._esc(d.name_by_user||d.name||d.id)}</option>`).join("")}</select></label><button class="vehicle-add" data-vehicle-add title="Fahrzeug hinzufügen">${this._icon("mdi:plus",21)} Hinzufügen</button></div><div class="vehicle-grid">${cards||`<div class="empty">Noch keine Fahrzeuge hinzugefügt. Wähle oben ein Fahrzeuggerät aus und füge es mit „+“ hinzu.</div>`}</div>${popup}`;
+    const availableDevices=devices.filter(d=>!this._vehicleDeviceIds.has(d.id));
+    const vehicleChoices=[{value:"",label:"Gerät auswählen …"},...availableDevices.map(d=>({value:d.id,label:d.name_by_user||d.name||d.id,detail:[d.manufacturer,d.model].filter(Boolean).join(" · ")}))];
+    return `<div class="vehicle-toolbar"><div class="vehicle-picker"><span>Fahrzeug hinzufügen</span>${this._choiceControl("vehicle","Fahrzeug hinzufügen",this._vehicleAddDevice,vehicleChoices,"Gerät auswählen …")}</div><button class="vehicle-add" data-vehicle-add title="Fahrzeug hinzufügen">${this._icon("mdi:plus",21)} Hinzufügen</button></div><div class="vehicle-grid">${cards||`<div class="empty">Noch keine Fahrzeuge hinzugefügt. Wähle oben ein Fahrzeuggerät aus und füge es mit „+“ hinzu.</div>`}</div>${popup}`;
   }
-  _persistEnergyConfig(){ try{const value=JSON.stringify(this._energyConfig);localStorage.setItem(this._energyConfigStorageKey,value);localStorage.setItem(this._energyConfigBackupKey,value);}catch(e){console.warn("Smart Home Pro: Energieeinstellungen konnten nicht gespeichert werden",e);} }
+  _persistEnergyConfig(){ const value=JSON.stringify(this._energyConfig);this._writePersistentValue(this._energyConfigStorageKey,value);this._writePersistentValue(this._energyConfigBackupKey,value); }
 
   _bind() {
-    this.shadowRoot.querySelectorAll("select").forEach(sel=>sel.addEventListener("click",ev=>{
-      if(sel.dataset.nativeDropdown==="true") return;
-      ev.preventDefault();
-      this.shadowRoot.querySelector(".dropdown-overlay")?.remove();
-      const overlay=document.createElement("div");
-      overlay.className="dropdown-overlay";
-      const options=[...sel.options].map((o,i)=>`<button class="dropdown-option ${o.selected?"selected":""}" data-option-index="${i}" ${o.disabled?"disabled":""}>${this._esc(o.textContent)}</button>`).join("");
-      overlay.innerHTML=`<section class="dropdown-dialog"><header><strong>${this._esc(sel.getAttribute("aria-label")||sel.closest("label")?.textContent?.trim()||"Auswahl")}</strong><button class="dropdown-close" type="button">×</button></header><div class="dropdown-options">${options}</div></section>`;
-      this.shadowRoot.appendChild(overlay);
-      const close=()=>overlay.remove();
-      overlay.addEventListener("click",e=>{if(e.target===overlay||e.target.closest(".dropdown-close")) close();});
-      overlay.querySelectorAll("[data-option-index]").forEach(btn=>btn.addEventListener("click",()=>{
-        const option=sel.options[Number(btn.dataset.optionIndex)];
-        if(!option||option.disabled)return;
-        sel.value=option.value; sel.dispatchEvent(new Event("change",{bubbles:true})); close();
-      }));
-    }));
+    this.shadowRoot.querySelectorAll("[data-choice-open]").forEach(trigger=>trigger.addEventListener("click",()=>this._openChoicePopup(trigger)));
     this.shadowRoot.querySelectorAll("[data-header-popup]").forEach(el=>el.addEventListener("click",()=>{this._headerPopup=el.dataset.headerPopup;this._render();if(!this._headerDataLoaded)this._loadHeaderData();}));
     this.shadowRoot.querySelectorAll("[data-vehicle-popup]").forEach(el=>el.addEventListener("click",ev=>{ev.stopPropagation();this._vehiclePopupDevice=el.dataset.vehiclePopup;this._render();}));
     this.shadowRoot.querySelectorAll("[data-close-vehicle]").forEach(el=>el.addEventListener("click",()=>{this._vehiclePopupDevice=null;this._render();}));
-    this.shadowRoot.querySelectorAll("[data-area-card]").forEach(el=>{el.addEventListener("dragstart",ev=>{ev.dataTransfer.setData("text/plain",el.dataset.areaCard);});el.addEventListener("dragover",ev=>ev.preventDefault());el.addEventListener("drop",ev=>{ev.preventDefault();const from=ev.dataTransfer.getData("text/plain"),to=el.dataset.areaCard;if(from&&to&&from!==to){const ids=this._roomOrderedAreas(this._areas).map(a=>a.area_id);const fi=ids.indexOf(from),ti=ids.indexOf(to);ids.splice(fi,1);ids.splice(ti,0,from);this._roomOrder={order:ids};localStorage.setItem(this._roomOrderKey,JSON.stringify(this._roomOrder));this._render();}});});
-    this.shadowRoot.querySelectorAll("[data-header-weather]").forEach(el=>el.addEventListener("change",()=>{this._headerWeatherEntity=el.value;localStorage.setItem("smart-home-pro-weather-entity-v1",el.value);this._headerDataLoaded=false;this._render();}));
-    this.shadowRoot.querySelectorAll("[data-nina-entity]").forEach(el=>el.addEventListener("change",()=>{this._ninaEntity=el.value;localStorage.setItem("smart-home-pro-nina-entity-v1",el.value);this._render();}));
+    this.shadowRoot.querySelectorAll("[data-area-card]").forEach(el=>{el.addEventListener("dragstart",ev=>{ev.dataTransfer.setData("text/plain",el.dataset.areaCard);});el.addEventListener("dragover",ev=>ev.preventDefault());el.addEventListener("drop",ev=>{ev.preventDefault();const from=ev.dataTransfer.getData("text/plain"),to=el.dataset.areaCard;if(from&&to&&from!==to){const ids=this._roomOrderedAreas(this._areas).map(a=>a.area_id);const fi=ids.indexOf(from),ti=ids.indexOf(to);ids.splice(fi,1);ids.splice(ti,0,from);this._roomOrder={order:ids};this._writePersistentValue(this._roomOrderKey,JSON.stringify(this._roomOrder));this._render();}});});
     this.shadowRoot.querySelectorAll("[data-energy-name]").forEach(el=>el.addEventListener("change",()=>{this._energyConfig.names=this._energyConfig.names||{};this._energyConfig.names[el.dataset.energyName]=el.value;this._persistEnergyConfig();}));
-    this.shadowRoot.querySelectorAll("[data-vehicle-add]").forEach(el=>el.addEventListener("click",()=>{const id=this.shadowRoot.querySelector("#vehicle-device-select")?.value;if(id){this._vehicleDeviceIds.add(id);localStorage.setItem(this._vehicleStorageKey,JSON.stringify([...this._vehicleDeviceIds]));this._render();}}));
-    this.shadowRoot.querySelectorAll("[data-vehicle-remove]").forEach(el=>el.addEventListener("click",()=>{this._vehicleDeviceIds.delete(el.dataset.vehicleRemove);localStorage.setItem(this._vehicleStorageKey,JSON.stringify([...this._vehicleDeviceIds]));this._render();}));
+    this.shadowRoot.querySelectorAll("[data-vehicle-add]").forEach(el=>el.addEventListener("click",()=>{const id=this._vehicleAddDevice;if(id){this._vehicleDeviceIds.add(id);this._vehicleAddDevice="";this._writePersistentValue(this._vehicleStorageKey,JSON.stringify([...this._vehicleDeviceIds]));this._render();}}));
+    this.shadowRoot.querySelectorAll("[data-vehicle-remove]").forEach(el=>el.addEventListener("click",()=>{this._vehicleDeviceIds.delete(el.dataset.vehicleRemove);this._writePersistentValue(this._vehicleStorageKey,JSON.stringify([...this._vehicleDeviceIds]));this._render();}));
     this.shadowRoot.querySelectorAll("[data-close-header]").forEach(el=>el.addEventListener("click",()=>{this._headerPopup=null;this._render();}));
     this.shadowRoot.querySelectorAll("[data-room-popup]").forEach(el => el.addEventListener("click", () => { this._activeRoomPopup = el.dataset.roomPopup; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-overview-popup]").forEach(el => el.addEventListener("click", () => { this._activeOverviewPopup=el.dataset.overviewPopup; this._render(); }));
@@ -800,7 +917,6 @@ class SmartHomeProCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-setting]").forEach(el => el.addEventListener("change", () => {
       this._settings[el.dataset.setting] = el.checked; this._persistSettings(); this._render();
     }));
-    this.shadowRoot.querySelectorAll("[data-energy-select]").forEach(el=>el.addEventListener("change",()=>{this._energyConfig[el.dataset.energySelect]=el.value;this._persistEnergyConfig();this._render();}));
     this.shadowRoot.querySelectorAll("[data-energy-invert]").forEach(el=>el.addEventListener("change",()=>{this._energyConfig.invert=this._energyConfig.invert||{};this._energyConfig.invert[el.dataset.energyInvert]=el.checked;this._persistEnergyConfig();this._render();}));
     this.shadowRoot.querySelectorAll("[data-entity]").forEach(el => el.addEventListener("click", () => {
       const entityId = el.dataset.entity;
@@ -813,7 +929,6 @@ class SmartHomeProCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-climate-adjust]").forEach(el => el.addEventListener("click", () => {
       const id=el.dataset.climateAdjust, current=Number(this._hass.states[id]?.attributes?.temperature ?? 20), slider=this.shadowRoot.querySelector(`[data-climate-temp="${CSS.escape(id)}"]`); if(slider){slider.value=String(Math.max(Number(slider.min),Math.min(Number(slider.max),current+Number(el.dataset.delta))));slider.dispatchEvent(new Event("change",{bubbles:true}));}
     }));
-    this.shadowRoot.querySelectorAll("[data-climate-mode]").forEach(el => el.addEventListener("change", async () => { try { await this._hass.callService("climate","set_hvac_mode",{entity_id:el.dataset.climateMode,hvac_mode:el.value}); } catch(err){ console.error(err); } }));
     this.shadowRoot.querySelectorAll("[data-climate-off]").forEach(el => el.addEventListener("click", async () => { try { await this._hass.callService("climate","set_hvac_mode",{entity_id:el.dataset.climateOff,hvac_mode:"off"}); } catch(err){ console.error(err); } }));
     this.shadowRoot.querySelectorAll("[data-toggle]").forEach(el => el.addEventListener("click", async () => {
       const entityId = el.dataset.toggle;
@@ -935,15 +1050,15 @@ class SmartHomeProCard extends HTMLElement {
       .overview-mini:hover:before{transform:scale(1.05)}.overview-mini small,.overview-mini strong,.overview-mini em{color:#fff!important}.overview-mini .mini-icon{background:#ffffff20!important;color:#35d7ed!important}.overview-mini .mini-chevron{color:#35d7ed!important}
       .mini-climate:before{background-image:url('${assetDirectoryUrl}energy-house.webp')}.mini-light:before{background-image:url('${assetDirectoryUrl}living.webp')}.mini-switch:before{background-image:url('${assetDirectoryUrl}garage.webp')}.mini-contact:before{background-image:url('${assetDirectoryUrl}bedroom.webp')}
       .header-popup{min-width:min(420px,calc(100vw - 32px));max-width:560px;max-height:80vh;overflow:auto}.forecast-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:18px}.forecast-day{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border:1px solid #ffffff20;border-radius:12px;background:#1a2a3d;text-align:center}.forecast-day small,.forecast-day span{color:#b6c8da;font-size:11px}.forecast-day ha-icon{color:#35d7ed}.forecast-day b{font-size:17px;color:#fff}.calendar-range{color:#b6c8da}.calendar-event{display:grid;gap:5px;padding:12px 0;border-bottom:1px solid #ffffff22}.calendar-event small{color:#35d7ed}.calendar-event strong{color:#fff}.calendar-event p{margin:0;color:#b6c8da;font-size:12px}
-      .energy-canvas-v2{grid-template-rows:minmax(150px,1fr) minmax(150px,1fr) auto!important;min-height:620px!important}.energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:1!important;align-self:stretch!important}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:2!important;align-self:stretch!important}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantgrid-column:2!important;grid-row:1 / span 2!important}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3!important;grid-row:1!important;align-self:stretch!important}.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3!important;grid-row:2!important;align-self:stretch!important}.energy-canvas-v2 .flow-device-strip{grid-column:1/4!important;grid-row:3!important}.energy-pref-row{display:grid;grid-template-columns:minmax(100px,160px) minmax(220px,1fr);align-items:center;gap:18px}.energy-pref-row select{min-width:0;width:100%;margin-left:10px}
+      .energy-canvas-v2{grid-template-rows:minmax(150px,1fr) minmax(150px,1fr) auto!important;min-height:620px!important}.energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:1!important;align-self:stretch!important}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:2!important;align-self:stretch!important}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantgrid-column:2!important;grid-row:1 / span 2!important}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3!important;grid-row:1!important;align-self:stretch!important}.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3!important;grid-row:2!important;align-self:stretch!important}.energy-canvas-v2 .flow-device-strip{grid-column:1/4!important;grid-row:3!important}.energy-pref-row{display:grid;grid-template-columns:minmax(100px,160px) minmax(220px,1fr);align-items:center;gap:18px}.energy-select-row{display:flex;align-items:center;gap:12px;min-width:0}.energy-select-row select{flex:1;min-width:0;width:100%;padding:9px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:var(--primary-text-color)}.energy-invert{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:var(--secondary-text-color)}.energy-invert input{width:18px;height:18px;accent-color:var(--primary-color)}
       .vehicle-toolbar{display:flex;align-items:end;gap:12px;margin-bottom:18px;flex-wrap:wrap}.vehicle-toolbar label{display:grid;gap:6px;min-width:240px;color:var(--secondary-text-color);font-size:12px}.vehicle-toolbar select{padding:10px 12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--ha-card-background,var(--card-background-color));color:var(--primary-text-color);min-width:260px}.vehicle-add,.vehicle-remove{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #27d7ed66;border-radius:10px;padding:9px 13px;background:#27d7ed18;color:#27d7ed;cursor:pointer}.vehicle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.vehicle-card{position:relative;overflow:hidden;isolation:isolate;min-height:230px;padding:18px;border:1px solid #ffffff28;border-radius:18px;background:linear-gradient(90deg,#081522ed,#081522a8),url('${assetDirectoryUrl}vehicle.webp') center/cover!important;color:#fff}.vehicle-card header{display:flex;align-items:center;gap:12px;color:#35d7ef}.vehicle-card h2{margin:0;color:#fff}.vehicle-card small{color:#c2d2e8}.vehicle-remove{margin-left:auto;padding:7px}.vehicle-entity{width:100%;display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border:0;border-bottom:1px solid #ffffff26;background:#07132170;color:#fff;text-align:left;cursor:pointer}.vehicle-entity strong{color:#35d7ef}
       @media(max-width:850px){.energy-canvas-v2{grid-template-columns:1fr!important;min-height:0!important}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:1!important}.energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:2!important}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:3!important}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:4!important}.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:5!important}.energy-canvas-v2 .flow-device-strip{grid-column:1!important;grid-row:6!important}}
-      @media(max-width:520px){.forecast-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.energy-pref-row{grid-template-columns:1fr;gap:6px}.energy-pref-row select{margin-left:0}.energy-canvas-v2 .flow-source{min-height:120px}}
+      @media(max-width:520px){.forecast-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.energy-pref-row{grid-template-columns:1fr;gap:6px}.energy-canvas-v2 .flow-source{min-height:120px}}
 
 
-       .dropdown-overlay{position:fixed;inset:0;z-index:10000;background:#000a;display:grid;place-items:center;padding:18px}.dropdown-dialog{width:min(440px,100%);max-height:80vh;display:flex;flex-direction:column;background:#101c2b;border:1px solid #35d7ed66;border-radius:16px;box-shadow:0 20px 70px #000b;overflow:hidden}.dropdown-dialog header{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid #ffffff20;color:#fff}.dropdown-close{border:0;background:transparent;color:#fff;font-size:25px;cursor:pointer}.dropdown-options{overflow:auto;padding:8px}.dropdown-option{display:block;width:100%;padding:12px 14px;text-align:left;border:0;border-radius:9px;background:transparent;color:#eaf4ff;cursor:pointer}.dropdown-option:hover,.dropdown-option.selected{background:#27d7ed25;color:#35d7ed}
+       .choice-control{position:relative;min-width:0}.choice-pool{display:none}.choice-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;padding:10px 12px;border:1px solid #35d7ed45;border-radius:10px;background:linear-gradient(145deg,#172b3b,#101c2a);color:var(--primary-text-color);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}.choice-trigger:hover,.choice-trigger:focus-visible{border-color:#35d7ed;background:#163246;outline:none}.choice-trigger>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.choice-trigger ha-icon{flex:none;color:#35d7ed}.choice-trigger:disabled{opacity:.55;cursor:not-allowed}.choice-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:#020914bd;backdrop-filter:blur(8px)}.choice-dialog{width:min(520px,100%);max-height:min(80vh,680px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #35d7ed66;border-radius:18px;background:linear-gradient(155deg,#14283a,#0c1725);box-shadow:0 24px 80px #000b;color:#eaf4ff}.choice-dialog header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid #ffffff16}.choice-dialog header small,.choice-dialog header strong{display:block}.choice-dialog header small{margin-bottom:4px;color:#35d7ed;font-size:10px;letter-spacing:1.2px;text-transform:uppercase}.choice-dialog header strong{font-size:17px}.choice-close{display:grid;place-items:center;width:36px;height:36px;border:1px solid #ffffff1c;border-radius:10px;background:#ffffff09;color:#c5d5e8;cursor:pointer}.choice-search{display:flex;align-items:center;gap:10px;margin:14px 14px 4px;padding:0 12px;border:1px solid #ffffff20;border-radius:10px;background:#ffffff09;color:#35d7ed}.choice-search input{width:100%;padding:11px 0;border:0;outline:0;background:transparent;color:#fff;font:inherit}.choice-search input::placeholder{color:#94a9bf}.choice-options{overflow:auto;padding:10px}.choice-option{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;padding:12px 13px;border:1px solid transparent;border-radius:11px;background:transparent;color:#eaf4ff;text-align:left;cursor:pointer}.choice-option:hover,.choice-option:focus-visible{border-color:#35d7ed55;background:#35d7ed14;outline:none}.choice-option.selected{border-color:#35d7ed66;background:#35d7ed1c}.choice-option>span{grid-column:1;font-size:13px;font-weight:600}.choice-option small{grid-column:1;color:#92a8bd;font-size:11px;overflow-wrap:anywhere}.choice-option ha-icon{grid-column:2;grid-row:1 / span 2;color:#35d7ed}.choice-option[hidden]{display:none}.choice-empty{padding:18px;color:#92a8bd;text-align:center}.choice-setting-row{align-items:flex-start;flex-direction:column}.choice-setting-row>.choice-control{width:100%;max-width:480px}.energy-select-row .choice-control{flex:1}.energy-invert{flex:none}.vehicle-picker{display:grid;gap:6px;min-width:min(360px,100%)}.vehicle-picker>span{font-size:12px;color:var(--secondary-text-color)}
+       .climate-actions .choice-control{flex:1;min-width:120px}.vehicle-picker{flex:1}.vehicle-toolbar .choice-control{width:100%;min-width:240px}
        .alert-active{color:#ff647c!important;filter:drop-shadow(0 0 8px #ff647c88)}.nina-warning{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #ff647c;border-radius:13px;background:#57202b;color:#fff;margin:0 0 14px}.nina-warning small{display:block;color:#ffd9df;margin-top:3px}
-       .setting-row select{max-width:320px;min-width:190px;padding:9px 12px;border:1px solid var(--divider-color);border-radius:9px;background:var(--secondary-background-color);color:var(--primary-text-color)}
        .area-energy{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:#d4e5f4}.area-energy span{display:inline-flex;align-items:center;gap:4px}
        .area-card[draggable=true]{cursor:grab}.area-card[draggable=true]:active{cursor:grabbing}
        .contact-device-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.contact-device{display:grid;gap:7px;text-align:left;padding:14px;border:1px solid var(--divider-color);border-radius:13px;background:linear-gradient(145deg,#193448,#111d2b);color:#fff}.contact-device>span{color:#35d7ed}.contact-device small{color:#b6c8da}
