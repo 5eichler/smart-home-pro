@@ -1,4 +1,4 @@
-# Smart Home Pro – Version 2.6.7
+# Smart Home Pro – Version 2.6.8
 
 ## Installation
 1. Entpacke das ZIP-Paket.
@@ -33,6 +33,11 @@ title: Smart Home Pro
 - Der Rahmen des Solar-Widgets wechselt bei positiver Solarleistung auf Gelb.
 - Der Rahmen des Netz-Widgets ist bei Einspeisung grün und bei Netzbezug rot.
 - Der Rahmen des Hausverbrauch-Widgets ist bei Solarüberschuss grün und bei höherem Hausverbrauch rot.
+- Der Rahmen des Batterie-Widgets ist beim Laden grün und beim Entladen rot.
+- Der Rahmen des Wallbox-Widgets wird rot, wenn die Wallbox ein Fahrzeug lädt.
+- Die vier Übersichtskacheln stehen in einer Zeile; auf schmalen Bildschirmen ist ihr Inhalt kompakt angeordnet.
+- Eigene Dialoge verwenden einheitlich die Breite des Raumkachel-Popups (maximal 900 px).
+- Leistungssensor-Kacheln, Zusammenfassungs-Kacheln und Fahrzeugkennzahlen heben sich mit einem helleren, cyan-akzentuierten Glasdesign von ihren Hauptkarten ab.
 
 ## Version 2.6.0
 - Neue Aktualisieren-Schaltfläche in der Kopfzeile lädt Bereiche, Geräte und Entitäten sowie Wetter- und Kalenderdaten erneut aus Home Assistant. Lokale Dashboard-Einstellungen bleiben erhalten.
