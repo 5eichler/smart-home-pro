@@ -1,4 +1,4 @@
-# Smart Home Pro – Version 2.6.9
+# Smart Home Pro – Version 2.6.10
 
 ## Installation
 1. Entpacke das ZIP-Paket.
@@ -22,12 +22,14 @@ title: Smart Home Pro
 - Widgets im Energiefluss sind schmaler; animierte gestrichelte Verbindungen zeigen den Energiefluss abhängig von Leistung und Vorzeichen, auch im mobilen Layout.
 - Die Widgets im Energiefluss sind kompakter und etwa halb so hoch wie zuvor.
 - Die Höhe des Energiefluss-Widgets wurde moderat reduziert, auch auf schmalen Bildschirmen.
+- Energiefluss, Leistungssensoren und Zusammenfassung besitzen eine Trennlinie unter ihren Überschriften.
 - Zusätzliche Leistungssensoren können direkt unter dem Energiefluss per Plus-Icon und Popup-Auswahl hinzugefügt und wieder entfernt werden.
 - Das Plus-Icon für Leistungssensoren sitzt neben der Überschrift; der erklärende Untertitel wurde entfernt.
-- Leistungssensor-Kacheln zeigen den Namen der Sensor-Entität ohne Entity-ID-Unterzeile.
+- Leistungssensor-Kacheln und zugehörige Auswahllisten zeigen den Gerätenamen statt des Sensornamens.
 - Das Zusammenfassungs-Widget bündelt Solarerzeugung, Hausverbrauch, Netzbezug, Batterie, Autarkie und Wallbox. Eine gemeinsame Auswahl steuert den Zeitraum Aktuell, Tag, Monat oder Jahr; Zeiträume verwenden Home-Assistant-Langzeitstatistiken.
 - Leistungssensoren und Fahrzeuge werden über ein Plus-Icon hinzugefügt; nach der Auswahl im Popup wird das Element direkt übernommen.
-- Raumkacheln, Übersichtskacheln und das Leistungssensoren-Widget verwenden das dunkle Frosted-Glass-Design des Energieflusses.
+- Übersichtskacheln und Raumkacheln verwenden dasselbe cyan-akzentuierte Glasdesign wie die Sub-Widgets im Leistungssensoren-Widget.
+- Ein Vollbild-Button links neben den Einstellungen zeigt das Dashboard bildschirmfüllend ohne Home-Assistant-Kopfzeile und -Seitenleiste; Escape beendet den Vollbildmodus.
 - Geräte- und Sensorflächen öffnen beim Klick den Home-Assistant-Dialog für weitere Informationen, sofern dort keine eigene Aktion hinterlegt ist.
 - Die Fahrzeuganzeige für die Zentralverriegelung bevorzugt die fahrzeugweite Verriegelungsentität statt einzelner Tür- oder Fenstersensoren.
 - Die Rahmen aller Karten- und Widgetflächen sind einheitlich cyan.
