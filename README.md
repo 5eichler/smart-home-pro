@@ -1,4 +1,4 @@
-# Smart Home Pro – Version 2.6.6
+# Smart Home Pro – Version 2.6.7
 
 ## Installation
 1. Entpacke das ZIP-Paket.
@@ -22,10 +22,17 @@ title: Smart Home Pro
 - Widgets im Energiefluss sind schmaler; animierte gestrichelte Verbindungen zeigen den Energiefluss abhängig von Leistung und Vorzeichen, auch im mobilen Layout.
 - Die Widgets im Energiefluss sind kompakter und etwa halb so hoch wie zuvor.
 - Zusätzliche Leistungssensoren können direkt unter dem Energiefluss per Plus-Icon und Popup-Auswahl hinzugefügt und wieder entfernt werden.
+- Das Plus-Icon für Leistungssensoren sitzt neben der Überschrift; der erklärende Untertitel wurde entfernt.
+- Leistungssensor-Kacheln zeigen den Namen der Sensor-Entität ohne Entity-ID-Unterzeile.
 - Das Zusammenfassungs-Widget bündelt Solarerzeugung, Hausverbrauch, Netzbezug, Batterie, Autarkie und Wallbox. Eine gemeinsame Auswahl steuert den Zeitraum Aktuell, Tag, Monat oder Jahr; Zeiträume verwenden Home-Assistant-Langzeitstatistiken.
 - Leistungssensoren und Fahrzeuge werden über ein Plus-Icon hinzugefügt; nach der Auswahl im Popup wird das Element direkt übernommen.
 - Raumkacheln, Übersichtskacheln und das Leistungssensoren-Widget verwenden das dunkle Frosted-Glass-Design des Energieflusses.
 - Geräte- und Sensorflächen öffnen beim Klick den Home-Assistant-Dialog für weitere Informationen, sofern dort keine eigene Aktion hinterlegt ist.
+- Die Fahrzeuganzeige für die Zentralverriegelung bevorzugt die fahrzeugweite Verriegelungsentität statt einzelner Tür- oder Fenstersensoren.
+- Die Rahmen aller Karten- und Widgetflächen sind einheitlich cyan.
+- Der Rahmen des Solar-Widgets wechselt bei positiver Solarleistung auf Gelb.
+- Der Rahmen des Netz-Widgets ist bei Einspeisung grün und bei Netzbezug rot.
+- Der Rahmen des Hausverbrauch-Widgets ist bei Solarüberschuss grün und bei höherem Hausverbrauch rot.
 
 ## Version 2.6.0
 - Neue Aktualisieren-Schaltfläche in der Kopfzeile lädt Bereiche, Geräte und Entitäten sowie Wetter- und Kalenderdaten erneut aus Home Assistant. Lokale Dashboard-Einstellungen bleiben erhalten.
