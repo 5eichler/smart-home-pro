@@ -14,10 +14,11 @@ title: Smart Home Pro
 ```
 
 ## Version 2.6.x
-- Ganz viele verschiedene Bugfixes und Änderungen
+- Energiequellen und Einzelgeräte werden ausschließlich über die lokalen Einstellungen der Karte ausgewählt; Home-Assistant-Energieeinstellungen werden nicht mehr abgerufen.
+- Batterie-Ladestand kann als eigene Entität ausgewählt werden. Geräteauswahl und Sensorzuordnungen bleiben lokal im Browser gespeichert.
 
 ## Version 2.6.0
-- Neue Aktualisieren-Schaltfläche in der Kopfzeile lädt Bereiche, Geräte und Entitäten sowie Energie-, Wetter- und Kalenderdaten erneut aus Home Assistant. Lokale Dashboard-Einstellungen bleiben erhalten.
+- Neue Aktualisieren-Schaltfläche in der Kopfzeile lädt Bereiche, Geräte und Entitäten sowie Wetter- und Kalenderdaten erneut aus Home Assistant. Lokale Dashboard-Einstellungen bleiben erhalten.
 - Raumkacheln sind kompakter; Raum-Icon und -Name stehen am oberen Rand der Kachel.
 - Übersichtspopups verwenden die lesbaren Namen und aktuellen Zustände der Home-Assistant-Entitäten.
 - Popups bleiben bei Klicks auf den Bildschirm geöffnet und schließen nur noch über das Schließen-Symbol.
@@ -41,7 +42,7 @@ Hinweis: Browser-localStorage ist an Browser und HA-Adresse gebunden; es synchro
 - Übersichtskacheln für Licht, Schalter sowie Türen/Fenster erhalten eigene Hintergrundbilder.
 - Energieansicht ohne Flusspfeile; Solar und Netz sind dauerhaft untereinander angeordnet.
 - Energie-Leistungssensoren lassen sich ausdrücklich auswählen; die automatische Auswahl ist entfernt. Sensorwahl und Vorzeichen bleiben lokal im Browser gespeichert.
-- Einzelgeräte zeigen Leistung und Energieverbrauch gemeinsam unter dem in Home Assistant konfigurierten Gerätenamen.
+- Einzelgeräte lassen sich direkt anhand verfügbarer Leistungs- und Energiesensoren auswählen.
 - Fahrzeugseite startet leer. Fahrzeuge werden bewusst über die Geräteauswahl hinzugefügt und über Minus entfernt; pro ausgewähltem Home-Assistant-Gerät erscheint eine Kachel mit seinen Entitäten. Ein Klick auf eine Entität öffnet den Home-Assistant-Detaildialog.
 - Neues Fahrzeug-Hintergrundbild `smart-home-pro-assets/vehicle.webp`.
 
@@ -60,7 +61,7 @@ Hinweis: Kalender- und Wetterdaten werden über die in Home Assistant eingericht
 Die Einstellungen werden im localStorage des jeweiligen Browsers gespeichert. Sie bleiben beim Austausch der JavaScript-Datei und bei Versionsupdates erhalten, solange Browserdaten/Website-Daten nicht gelöscht werden und dieselbe HA-Adresse bzw. derselbe Browser verwendet wird. Bei mehreren Geräten oder Browsern erfolgt keine automatische Synchronisierung.
 
 ## Hinweise
-Die Energiequellen werden weiterhin schreibgeschützt aus Home Assistant (`energy/get_prefs`) gelesen. Animierte Flüsse werden nur bei verfügbaren Sensoren und erkannten Leistungswerten angezeigt. Die Richtung bei Batterie und Netz richtet sich nach dem Vorzeichen des Sensors; falls deine Integration eine andere Vorzeichenkonvention verwendet, muss diese Zuordnung angepasst werden. Die Darstellung wurde syntaktisch geprüft, aber nicht live gegen deine Home-Assistant-Instanz getestet.
+Leistungssensoren, Batterie-Ladestand und die im Energiefluss angezeigten Energiegeräte werden direkt in den Karteneinstellungen ausgewählt und lokal gespeichert. Die Karte ruft keine Energieeinstellungen aus Home Assistant ab. Die Richtung bei Batterie und Netz richtet sich nach dem Vorzeichen des Sensors; falls deine Integration eine andere Vorzeichenkonvention verwendet, kann das Vorzeichen beim jeweiligen Leistungssensor in den Karteneinstellungen umgekehrt werden. Die Darstellung wurde syntaktisch geprüft, aber nicht live gegen deine Home-Assistant-Instanz getestet.
 
 
 Version 2.1.0: neue Kopfzeile mit cyanfarbenem Logo, Übersichts-Popups für Licht/Schalter/Kontakte, konfigurierbare Energie-Einzelgeräte sowie fünf neue Energie-Hintergrundbilder.
