@@ -1,4 +1,4 @@
-# Smart Home Pro – Version 2.5.0
+# Smart Home Pro – Version 2.6.4
 
 ## Installation
 1. Entpacke das ZIP-Paket.
@@ -18,6 +18,10 @@ title: Smart Home Pro
 - Batterie-Ladestand kann als eigene Entität ausgewählt werden. Geräteauswahl und Sensorzuordnungen bleiben lokal im Browser gespeichert.
 - Alle Karteneinstellungen werden zusätzlich in einem versionsstabilen Sicherungsspeicher abgelegt und aus bestehenden Schlüsseln übernommen.
 - Auswahlfelder für Sensoren, Modi, Wetter, Warnungen und Fahrzeuge öffnen eine durchsuchbare Popup-Liste statt nativer Dropdown-Menüs.
+- Auswahl-Popups bleiben bis zur Auswahl eines Items oder zum Klick auf das Schließen-Symbol geöffnet.
+- Widgets im Energiefluss sind schmaler; animierte gestrichelte Verbindungen zeigen den Energiefluss abhängig von Leistung und Vorzeichen, auch im mobilen Layout.
+- Die Widgets im Energiefluss sind kompakter und etwa halb so hoch wie zuvor.
+- Zusätzliche Leistungssensoren können direkt unter dem Energiefluss per Auswahl und Plus-Button hinzugefügt und wieder entfernt werden.
 
 ## Version 2.6.0
 - Neue Aktualisieren-Schaltfläche in der Kopfzeile lädt Bereiche, Geräte und Entitäten sowie Wetter- und Kalenderdaten erneut aus Home Assistant. Lokale Dashboard-Einstellungen bleiben erhalten.
