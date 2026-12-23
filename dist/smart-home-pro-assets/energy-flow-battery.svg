@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" fill="none">
+  <defs>
+    <linearGradient id="case" x1="28" y1="25" x2="83" y2="91" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#344F83"/>
+      <stop offset="1" stop-color="#14253F"/>
+    </linearGradient>
+    <linearGradient id="charge" x1="37" y1="38" x2="76" y2="80" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A8E5FF"/>
+      <stop offset="1" stop-color="#4B91FF"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(0 49 -49 0 56 58)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67A5FF" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#67A5FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="56" cy="58" r="49" fill="url(#glow)"/>
+  <path d="M47 18h18v9H47z" fill="#B5D9FF"/>
+  <rect x="28" y="27" width="56" height="70" rx="13" fill="url(#case)" stroke="#9CCBFF" stroke-width="2.5"/>
+  <rect x="38" y="37" width="36" height="50" rx="7" fill="#101D32" stroke="#6B9EEA" stroke-opacity=".62" stroke-width="1.5"/>
+  <path d="m58 43-12 21h10l-3 15 16-24H58l5-12h-5Z" fill="url(#charge)" stroke="#D7F2FF" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M21 45v32M91 45v32" stroke="#6C9CE1" stroke-width="3" stroke-linecap="round" opacity=".65"/>
+  <circle cx="79" cy="34" r="2" fill="#D6F1FF"/>
+</svg>

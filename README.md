@@ -1,4 +1,4 @@
-# Smart Home Pro – Version 3.0.0
+# Smart Home Pro – Version 3.0.1
 
 ## Installation
 1. Entpacke das ZIP-Paket.
@@ -12,6 +12,14 @@ Die Lovelace-Kartenkonfiguration bleibt unverändert:
 type: custom:smart-home-pro-card
 title: Smart Home Pro
 ```
+
+## Version 3.0.x
+- Bei offenen, im Übersichts-Widget sichtbaren Türen oder Fenstern erscheint ein rotes Kopfzeilen-Badge; ein Klick zeigt ausschließlich diese offenen Kontakte.
+- Die Eingabe eigener Raum- und Leistungssensor-Titel behält den Fokus während Home-Assistant-Zustandsupdates.
+- Energiefluss-Kacheln verwenden eigene SVG-Illustrationen; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
+- Das Wetter-Popup zeigt für aktive NINA-Warnungen deren Überschriften und betroffene Regionen an.
+- Raum-Popups zeigen zugeordnete Kameras mit regelmäßig aktualisierten Livebild-Vorschauen; verfügbare Widgets lassen sich pro Raum über „Anordnen“ verschieben. Die Reihenfolge wird lokal gespeichert.
+
 
 ## Version 2.6.x
 - Energiequellen und Einzelgeräte werden ausschließlich über die lokalen Einstellungen der Karte ausgewählt; Home-Assistant-Energieeinstellungen werden nicht mehr abgerufen.
