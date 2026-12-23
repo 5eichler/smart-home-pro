@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "2.6.10";
+const CARD_VERSION = "2.6.11";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -546,7 +546,7 @@ class SmartHomeProCard extends HTMLElement {
       <div class="app ${this._settings.compact ? "compact" : ""}">
         <header class="topbar">
           <div class="brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 22.5 24 7l19 15.5v19H5z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/><path d="M19 41V27h10v14M26 13l-7 12h6l-3 9 10-14h-7z" fill="currentColor" stroke="none"/></svg></span><strong>${this._esc(this._config.title)}</strong><button class="dashboard-refresh ${this._dashboardRefreshRunning ? "is-loading" : ""}" type="button" data-dashboard-refresh title="${this._dashboardRefreshRunning ? "Daten werden neu geladen" : "Alle Geräte und Entitäten neu laden"}" aria-label="Alle Geräte und Entitäten neu laden" ${this._dashboardRefreshRunning ? "disabled" : ""}>${this._icon("mdi:refresh",19)}</button></div>
-          <div class="top-info"><button class="weather header-pop-trigger ${this._hasNinaWarning()?"alert-active":""}" data-header-popup="weather">${this._icon("mdi:weather-partly-cloudy",21)} ${this._esc(this._weatherText())}</button><button class="clock header-pop-trigger" data-header-popup="clock">${this._icon("mdi:clock-outline",20)} <span class="clock-value">${now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span></button><button class="date header-pop-trigger ${this._hasNearCalendarEvent()?"alert-active":""}" data-header-popup="calendar">${this._icon("mdi:calendar-month-outline",20)} <span class="date-value">${now.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"short"})}</span></button><span class="user">${this._icon("mdi:account-circle-outline",21)} ${this._esc(this._config.user_name || this._hass.user?.name || "Benutzer")}</span><button class="fullscreen-toggle" type="button" data-fullscreen-toggle title="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-label="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-pressed="${isFullscreen}">${this._icon(isFullscreen ? "mdi:fullscreen-exit" : "mdi:fullscreen",23)}</button><button class="gear" title="Einstellungen" data-page="settings">${this._icon("mdi:cog",23)}</button></div>
+          <div class="top-info"><button class="weather header-pop-trigger ${this._hasNinaWarning()?"alert-active":""}" data-header-popup="weather">${this._icon("mdi:weather-partly-cloudy",21)} ${this._esc(this._weatherText())}</button><button class="clock header-pop-trigger" data-header-popup="clock">${this._icon("mdi:clock-outline",20)} <span class="clock-value">${now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span></button><button class="date header-pop-trigger ${this._hasNearCalendarEvent()?"alert-active":""}" data-header-popup="calendar">${this._icon("mdi:calendar-month-outline",20)} <span class="date-value">${now.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"short"})}</span></button><span class="user">${this._icon("mdi:account-circle-outline",21)} ${this._esc(this._config.user_name || this._hass.user?.name || "Benutzer")}</span><button class="gear" title="Einstellungen" data-page="settings">${this._icon("mdi:cog",23)}</button><button class="fullscreen-toggle" type="button" data-fullscreen-toggle title="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-label="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-pressed="${isFullscreen}">${this._icon(isFullscreen ? "mdi:fullscreen-exit" : "mdi:fullscreen",23)}</button></div>
         </header>
         <div class="body">
           <aside class="sidebar">
@@ -900,16 +900,11 @@ class SmartHomeProCard extends HTMLElement {
       battery: this._energyPowerEntity(null, "battery"),
       wallbox: this._energyPowerEntity(null, "wallbox"),
     };
-    const deviceFlowActive = this._selectedEnergyDevices(this._energyDeviceEntities()).some(entity =>
-      this._isPowerEntity(entity) && Number.isFinite(Number(entity.stateObj?.state)) && Math.abs(Number(entity.stateObj.state)) >= 0.01
-    );
     this.shadowRoot.querySelectorAll("[data-flow-source]").forEach(line => {
       const source = line.dataset.flowSource;
       const reversePositive = source === "battery" ||
         (line.closest(".flow-wires-mobile") && (source === "solar" || source === "grid"));
-      const state = source === "devices"
-        ? (deviceFlowActive ? "flow-active" : "flow-idle")
-        : this._energyFlowLineState(powerEntities[source], reversePositive);
+      const state = this._energyFlowLineState(powerEntities[source], reversePositive);
       const desiredClasses = state.split(" ");
       const flowClasses = ["flow-active", "flow-idle", "reverse"];
       if (flowClasses.every(className => line.classList.contains(className) === desiredClasses.includes(className))) return;
@@ -964,7 +959,6 @@ class SmartHomeProCard extends HTMLElement {
     const deviceItems = this._selectedEnergyDevices(powerSensors);
     const availableDeviceSensors = powerSensors.filter(entity => !this._energyDisplayIds.has(entity.entity_id));
     const powerSensorName = entity => this._entityDeviceName(entity);
-    const deviceFlowActive = deviceItems.some(entity => Number.isFinite(Number(entity.stateObj?.state)) && Math.abs(Number(entity.stateObj.state)) >= 0.01);
     const solarProducing = Number.isFinite(Number(solarPower?.state?.state)) && Number(solarPower.state.state) > 0.01;
     const soc = socState && Number.isFinite(Number(socState.state)) ? `${Number(socState.state).toLocaleString("de-DE",{maximumFractionDigits:0})} %` : "–";
     return `
@@ -977,14 +971,12 @@ class SmartHomeProCard extends HTMLElement {
             <path class="flow-line grid-line ${this._energyFlowLineState(gridPower)}" data-flow-source="grid" d="M285 405 C340 405 375 330 420 308"/>
             <path class="flow-line battery-line ${this._energyFlowLineState(batteryPower,true)}" data-flow-source="battery" d="M580 252 C635 230 660 155 715 155"/>
             <path class="flow-line wallbox-line ${this._energyFlowLineState(evPower)}" data-flow-source="wallbox" d="M580 308 C635 330 660 405 715 405"/>
-            <path class="flow-line devices-line ${deviceFlowActive?"flow-active":"flow-idle"}" data-flow-source="devices" d="M500 430 L500 500"/>
           </svg>
           <svg class="flow-wires-v2 flow-wires-mobile" aria-hidden="true">
             <line class="flow-line solar-line ${this._energyFlowLineState(solarPower,true)}" data-flow-source="solar" x1="50%" y1="21%" x2="50%" y2="23%"/>
             <line class="flow-line grid-line ${this._energyFlowLineState(gridPower,true)}" data-flow-source="grid" x1="50%" y1="35%" x2="50%" y2="37%"/>
             <line class="flow-line battery-line ${this._energyFlowLineState(batteryPower,true)}" data-flow-source="battery" x1="50%" y1="52%" x2="50%" y2="54%"/>
             <line class="flow-line wallbox-line ${this._energyFlowLineState(evPower)}" data-flow-source="wallbox" x1="50%" y1="73%" x2="50%" y2="75%"/>
-            <line class="flow-line devices-line ${deviceFlowActive?"flow-active":"flow-idle"}" data-flow-source="devices" x1="50%" y1="88%" x2="50%" y2="90%"/>
           </svg>
           <div class="flow-source solar-source energy-photo-solar ${solarProducing ? "solar-producing" : ""}" ${solarPower?.id ? `data-entity="${this._esc(solarPower.id)}"` : ""}><div class="flow-illustration solar-art">${this._icon("mdi:solar-panel-large",58)}</div><div class="flow-source-info"><small>SOLAR</small><strong>${this._energyFormat(solarPower,"W")}</strong><span class="flow-status">${solarProducing ? "AKTIV" : "INAKTIV"}</span></div><b class="flow-percent">${this._energyShare(solarPower,homePower)} %</b></div>
           <div class="flow-source grid-source energy-photo-grid ${gridDirectionClass}" ${gridPower?.id ? `data-entity="${this._esc(gridPower.id)}"` : ""}><div class="flow-illustration grid-art">${this._icon("mdi:transmission-tower",54)}</div><div class="flow-source-info"><small>NETZ</small><strong>${this._energyFormat(gridPower,"W")}</strong><div class="energy-directions"><span>Bezug <b>${this._energyFormat(gridPower && Number(gridPower.state.state)>0 ? gridPower : null,"W")}</b></span><span>Einspeisung <b>${this._energyFormat(gridPower && Number(gridPower.state.state)<0 ? {state:{...gridPower.state,state:String(Math.abs(Number(gridPower.state.state)))}} : null,"W")}</b></span></div></div></div>
@@ -1444,7 +1436,7 @@ class SmartHomeProCard extends HTMLElement {
       .flow-wires-v2{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;opacity:.95}
       .flow-wires-mobile{display:none}
       .flow-line{fill:none;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:3 12;opacity:.18;vector-effect:non-scaling-stroke}
-      .solar-line{stroke:#e8b94f}.grid-line{stroke:#ff5c83}.battery-line{stroke:#69aaff}.wallbox-line{stroke:#35d7ed}.devices-line{stroke:#b69aff}
+      .solar-line{stroke:#e8b94f}.grid-line{stroke:#ff5c83}.battery-line{stroke:#69aaff}.wallbox-line{stroke:#35d7ed}
       .flow-line.flow-active{opacity:1;animation:energyDash 1.15s linear infinite;filter:drop-shadow(0 0 4px currentColor)}
       .flow-line.reverse{animation-direction:reverse}.flow-line.flow-idle{opacity:.13;stroke-dasharray:2 11;animation:none}
       @media(max-width:850px){.energy-canvas-v2>.flow-source{width:min(100%,420px)}.energy-canvas-v2>.house-tile{width:min(100%,420px)}.energy-canvas-v2>.flow-device-strip{width:min(100%,420px);grid-template-columns:repeat(2,minmax(0,1fr))}.flow-wires-desktop{display:none}.flow-wires-mobile{display:block}}
@@ -1586,6 +1578,53 @@ class SmartHomeProCard extends HTMLElement {
       .overview-mini:hover,.area-card:hover{transform:translateY(-2px);border-color:rgba(107,218,237,.38)!important;box-shadow:inset 3px 0 rgba(77,215,237,.9),0 12px 24px rgba(0,0,0,.3),0 0 18px rgba(77,215,237,.1)!important}
       .overview-mini:hover:before,.area-card:hover:before{transform:none}
       .overview-mini>*,.area-card-content{position:relative;z-index:1}
+      :host{--shp-glass-surface:rgba(5,6,8,.7);--shp-glass-border:rgba(255,255,255,.13);--shp-glass-highlight:rgba(255,255,255,.07)}
+      .overview-main-widget,.energy-scene,.energy-device-panel,.energy-summary{margin:0 0 14px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible!important}
+      .overview-main-head,.energy-scene-head,.energy-device-panel-head,.energy-summary-head{margin:0 0 10px!important;padding:0 0 8px!important;border-bottom:1px solid rgba(255,255,255,.1)!important}
+      .overview-main-head h2,.energy-scene-head strong,.energy-device-panel-head h2,.energy-summary-head h2{color:#f2f2f3!important;font-size:15px!important;letter-spacing:0}
+      .vehicle-card{margin:0;padding:0 0 12px!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.1)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible!important}
+      .vehicle-card:before,.vehicle-card:after,.vehicle-card-shade{display:none!important}
+      .overview-mini,.area-card,.entity-card,.stat,.flow-source,.house-tile,.flow-device,.energy-added-device,.summary-tile,.energy-stat,.energy-node,.energy-hub,.room-pv-flow,.popup-device,.contact-device,.vehicle-metrics span,.settings-card,.settings-tabs{border:1px solid var(--shp-glass-border)!important;border-radius:13px!important;background:var(--shp-glass-surface)!important;box-shadow:inset 0 1px var(--shp-glass-highlight),0 6px 18px rgba(0,0,0,.24)!important;backdrop-filter:blur(14px) saturate(110%);color:#f1f1f2}
+      .energy-canvas-v2 .flow-source,.energy-canvas-v2 .house-tile{background:var(--shp-glass-surface)!important;background-image:none!important}
+      .overview-mini,.area-card{min-height:76px!important;padding:10px 12px!important}
+      .area-card-content{height:auto;min-height:0!important;justify-content:flex-start}
+      .area-card .area-icon,.overview-mini .mini-icon,.energy-added-icon,.energy-summary-grid .summary-tile>span{border:1px solid rgba(255,255,255,.12)!important;background:rgba(255,255,255,.06)!important;color:#e8e8e9!important;box-shadow:none!important}
+      .area-card .area-title{font-size:15px!important;text-shadow:none!important}
+      .area-card .area-stats,.area-card .area-count,.overview-mini small,.overview-mini em,.energy-added-empty,.energy-device-panel-head p,.energy-summary-grid .summary-tile small{color:rgba(255,255,255,.68)!important}
+      .overview-mini strong,.area-card .area-title,.energy-added-name strong,.energy-added-device,.energy-added-device>b,.energy-summary-grid .summary-tile strong,.vehicle-metrics b{color:#f1f1f2!important}
+      .area-card .area-stats span,.area-card .area-energy span,.vehicle-metrics span,.energy-added-device>b{border-color:rgba(255,255,255,.11)!important;background:rgba(255,255,255,.045)!important}
+      .energy-added-device:hover,.energy-summary-grid .summary-tile:hover,.vehicle-metrics span:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.22)!important;box-shadow:inset 0 1px rgba(255,255,255,.09),0 9px 22px rgba(0,0,0,.32)!important}
+      .overview-mini:hover,.area-card:hover,.entity-card:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.22)!important;box-shadow:inset 0 1px rgba(255,255,255,.09),0 9px 22px rgba(0,0,0,.32)!important}
+      .overview-mini.is-warning{border-color:rgba(248,113,113,.7)!important}
+      .energy-canvas-v2{min-height:0!important;grid-template-rows:minmax(78px,auto) minmax(78px,auto) auto!important;gap:10px!important;padding:8px!important}
+      .energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{min-height:78px!important;padding:9px!important;gap:8px!important}
+      .energy-canvas-v2 .flow-illustration,.energy-canvas-v2 .house-tile-icon{width:42px!important;height:42px!important}
+      .energy-canvas-v2 .flow-source-info strong,.energy-canvas-v2 .house-tile-info strong{font-size:19px!important}
+      .overview-mini-grid,.area-grid,.entity-grid,.energy-added-devices,.energy-summary-grid,.vehicle-grid{gap:8px!important}
+      .overview-mini-grid{margin:0 0 12px!important}
+      .energy-added-device{padding:9px!important}
+      .energy-summary-grid .summary-tile{padding:11px!important}
+      .entity-card{padding:10px!important}
+      .area-grid .area-card{min-height:108px!important}
+      .energy-summary-grid .summary-tile:before,.vehicle-metrics span:before{display:none!important}
+      .energy-added-icon,.energy-summary-grid .summary-tile>span,.vehicle-card header,.vehicle-card h2,.vehicle-card header>span{color:#e8e8e9!important}
+      .energy-device-remove,.vehicle-remove,.vehicle-details{border-color:rgba(255,255,255,.14)!important;background:rgba(255,255,255,.06)!important;color:#e8e8e9!important}
+      .settings-tabs{padding:4px!important}
+      @media(max-width:850px){.energy-canvas-v2{grid-template-rows:repeat(6,auto)!important}.energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{min-height:78px!important}}
+      .energy-scene,.energy-device-panel,.energy-summary{margin-bottom:6px!important}
+      .energy-scene-head,.energy-device-panel-head,.energy-summary-head{margin-bottom:6px!important;padding-bottom:5px!important}
+      .energy-canvas-v2{grid-template-rows:minmax(66px,auto) minmax(66px,auto) auto!important;gap:6px!important;padding:4px!important}
+      .energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{min-height:66px!important;padding:7px!important;gap:6px!important}
+      .energy-canvas-v2 .flow-illustration,.energy-canvas-v2 .house-tile-icon{width:36px!important;height:36px!important}
+      .energy-canvas-v2 .flow-source-info{gap:3px!important}
+      .energy-canvas-v2 .flow-source-info strong,.energy-canvas-v2 .house-tile-info strong{font-size:18px!important}
+      .energy-canvas-v2 .energy-directions{gap:0!important;margin-top:0!important}
+      .energy-canvas-v2 .energy-directions span{gap:6px;font-size:9px;line-height:1.1}
+      .energy-canvas-v2 .house-tile-info{gap:3px!important}
+      .energy-canvas-v2 .house-tile-shares span{padding:2px 5px}
+      .energy-canvas-v2 .flow-device-strip,.energy-added-devices,.energy-summary-grid{gap:6px!important}
+      .energy-canvas-v2 .flow-device{padding:7px!important}
+      @media(max-width:850px){.energy-canvas-v2{grid-template-rows:repeat(6,auto)!important}.energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{min-height:66px!important}}
       :host(:fullscreen){display:block;width:100vw;height:100vh;height:100dvh;background:var(--primary-background-color)}
       :host(:fullscreen) .app{height:100%;min-height:100%;border:0;border-radius:0}
       :host(:fullscreen) .body{flex:1;min-height:0}

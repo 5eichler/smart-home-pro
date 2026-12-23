@@ -1,4 +1,4 @@
-# Smart Home Pro – Version 2.6.10
+# Smart Home Pro – Version 2.6.11
 
 ## Installation
 1. Entpacke das ZIP-Paket.
@@ -21,28 +21,29 @@ title: Smart Home Pro
 - Auswahl-Popups bleiben bis zur Auswahl eines Items oder zum Klick auf das Schließen-Symbol geöffnet.
 - Widgets im Energiefluss sind schmaler; animierte gestrichelte Verbindungen zeigen den Energiefluss abhängig von Leistung und Vorzeichen, auch im mobilen Layout.
 - Die Widgets im Energiefluss sind kompakter und etwa halb so hoch wie zuvor.
-- Die Höhe des Energiefluss-Widgets wurde moderat reduziert, auch auf schmalen Bildschirmen.
+- Das Energiefluss-Widget ist weiter verkürzt; vertikale Abstände zu den Leistungssensoren und zur Zusammenfassung sind reduziert.
+- Die senkrecht gestrichelte Verbindung vom Hausverbrauch nach unten wurde entfernt.
 - Energiefluss, Leistungssensoren und Zusammenfassung besitzen eine Trennlinie unter ihren Überschriften.
 - Zusätzliche Leistungssensoren können direkt unter dem Energiefluss per Plus-Icon und Popup-Auswahl hinzugefügt und wieder entfernt werden.
 - Das Plus-Icon für Leistungssensoren sitzt neben der Überschrift; der erklärende Untertitel wurde entfernt.
 - Leistungssensor-Kacheln und zugehörige Auswahllisten zeigen den Gerätenamen statt des Sensornamens.
 - Das Zusammenfassungs-Widget bündelt Solarerzeugung, Hausverbrauch, Netzbezug, Batterie, Autarkie und Wallbox. Eine gemeinsame Auswahl steuert den Zeitraum Aktuell, Tag, Monat oder Jahr; Zeiträume verwenden Home-Assistant-Langzeitstatistiken.
 - Leistungssensoren und Fahrzeuge werden über ein Plus-Icon hinzugefügt; nach der Auswahl im Popup wird das Element direkt übernommen.
-- Übersichtskacheln und Raumkacheln verwenden dasselbe cyan-akzentuierte Glasdesign wie die Sub-Widgets im Leistungssensoren-Widget.
-- Ein Vollbild-Button links neben den Einstellungen zeigt das Dashboard bildschirmfüllend ohne Home-Assistant-Kopfzeile und -Seitenleiste; Escape beendet den Vollbildmodus.
+- Hauptcontainer mit enthaltenen Widgets sind rahmenlos und platzsparend; alle Widgets und Kacheln verwenden ein einheitliches transparentes Schwarzglas-Flat-Design.
+- Ein Vollbild-Button ganz rechts neben dem Einstellungs-Icon zeigt das Dashboard bildschirmfüllend ohne Home-Assistant-Kopfzeile und -Seitenleiste; Escape beendet den Vollbildmodus.
 - Geräte- und Sensorflächen öffnen beim Klick den Home-Assistant-Dialog für weitere Informationen, sofern dort keine eigene Aktion hinterlegt ist.
 - Die Fahrzeuganzeige für die Zentralverriegelung bevorzugt die fahrzeugweite Verriegelungsentität statt einzelner Tür- oder Fenstersensoren.
-- Die Rahmen aller Karten- und Widgetflächen sind einheitlich cyan.
+- Kachelflächen haben eine dezente helle Kontur; zustandsabhängige Energie-Rahmen bleiben zur Orientierung farbig.
 - Der Rahmen des Solar-Widgets wechselt bei positiver Solarleistung auf Gelb.
 - Der Rahmen des Netz-Widgets ist bei Einspeisung grün und bei Netzbezug rot.
 - Der Rahmen des Hausverbrauch-Widgets ist bei Solarüberschuss grün und bei höherem Hausverbrauch rot.
 - Der Rahmen des Batterie-Widgets ist beim Laden grün und beim Entladen rot.
 - Der Rahmen des Wallbox-Widgets wird rot, wenn die Wallbox ein Fahrzeug lädt.
 - Die vier Übersichtskacheln stehen in einer Zeile; auf schmalen Bildschirmen ist ihr Inhalt kompakt angeordnet.
-- Auf der Übersichtsseite sind die vier Statuskacheln und alle Raumkacheln jeweils in eigene Haupt-Widgets („Übersicht“ und „Räume“) gruppiert.
-- Die Rahmen der Haupt-Widgets sind transparent und passen sich der Flächenoptik an; Unterwidget-Rahmen bleiben sichtbar.
+- Auf der Übersichtsseite sind die vier Statuskacheln und alle Raumkacheln in den Bereichen „Übersicht“ und „Räume“ gebündelt.
+- Gruppierende Haupt-Widgets zeigen keine eigene Fläche mehr; Überschriften und Inhalte bleiben im kompakten Flat-Layout erhalten.
 - Eigene Dialoge verwenden einheitlich die Breite des Raumkachel-Popups (maximal 900 px).
-- Leistungssensor-Kacheln, Zusammenfassungs-Kacheln und Fahrzeugkennzahlen heben sich mit einem helleren, cyan-akzentuierten Glasdesign von ihren Hauptkarten ab.
+- Leistungssensor-, Zusammenfassungs- und Fahrzeugkacheln nutzen ebenfalls die transparente Schwarzglas-Oberfläche.
 - Ausblende-Einstellungen sind nach standardmäßig zugeklappten Räumen und aufklappbaren Geräten gruppiert; Gesamt- und Ausblendungszahlen werden angezeigt und das Ausblenden eines Geräts wählt alle seine Entitäten aus.
 
 ## Version 2.6.0
