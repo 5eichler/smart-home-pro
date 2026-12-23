@@ -17,9 +17,15 @@ const CATEGORY_DEFS = [
 
 const ENERGY_WORDS = /pv|solar|sonnen|batter|akku|energie|energy|leistung|verbrauch|einspeis|netzbezug|wallbox|laden|charging|power|kwh|kw\b/i;
 const WEATHER_DOMAINS = ["weather"];
-const CARD_SCRIPT_URL = document.currentScript?.src ||
-  [...document.scripts].find(script => script.src.includes("smart-home-pro.js"))?.src;
-if (!CARD_SCRIPT_URL) throw new Error("Smart Home Pro: Die URL der Kartendatei konnte nicht ermittelt werden.");
+// Resolve assets relative to the URL from which this ES module was loaded.
+// This works with HACS URLs, including URLs that contain cache/version query parameters.
+const CARD_SCRIPT_URL = import.meta.url;
+const ASSET_DIRECTORY_URL = new URL(
+  "./smart-home-pro-assets/",
+  CARD_SCRIPT_URL
+).href;
+
+console.info("Smart Home Pro: Asset-Verzeichnis:", ASSET_DIRECTORY_URL);
 
 class SmartHomeProCard extends HTMLElement {
   constructor() {
@@ -667,7 +673,7 @@ class SmartHomeProCard extends HTMLElement {
     if (!this.shadowRoot || !this._hass) return;
     if (this.shadowRoot.activeElement?.matches?.("[data-room-title], [data-energy-name]")) return;
     if (this.shadowRoot.querySelector(".choice-overlay")) return;
-    const assetDirectoryUrl = new URL("smart-home-pro-assets/", CARD_SCRIPT_URL).href;
+    const assetDirectoryUrl = ASSET_DIRECTORY_URL;
     const now = new Date();
     const areas = [...this._areas].sort((a,b) => a.name.localeCompare(b.name, "de"));
     const area = areas.find(a => a.area_id === this._selected);
@@ -1422,7 +1428,7 @@ class SmartHomeProCard extends HTMLElement {
   }
 
   _energyView() {
-    const assetDirectoryUrl = new URL("smart-home-pro-assets/", CARD_SCRIPT_URL).href;
+    const assetDirectoryUrl = ASSET_DIRECTORY_URL;
     const solarPower = this._energyPowerEntity(null,"solar");
     const gridPower = this._energyPowerEntity(null,"grid");
     const gridPowerValue = Number(gridPower?.state?.state);
