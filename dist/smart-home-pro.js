@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.1";
+const CARD_VERSION = "3.0.2";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -25,6 +25,10 @@ class SmartHomeProCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
+    this._homeAssistantLogThrottle = new Map();
+    this._pendingHomeAssistantLogs = [];
+    this._systemLogWriteFailureReported = false;
+    this._registryLoadLogged = false;
     this._config = {};
     this._areas = [];
     this._devices = [];
@@ -43,7 +47,7 @@ class SmartHomeProCard extends HTMLElement {
       if (!this._settings.roomTitles || typeof this._settings.roomTitles !== "object" || Array.isArray(this._settings.roomTitles)) this._settings.roomTitles = {};
       if (!Array.isArray(this._settings.disabledToggleEntities)) this._settings.disabledToggleEntities = [];
       this._settingsTab = ["general", "visibility", "controls", "energy"].includes(savedSettings.tab) ? savedSettings.tab : "general";
-    } catch (err) { console.warn("Smart Home Pro: Einstellungen konnten nicht gelesen werden", err); }
+    } catch (err) { this._logHomeAssistant("warning", "Gespeicherte Einstellungen konnten nicht gelesen werden", err); }
     this._hiddenEntities = new Set();
     this._hiddenDevices = new Set();
     this._hiddenRooms = new Set();
@@ -51,7 +55,7 @@ class SmartHomeProCard extends HTMLElement {
       const savedRooms = JSON.parse(this._readPersistentValue("smart-home-pro-hidden-rooms-v1") || "[]");
       this._hiddenRooms = new Set(Array.isArray(savedRooms) ? savedRooms : []);
     } catch (err) {
-      console.warn("Smart Home Pro: Raum-Ausblende-Einstellungen konnten nicht gelesen werden", err);
+      this._logHomeAssistant("warning", "Einstellungen zum Ausblenden von Raumkacheln konnten nicht gelesen werden", err);
     }
     this._collapsedHideDevices = new Set();
     try {
@@ -69,7 +73,7 @@ class SmartHomeProCard extends HTMLElement {
       this._hiddenEntities = new Set(Array.isArray(saved.entities) ? saved.entities : []);
       this._hiddenDevices = new Set(Array.isArray(saved.devices) ? saved.devices : []);
     } catch (err) {
-      console.warn("Smart Home Pro: Ausblende-Einstellungen konnten nicht gelesen werden", err);
+      this._logHomeAssistant("warning", "Einstellungen zum Ausblenden von Geräten konnten nicht gelesen werden", err);
     }
     this._activeRoomPopup = null;
     this._expandedRoomDeviceLists = new Set();
@@ -97,7 +101,7 @@ class SmartHomeProCard extends HTMLElement {
       const savedWidgetOrder = JSON.parse(this._readPersistentValue(this._roomWidgetOrderKey) || "{}");
       this._roomWidgetOrder = savedWidgetOrder && typeof savedWidgetOrder === "object" && !Array.isArray(savedWidgetOrder) ? savedWidgetOrder : {};
     } catch (err) {
-      console.warn("Smart Home Pro: Raum-Widget-Reihenfolge konnte nicht gelesen werden", err);
+      this._logHomeAssistant("warning", "Gespeicherte Raum-Widget-Reihenfolge konnte nicht gelesen werden", err);
       this._roomWidgetOrder = {};
     }
     this._editingRoomWidgetOrder = false;
@@ -130,7 +134,7 @@ class SmartHomeProCard extends HTMLElement {
       const legacyPeriods = savedPeriod && typeof savedPeriod === "object" ? Object.values(savedPeriod).filter(value => ["current", "day", "month", "year"].includes(value)) : [];
       if (["current", "day", "month", "year"].includes(savedPeriod)) this._energySummaryPeriod = savedPeriod;
       else if (legacyPeriods.length && legacyPeriods.every(value => value === legacyPeriods[0])) this._energySummaryPeriod = legacyPeriods[0];
-    } catch (err) { console.warn("Smart Home Pro: Zusammenfassungszeiträume konnten nicht gelesen werden", err); }
+    } catch (err) { this._logHomeAssistant("warning", "Gespeicherter Zeitraum der Energiezusammenfassung konnte nicht gelesen werden", err); }
     this._energySummaryStatsCache = new Map();
     this._energySummaryStatsLoading = new Set();
     this._energySummaryStatsErrors = new Map();
@@ -142,7 +146,7 @@ class SmartHomeProCard extends HTMLElement {
     try {
       const savedEnergyIds = JSON.parse(this._readPersistentValue(this._energyDeviceStorageKey) || "null");
       if (Array.isArray(savedEnergyIds)) this._energyDisplayIds = new Set(savedEnergyIds);
-    } catch (err) { console.warn("Smart Home Pro: Einzelgeräte-Auswahl konnte nicht gelesen werden", err); }
+    } catch (err) { this._logHomeAssistant("warning", "Gespeicherte Auswahl zusätzlicher Leistungssensoren konnte nicht gelesen werden", err); }
     this._lastRegistryLoad = 0;
     this._dashboardRefreshRunning = false;
     this._timer = null;
@@ -150,19 +154,72 @@ class SmartHomeProCard extends HTMLElement {
     this._migratePersistentSettings();
   }
 
+  _logHomeAssistant(level, message, error = null) {
+    const detail = error
+      ? String(error instanceof Error ? error.message : error).slice(0, 800)
+      : "";
+    const logMessage = `Smart Home Pro: ${message}${detail ? ` — ${detail}` : ""}`;
+    if (level === "error") console.error(logMessage, error || "");
+    else if (level === "warning") console.warn(logMessage, error || "");
+    else console.info(logMessage);
+
+    if (!this._hass?.callService) {
+      if (!this._pendingHomeAssistantLogs.some(entry => entry.logMessage === logMessage)) {
+        this._pendingHomeAssistantLogs.push({ level, logMessage });
+      }
+      return;
+    }
+    this._writeHomeAssistantLog(level, logMessage);
+  }
+
+  _writeHomeAssistantLog(level, logMessage) {
+    if (!this._hass?.callService) return;
+    const key = `${level}:${logMessage}`;
+    const now = Date.now();
+    const previous = this._homeAssistantLogThrottle.get(key);
+    if (previous && now - previous < 300000) return;
+    this._homeAssistantLogThrottle.set(key, now);
+    if (this._homeAssistantLogThrottle.size > 100) {
+      for (const [entry, timestamp] of this._homeAssistantLogThrottle) {
+        if (now - timestamp >= 300000) this._homeAssistantLogThrottle.delete(entry);
+      }
+    }
+
+    try {
+      Promise.resolve(this._hass.callService("system_log", "write", {
+        level,
+        logger: "smart_home_pro",
+        message: logMessage,
+      })).catch(writeError => {
+        if (this._systemLogWriteFailureReported) return;
+        this._systemLogWriteFailureReported = true;
+        console.error("Smart Home Pro: Eintrag konnte nicht in das Home-Assistant-Systemprotokoll geschrieben werden", writeError);
+      });
+    } catch (writeError) {
+      if (this._systemLogWriteFailureReported) return;
+      this._systemLogWriteFailureReported = true;
+      console.error("Smart Home Pro: Eintrag konnte nicht in das Home-Assistant-Systemprotokoll geschrieben werden", writeError);
+    }
+  }
+
+  _flushPendingHomeAssistantLogs() {
+    const pending = this._pendingHomeAssistantLogs.splice(0);
+    pending.forEach(entry => this._writeHomeAssistantLog(entry.level, entry.logMessage));
+  }
+
   _readPersistentValue(key) {
     try {
       const current = window.localStorage.getItem(key);
       if (current !== null) return current;
     } catch (err) {
-      console.warn(`Smart Home Pro: Einstellung "${key}" konnte nicht gelesen werden`, err);
+      this._logHomeAssistant("warning", `Einstellung "${key}" konnte nicht gelesen werden`, err);
     }
     for (const storageKey of [this._persistentSettingsStorageKey, this._persistentSettingsBackupKey]) {
       try {
         const stored = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
         if (typeof stored.values?.[key] === "string") return stored.values[key];
       } catch (err) {
-        console.warn(`Smart Home Pro: Sicherung "${storageKey}" konnte nicht gelesen werden`, err);
+        this._logHomeAssistant("warning", `Sicherung "${storageKey}" konnte nicht gelesen werden`, err);
       }
     }
     return null;
@@ -172,7 +229,7 @@ class SmartHomeProCard extends HTMLElement {
     try {
       window.localStorage.setItem(key, value);
     } catch (err) {
-      console.warn(`Smart Home Pro: Einstellung "${key}" konnte nicht gespeichert werden`, err);
+      this._logHomeAssistant("warning", `Einstellung "${key}" konnte nicht gespeichert werden`, err);
     }
     try {
       const values = {};
@@ -185,7 +242,7 @@ class SmartHomeProCard extends HTMLElement {
       window.localStorage.setItem(this._persistentSettingsStorageKey, snapshot);
       window.localStorage.setItem(this._persistentSettingsBackupKey, snapshot);
     } catch (err) {
-      console.warn("Smart Home Pro: Sicherung der Einstellungen konnte nicht aktualisiert werden", err);
+      this._logHomeAssistant("warning", "Sicherung der Einstellungen konnte nicht aktualisiert werden", err);
     }
   }
 
@@ -221,7 +278,7 @@ class SmartHomeProCard extends HTMLElement {
       window.localStorage.setItem(this._persistentSettingsStorageKey, snapshot);
       window.localStorage.setItem(this._persistentSettingsBackupKey, snapshot);
     } catch (err) {
-      console.warn("Smart Home Pro: Vorhandene Einstellungen konnten nicht gesichert werden", err);
+      this._logHomeAssistant("warning", "Vorhandene Einstellungen konnten nicht gesichert werden", err);
     }
   }
 
@@ -244,6 +301,7 @@ class SmartHomeProCard extends HTMLElement {
     const previousStates = this._hass?.states;
     const previousNinaState = previousStates?.[this._ninaEntity];
     this._hass = hass;
+    this._flushPendingHomeAssistantLogs();
     this._syncToggleControlStates(previousStates);
     const currentNinaState = hass.states?.[this._ninaEntity];
     const ninaDeviceId = this._entities.find(entity => entity.entity_id === this._ninaEntity)?.device_id;
@@ -284,6 +342,7 @@ class SmartHomeProCard extends HTMLElement {
     if (this._page === "energy") {
       this._updateEnergyFlowAnimations();
       this._updateEnergySummaryValues();
+      this._updateEnergyPowerBadges();
       return;
     }
     if (this._page === "home" && this._selected === "overview") {
@@ -307,7 +366,7 @@ class SmartHomeProCard extends HTMLElement {
       await this._loadRegistries();
       if (!this._headerDataLoaded) await this._loadHeaderData();
       this._render();
-    } catch (err) { console.warn("Smart Home Pro: erneuter Datenabruf fehlgeschlagen", err); }
+    } catch (err) { this._logHomeAssistant("warning", "Erneuter Abruf fehlender Entitätsdaten fehlgeschlagen", err); }
     finally { this._missingRetryRunning = false; }
   }
 
@@ -332,11 +391,15 @@ class SmartHomeProCard extends HTMLElement {
       this._entities = entities || [];
       this._lastRegistryLoad = Date.now();
       this._registryError = "";
+      if (!this._registryLoadLogged) {
+        this._registryLoadLogged = true;
+        this._logHomeAssistant("info", `Home-Assistant-Register geladen: ${this._areas.length} Bereiche, ${this._devices.length} Geräte, ${this._entities.length} Entitäten`);
+      }
       if (this._headerDataLoaded && this._ninaEntity) this._loadNinaWarningDetails();
       this._render();
     } catch (err) {
       this._registryError = "Die Bereichs- und Geräteregister konnten nicht geladen werden. Prüfe, ob das Dashboard mit einem angemeldeten Home-Assistant-Benutzer geöffnet ist.";
-      console.error("Smart Home Pro: registry load failed", err);
+      this._logHomeAssistant("error", "Bereichs-, Geräte- oder Entitätsregister konnten nicht geladen werden", err);
       this._render();
     }
   }
@@ -351,7 +414,7 @@ class SmartHomeProCard extends HTMLElement {
         this._loadHeaderData(),
       ]);
     } catch (err) {
-      console.error("Smart Home Pro: Dashboarddaten konnten nicht neu geladen werden", err);
+      this._logHomeAssistant("error", "Dashboarddaten konnten nicht neu geladen werden", err);
     } finally {
       this._dashboardRefreshRunning = false;
       this._render();
@@ -542,7 +605,7 @@ class SmartHomeProCard extends HTMLElement {
     } else if (action.startsWith("climate:")) {
       const entityId = action.slice("climate:".length);
       this._hass.callService("climate", "set_hvac_mode", { entity_id: entityId, hvac_mode: value })
-        .catch(err => console.error("Smart Home Pro: Klimamodus konnte nicht gesetzt werden", err));
+        .catch(err => this._logHomeAssistant("error", `Klimamodus für ${entityId} konnte nicht gesetzt werden`, err));
     }
   }
 
@@ -1117,7 +1180,7 @@ class SmartHomeProCard extends HTMLElement {
       this._roomDailyEnergyStatsErrors.delete(key);
     }).catch(err => {
       this._roomDailyEnergyStatsErrors.set(key, { error: err, expiresAt: Date.now() + 300000 });
-      console.warn("Smart Home Pro: Tagesverbrauchsstatistiken konnten nicht geladen werden", err);
+      this._logHomeAssistant("warning", "Tagesverbrauchsstatistiken konnten nicht geladen werden", err);
     }).finally(() => {
       this._roomDailyEnergyStatsLoading.delete(key);
       if (this._page === "home" && this._selected === "overview") this._updateRoomDailyConsumptionValues();
@@ -1251,7 +1314,7 @@ class SmartHomeProCard extends HTMLElement {
       this._energySummaryStatsErrors.delete(key);
     }).catch(err => {
       this._energySummaryStatsErrors.set(key, { error: err, expiresAt: Date.now() + 300000 });
-      console.warn("Smart Home Pro: Energie-Statistiken konnten nicht geladen werden", err);
+      this._logHomeAssistant("warning", "Energie-Statistiken konnten nicht geladen werden", err);
     }).finally(() => {
       this._energySummaryStatsLoading.delete(key);
       if (this._page === "energy") this._render();
@@ -1349,6 +1412,15 @@ class SmartHomeProCard extends HTMLElement {
     });
   }
 
+  _updateEnergyPowerBadges() {
+    if (!this.shadowRoot || !this._hass) return;
+    this.shadowRoot.querySelectorAll("[data-energy-power-badge]").forEach(badge => {
+      const state = this._hass.states?.[badge.dataset.energyPowerBadge]?.state;
+      const power = Number(state);
+      badge.classList.toggle("is-active", Number.isFinite(power) && power > 0);
+    });
+  }
+
   _energyView() {
     const assetDirectoryUrl = new URL("smart-home-pro-assets/", CARD_SCRIPT_URL).href;
     const solarPower = this._energyPowerEntity(null,"solar");
@@ -1408,7 +1480,7 @@ class SmartHomeProCard extends HTMLElement {
         </div>
       </div>
       <section class="energy-device-panel"><header class="energy-device-panel-head"><div><h2>Leistungssensoren</h2></div></header>
-        <div class="energy-added-devices">${deviceItems.map(entity=>{const reading={id:entity.entity_id,state:entity.stateObj};const label=powerSensorName(entity);return `<article class="energy-added-device" data-entity="${this._esc(entity.entity_id)}"><span class="energy-added-icon">${this._icon(/wallbox|elli|ev|auto|laden|charging/i.test(label)?"mdi:ev-station":"mdi:flash",21)}</span><div class="energy-added-name"><strong>${this._esc(label)}</strong></div><b>${this._energyFormat(reading,"W")}</b></article>`;}).join("")||`<p class="energy-added-empty">Noch keine zusätzlichen Leistungssensoren ausgewählt.</p>`}</div>
+        <div class="energy-added-devices">${deviceItems.map(entity=>{const reading={id:entity.entity_id,state:entity.stateObj};const label=powerSensorName(entity);const active=Number.isFinite(Number(entity.stateObj?.state))&&Number(entity.stateObj.state)>0;return `<article class="energy-added-device" data-entity="${this._esc(entity.entity_id)}"><span class="energy-added-icon ${active?"is-active":""}" data-energy-power-badge="${this._esc(entity.entity_id)}">${this._icon(/wallbox|elli|ev|auto|laden|charging/i.test(label)?"mdi:ev-station":"mdi:flash",21)}</span><div class="energy-added-name"><strong>${this._esc(label)}</strong></div><b>${this._energyFormat(reading,"W")}</b></article>`;}).join("")||`<p class="energy-added-empty">Noch keine zusätzlichen Leistungssensoren ausgewählt.</p>`}</div>
       </section>
       <section class="energy-summary"><header class="energy-summary-head"><h2>Zusammenfassung</h2>${this._choiceControl("energy-summary-period","Zeitraum",this._energySummaryPeriod,summaryPeriodOptions)}</header><div class="energy-summary-grid">
         ${this._summaryTile("solar","Solarerzeugung",summaryEntities,"mdi:solar-power")}
@@ -1543,7 +1615,7 @@ class SmartHomeProCard extends HTMLElement {
         const data = result?.response?.[weather.entity_id] || result?.[weather.entity_id] || {};
         this._headerForecast = Array.isArray(data.forecast) ? data.forecast.slice(0,5) : [];
       }
-    } catch(e) { console.warn("Smart Home Pro: Wettervorhersage nicht abrufbar",e); }
+    } catch(e) { this._logHomeAssistant("warning", "Wettervorhersage nicht abrufbar", e); }
     await this._loadNinaWarningDetails();
     try {
       const calendars = Object.values(this._hass.states).filter(x=>x.entity_id.startsWith("calendar."));
@@ -1554,7 +1626,7 @@ class SmartHomeProCard extends HTMLElement {
         events.forEach(ev=>all.push({...ev,calendar_name:cal.attributes.friendly_name||cal.entity_id,calendar_entity_id:cal.entity_id}));
       }
       this._calendarEvents=all.sort((a,b)=>new Date(a.start?.dateTime||a.start?.date||a.start)-new Date(b.start?.dateTime||b.start?.date||b.start)).slice(0,20);
-    } catch(e) { console.warn("Smart Home Pro: Kalendertermine nicht abrufbar",e); }
+    } catch(e) { this._logHomeAssistant("warning", "Kalendertermine nicht abrufbar", e); }
     this._headerDataLoaded=true;
     if (this._headerPopup) this._render();
   }
@@ -1614,7 +1686,7 @@ class SmartHomeProCard extends HTMLElement {
       });
     } catch (err) {
       if (requestId === this._ninaDetailsRequestId) {
-        console.warn("Smart Home Pro: NINA-Warnungsdetails konnten nicht geladen werden", err);
+        this._logHomeAssistant("warning", "NINA-Warnungsdetails konnten nicht geladen werden", err);
       }
     }
     if (requestId === this._ninaDetailsRequestId && this._headerPopup === "weather") this._render();
@@ -1696,7 +1768,7 @@ class SmartHomeProCard extends HTMLElement {
       else if (typeof this.requestFullscreen === "function") await this.requestFullscreen();
       else throw new Error("Die Fullscreen-API wird von diesem Browser nicht unterstützt.");
     } catch (err) {
-      console.error("Smart Home Pro: Vollbildmodus konnte nicht geändert werden", err);
+      this._logHomeAssistant("warning", "Vollbildmodus konnte nicht geändert werden", err);
     }
   }
 
@@ -1860,12 +1932,12 @@ class SmartHomeProCard extends HTMLElement {
     }));
     this.shadowRoot.querySelectorAll("[data-climate-temp]").forEach(el => el.addEventListener("change", async () => {
       const id=el.dataset.climateTemp, value=Number(el.value); const label=this.shadowRoot.querySelector(`[data-temp-value="${CSS.escape(id)}"]`); if(label) label.textContent=`${value}°`;
-      try { await this._hass.callService("climate","set_temperature",{entity_id:id,temperature:value}); } catch(err){ console.error("Smart Home Pro: Temperatur konnte nicht gesetzt werden",err); }
+      try { await this._hass.callService("climate","set_temperature",{entity_id:id,temperature:value}); } catch(err){ this._logHomeAssistant("error", `Temperatur für ${id} konnte nicht gesetzt werden`, err); }
     }));
     this.shadowRoot.querySelectorAll("[data-climate-adjust]").forEach(el => el.addEventListener("click", () => {
       const id=el.dataset.climateAdjust, current=Number(this._hass.states[id]?.attributes?.temperature ?? 20), slider=this.shadowRoot.querySelector(`[data-climate-temp="${CSS.escape(id)}"]`); if(slider){slider.value=String(Math.max(Number(slider.min),Math.min(Number(slider.max),current+Number(el.dataset.delta))));slider.dispatchEvent(new Event("change",{bubbles:true}));}
     }));
-    this.shadowRoot.querySelectorAll("[data-climate-off]").forEach(el => el.addEventListener("click", async () => { try { await this._hass.callService("climate","set_hvac_mode",{entity_id:el.dataset.climateOff,hvac_mode:"off"}); } catch(err){ console.error(err); } }));
+    this.shadowRoot.querySelectorAll("[data-climate-off]").forEach(el => el.addEventListener("click", async () => { const entityId=el.dataset.climateOff; try { await this._hass.callService("climate","set_hvac_mode",{entity_id:entityId,hvac_mode:"off"}); } catch(err){ this._logHomeAssistant("error", `Klimagerät ${entityId} konnte nicht ausgeschaltet werden`, err); } }));
     this.shadowRoot.querySelectorAll("[data-toggle]").forEach(el => el.addEventListener("click", async () => {
       const entityId = el.dataset.toggle;
       if (this._isToggleDisabled(entityId)) return;
@@ -1883,7 +1955,7 @@ class SmartHomeProCard extends HTMLElement {
         await this._hass.callService(serviceDomain, service, { entity_id: entityId });
       } catch (err) {
         if (isPopupToggle) this._setToggleControlState(el, this._hass.states[entityId]?.state === "on");
-        console.error("Smart Home Pro: Aktion fehlgeschlagen", err);
+        this._logHomeAssistant("error", `Aktion ${serviceDomain}.${service} für ${entityId} fehlgeschlagen`, err);
       } finally {
         if (isPopupToggle) el.disabled = false;
       }
@@ -2321,6 +2393,7 @@ class SmartHomeProCard extends HTMLElement {
       .energy-additional-setting>.room-title-input{width:min(220px,32%)!important;flex:none}
       .energy-display-check{display:flex;align-items:center;gap:6px;flex:none;color:var(--secondary-text-color);font-size:12px}
       .energy-display-check input{flex:none}
+      .energy-added-icon.is-active{color:#ffd54f!important;background:rgba(255,213,79,.16)!important;border-color:rgba(255,213,79,.52)!important;box-shadow:0 0 12px rgba(255,213,79,.2)!important}
       .energy-art-image{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.24))}
       .battery-charge{display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:66px;padding:7px 6px;border:1px solid rgba(151,203,255,.25);border-radius:10px;background:rgba(43,91,145,.2);text-align:center}
       .battery-charge small{color:#a8c9ef;font-size:8px;font-weight:700;letter-spacing:.7px;white-space:nowrap}

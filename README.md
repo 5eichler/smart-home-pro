@@ -1,4 +1,21 @@
-# Smart Home Pro – Version 3.0.1
+# Smart Home Pro - Version 3.0.2
+
+> **Das Bedienungshandbuch für dein Home-Assistant-Dashboard**
+>
+> Räume, Geräte, Energie und Fahrzeuge auf einen Blick – direkt in Home Assistant.
+
+**Inhaltsverzeichnis**
+
+- [Installation](#installation)
+- [Erste Schritte](#erste-schritte)
+- [Dashboard bedienen](#dashboard-bedienen)
+- [Räume und Raum-Popups](#räume-und-raum-popups)
+- [Energie einrichten und nutzen](#energie-einrichten-und-nutzen)
+- [Fahrzeuge](#fahrzeuge)
+- [Einstellungen](#einstellungen)
+- [Speicherung und Datenschutz](#speicherung-und-datenschutz)
+- [Fehlerbehebung](#fehlerbehebung)
+- [Versionshinweise](#versionshinweise)
 
 ## Installation
 1. Entpacke das ZIP-Paket.
@@ -13,15 +30,112 @@ type: custom:smart-home-pro-card
 title: Smart Home Pro
 ```
 
-## Version 3.0.x
+## Erste Schritte
+
+Smart Home Pro liest Bereiche, Geräte und Entitäten aus Home Assistant. Ordne deine Geräte und Entitäten dort den passenden **Bereichen** zu, damit sie in den richtigen Raumkacheln und Popups erscheinen. Nach dem Laden der Karte werden die verfügbaren Bereiche automatisch angezeigt.
+
+Wenn Bereiche oder Geräte noch fehlen, wähle **Aktualisieren** neben dem Dashboard-Titel oder öffne **Einstellungen → Allgemein → Register neu laden**.
+
+## Dashboard bedienen
+
+| Bereich | Bedienung |
+| --- | --- |
+| **Übersicht** | Statuskacheln für Klima, Licht, Schalter und offene Türen/Fenster; darunter die Raumkacheln. |
+| **Raum** | Über die Seitenleiste gelangst du zur Raumseite mit den zugeordneten Entitäten. Klicke eine Raumkachel in der Übersicht an, um das Raum-Popup zu öffnen. |
+| **Energie** | Energiefluss, ausgewählte zusätzliche Leistungssensoren und die Verbrauchszusammenfassung. |
+| **Fahrzeuge** | Fahrzeuggeräte auswählen und ausgewählte Fahrzeugdaten anzeigen. |
+| **Einstellungen** | Darstellung, Sichtbarkeit, Bedienrechte und Energiequellen verwalten. |
+
+Weitere Bedienelemente:
+
+- **Kopfzeile:** Wetter, Uhr und Datum öffnen ihre jeweiligen Detail-Popups. Wetterwarnungen und nahe Kalendertermine werden hervorgehoben, wenn die zugehörigen Integrationen Daten liefern.
+- **Alarm für offene Kontakte:** Das rote Badge erscheint, wenn im Übersichtsbereich sichtbare Türen oder Fenster offen sind. Ein Klick zeigt genau diese offenen Kontakte.
+- **Geräte-Details:** Klicke eine Geräte- oder Sensorfläche beziehungsweise **Details**, um den Home-Assistant-Dialog für die Entität zu öffnen.
+- **Seitenleiste:** Auf breiten Bildschirmen kannst du sie einklappen. Der Vollbild-Button erweitert das Dashboard; mit **Esc** verlässt du den Vollbildmodus.
+
+## Räume und Raum-Popups
+
+Klicke in der Übersicht auf eine Raumkachel, um das Popup mit den wichtigsten Widgets dieses Raums zu öffnen:
+
+- **Steuerung:** Lichter und Schalter lassen sich direkt bedienen. Bei Klimageräten kannst du Temperatur und – sofern verfügbar – Betriebsmodus anpassen.
+- **Kameras:** Zugeordnete Kamera-Entitäten erscheinen mit Livebild-Vorschau. Das Bild wird regelmäßig aktualisiert. Für eine Vorschau muss die Kamera in Home Assistant ein `entity_picture` bereitstellen.
+- **Fenster und Türen:** Kontaktzustände werden übersichtlich dargestellt; offene Kontakte sind hervorgehoben.
+- **Leistung und Energie:** Zeigt verfügbare Leistungs- und Energiesummen passender Raumgeräte.
+- **Alle Geräte:** Aufklappen, um zugeordnete Entitäten und ihren Zustand zu sehen. In der Liste lassen sich Entitäten ein- und ausblenden.
+
+Mit **Anordnen** kannst du Widgets über die Auf- und Ab-Schaltflächen sortieren. Die Reihenfolge wird für jeden Raum separat gespeichert. Raumkacheln in der Übersicht lassen sich außerdem per Ziehen und Ablegen umsortieren.
+
+## Energie einrichten und nutzen
+
+Öffne **Einstellungen → Energie** und wähle – sofern vorhanden – die passenden Home-Assistant-Sensoren für **Solar**, **Netz**, **Hausverbrauch**, **Batterie-Leistung**, **Wallbox** und **Batterie-Ladestand**. Die Richtung der Leistungswerte wird anhand des Vorzeichens des Sensors bestimmt. Falls Netzbezug/Einspeisung oder Laden/Entladen vertauscht erscheinen, aktiviere **Vorzeichen umkehren** beim betreffenden Sensor.
+
+Unter **Zusätzliche Leistungssensoren** kannst du weitere Sensoren auf der Energieseite anzeigen lassen. Aktiviere **Anzeigen**, um eine Kachel einzublenden. Ein eigener Titel ist optional; ohne Überschreibung wird der Gerätename verwendet. Das Badge leuchtet gelb, wenn die gemessene Leistung größer als null ist.
+
+Die Zusammenfassung bietet die Zeiträume **Aktuell**, **Tag**, **Monat** und **Jahr**. Für historische Werte benötigt Home Assistant passende Langzeitstatistiken. Auf der Energieseite kannst du zusätzlich den Ladestand der Batterie samt Füllstand ablesen.
+
+Sensoren werden anhand der Geräteklasse **Leistung/Energie** oder der Einheiten **W/kW** beziehungsweise **Wh/kWh** erkannt. Die Karte bezieht ihre Energiezuordnung aus den Einstellungen der Karte und nicht aus Home-Assistant-Energieeinstellungen.
+
+## Fahrzeuge
+
+Öffne **Fahrzeuge** und wähle über **+** ein Fahrzeuggerät aus. Verfügbare Werte wie Reichweite, Akkustand, Kilometerstand und Zentralverriegelung werden automatisch anhand der zugehörigen Entitäten zusammengestellt. Über **Alle Entitäten anzeigen** erhältst du die Geräteliste; mit dem Minus-Button entfernst du ein Fahrzeug wieder aus dem Dashboard.
+
+## Einstellungen
+
+Die Einstellungen sind in vier Bereiche gegliedert:
+
+### Allgemein
+
+- **Kompakte Karten:** Verringert Abstände im Dashboard.
+- **Raumwidget-Titel:** Überschreibt den Namen auf einer Raumkachel. Ein leeres Feld stellt den ursprünglichen Namen wieder her.
+- **Raumkacheln ausblenden:** Entfernt eine Kachel aus der Übersicht; der Raum bleibt über die Seitenleiste erreichbar.
+- **Wetter- und NINA-Auswahl:** Legt Wetter- und Warnsensor fest. Aktive NINA-Warnungen können Überschrift und betroffene Regionen enthalten.
+- **Register neu laden:** Liest Bereiche, Geräte und Entitäten erneut ein.
+
+### Geräte ausblenden
+
+Klappe Räume und Geräte auf, um einzelne Entitäten oder ganze Geräte im Smart-Home-Pro-Dashboard auszublenden. **Alle wieder einblenden** setzt diese Auswahl zurück. Home-Assistant-Geräte und deren Zustände werden dabei nicht verändert.
+
+### Bedienung
+
+Lege für jedes Licht und jeden Schalter fest, ob es über Smart Home Pro geschaltet werden darf. Ein gesperrtes Gerät bleibt sichtbar; seine Bedienung ist deaktiviert.
+
+### Energie
+
+Wähle die Energiequellen, stelle bei Bedarf die Vorzeichenrichtung um und verwalte zusätzliche Leistungssensoren und deren Anzeigenamen.
+
+## Speicherung und Datenschutz
+
+Persönliche Einstellungen – etwa Widget-Reihenfolge, Sensorwahl, Sichtbarkeit und Titel – werden lokal im Browser für die jeweilige Home-Assistant-Adresse gespeichert. Sie werden nicht automatisch zwischen Browsern oder Geräten synchronisiert. Beim Aktualisieren der Karte bleiben die lokalen Werte erhalten; gelöschte Browser-/Website-Daten können sie jedoch entfernen.
+
+## Fehlerbehebung
+
+| Problem | Prüfen |
+| --- | --- |
+| Räume oder Geräte fehlen | Home-Assistant-Bereichszuordnung kontrollieren und anschließend **Aktualisieren** wählen. |
+| Kamera zeigt kein Bild | Prüfen, ob die Kamera einem Bereich zugeordnet und sichtbar ist und Home Assistant ein `entity_picture` bereitstellt. |
+| Energiequelle wird nicht angeboten | Einheit und Geräteklasse des Sensors prüfen; unterstützt werden Leistung in W/kW und Energie in Wh/kWh. |
+| Energieflussrichtung ist vertauscht | Beim entsprechenden Sensor unter **Einstellungen → Energie** **Vorzeichen umkehren** aktivieren. |
+| Historische Zusammenfassung ist leer | Prüfen, ob Home Assistant für den Sensor Langzeitstatistiken aufzeichnet. |
+| Einstellungen sind nach Browserwechsel weg | Lokale Einstellungen sind browser- und HA-adressbezogen und werden nicht zwischen Geräten synchronisiert. |
+
+### Protokolle
+
+Smart Home Pro schreibt wichtige Startinformationen und Fehler über Home Assistant in das Systemprotokoll. Öffne **Einstellungen → System → Protokolle** und suche nach `smart_home_pro` oder `Smart Home Pro`. Wiederholte identische Meldungen werden höchstens alle fünf Minuten geschrieben, damit Fehler nicht unnötig viele Einträge erzeugen.
+
+Falls Home Assistant den Schreibdienst `system_log.write` nicht bereitstellt oder den Aufruf ablehnt, bleibt die Meldung in der Browser-Konsole des Dashboards sichtbar.
+
+## Versionshinweise
+
+### Version 3.0.x
+- Wichtige Startinformationen und Fehler werden im Home-Assistant-Systemprotokoll unter `smart_home_pro` erfasst.
+- Die Raum-Popups zeigen zugeordnete Kameras mit regelmäßig aktualisierten Livebild-Vorschauen; verfügbare Widgets lassen sich pro Raum anordnen.
+- Badges der zusätzlichen Leistungssensoren leuchten gelb, sobald ihre Leistung positiv ist; der Zustand wird live aktualisiert.
+- Energiefluss-Kacheln verwenden eigene SVG-Illustrationen; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
 - Bei offenen, im Übersichts-Widget sichtbaren Türen oder Fenstern erscheint ein rotes Kopfzeilen-Badge; ein Klick zeigt ausschließlich diese offenen Kontakte.
 - Die Eingabe eigener Raum- und Leistungssensor-Titel behält den Fokus während Home-Assistant-Zustandsupdates.
-- Energiefluss-Kacheln verwenden eigene SVG-Illustrationen; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
 - Das Wetter-Popup zeigt für aktive NINA-Warnungen deren Überschriften und betroffene Regionen an.
-- Raum-Popups zeigen zugeordnete Kameras mit regelmäßig aktualisierten Livebild-Vorschauen; verfügbare Widgets lassen sich pro Raum über „Anordnen“ verschieben. Die Reihenfolge wird lokal gespeichert.
 
-
-## Version 2.6.x
+### Version 2.6.x und älter
 - Energiequellen und Einzelgeräte werden ausschließlich über die lokalen Einstellungen der Karte ausgewählt; Home-Assistant-Energieeinstellungen werden nicht mehr abgerufen.
 - Batterie-Ladestand kann als eigene Entität ausgewählt werden. Geräteauswahl und Sensorzuordnungen bleiben lokal im Browser gespeichert.
 - Alle Karteneinstellungen werden zusätzlich in einem versionsstabilen Sicherungsspeicher abgelegt; vorhandene und noch unbekannte Einstellungswerte bleiben bei Updates erhalten.
