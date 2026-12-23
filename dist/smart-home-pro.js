@@ -442,6 +442,11 @@ class SmartHomeProCard extends HTMLElement {
     }
 
     // Home Assistant ruft den hass-Setter bei praktisch jeder Zustandsänderung auf.
+    // Die Einstellungsansicht benötigt dafür keinen vollständigen Neuaufbau:
+    // _render() sichert Fokus, Eingabewert und Scrollposition bei notwendigen
+    // Neudarstellungen zusätzlich ab. So bleiben Eingaben auch bei HA-Updates stabil.
+    if (this._page === "settings") return;
+
     // Auf der Raumübersicht sind die Kacheln jedoch statisch; ein kompletter
     // innerHTML-Neuaufbau würde ihre Hintergrundbilder ständig neu dekodieren
     // und kann dadurch wie ein Blinken wirken. Die Übersicht wird daher nicht
@@ -473,7 +478,7 @@ class SmartHomeProCard extends HTMLElement {
     try {
       await this._loadRegistries();
       if (!this._headerDataLoaded) await this._loadHeaderData();
-      this._render();
+      if (this._page !== "settings") this._render();
     } catch (err) { this._logHomeAssistant("warning", "Erneuter Abruf fehlender Entitätsdaten fehlgeschlagen", err); }
     finally { this._missingRetryRunning = false; }
   }
@@ -504,11 +509,11 @@ class SmartHomeProCard extends HTMLElement {
         this._logHomeAssistant("info", `Home-Assistant-Register geladen: ${this._areas.length} Bereiche, ${this._devices.length} Geräte, ${this._entities.length} Entitäten`);
       }
       if (this._headerDataLoaded && this._ninaEntity) this._loadNinaWarningDetails();
-      this._render();
+      if (this._page !== "settings") this._render();
     } catch (err) {
       this._registryError = "Die Bereichs- und Geräteregister konnten nicht geladen werden. Prüfe, ob das Dashboard mit einem angemeldeten Home-Assistant-Benutzer geöffnet ist.";
       this._logHomeAssistant("error", "Bereichs-, Geräte- oder Entitätsregister konnten nicht geladen werden", err);
-      this._render();
+      if (this._page !== "settings") this._render();
     }
   }
 
@@ -771,8 +776,87 @@ class SmartHomeProCard extends HTMLElement {
     return `${w.state}${temp !== undefined ? ` · ${temp}${unit}` : ""}`;
   }
 
+  _getShadowNodePath(node) {
+    if (!node || !this.shadowRoot) return null;
+    const path = [];
+    let current = node;
+    while (current && current !== this.shadowRoot) {
+      const parent = current.parentNode;
+      if (!parent) return null;
+      path.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
+      current = parent;
+    }
+    return current === this.shadowRoot ? path : null;
+  }
+
+  _getShadowNodeFromPath(path) {
+    if (!Array.isArray(path) || !this.shadowRoot) return null;
+    let current = this.shadowRoot;
+    for (const index of path) {
+      current = current?.childNodes?.[index] || null;
+      if (!current) return null;
+    }
+    return current;
+  }
+
+  _captureSettingsUiState() {
+    if (this._page !== "settings" || !this.shadowRoot) return null;
+
+    const active = this.shadowRoot.activeElement;
+    const focus = active && active !== this.shadowRoot
+      ? {
+          path: this._getShadowNodePath(active),
+          tagName: active.tagName,
+          value: ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName) ? active.value : undefined,
+          checked: active.tagName === "INPUT" && ["checkbox", "radio"].includes(active.type) ? active.checked : undefined,
+          selectionStart: typeof active.selectionStart === "number" ? active.selectionStart : null,
+          selectionEnd: typeof active.selectionEnd === "number" ? active.selectionEnd : null,
+          selectionDirection: active.selectionDirection || "none",
+        }
+      : null;
+
+    const scrollPositions = [];
+    this.shadowRoot.querySelectorAll("*").forEach(element => {
+      if (element.scrollTop > 0 || element.scrollLeft > 0) {
+        const path = this._getShadowNodePath(element);
+        if (path) scrollPositions.push({ path, top: element.scrollTop, left: element.scrollLeft });
+      }
+    });
+
+    return { focus, scrollPositions };
+  }
+
+  _restoreSettingsUiState(state) {
+    if (!state || this._page !== "settings" || !this.shadowRoot) return;
+
+    for (const saved of state.scrollPositions || []) {
+      const element = this._getShadowNodeFromPath(saved.path);
+      if (!element) continue;
+      element.scrollTop = saved.top;
+      element.scrollLeft = saved.left;
+    }
+
+    const savedFocus = state.focus;
+    if (!savedFocus?.path) return;
+    const element = this._getShadowNodeFromPath(savedFocus.path);
+    if (!element || element.tagName !== savedFocus.tagName) return;
+
+    if (savedFocus.value !== undefined && "value" in element) element.value = savedFocus.value;
+    if (savedFocus.checked !== undefined && "checked" in element) element.checked = savedFocus.checked;
+
+    try {
+      element.focus({ preventScroll: true });
+      if (savedFocus.selectionStart !== null && typeof element.setSelectionRange === "function") {
+        element.setSelectionRange(savedFocus.selectionStart, savedFocus.selectionEnd, savedFocus.selectionDirection);
+      }
+    } catch (_) {
+      // Einige native/HA-Steuerelemente unterstützen keine programmatische Fokus- oder Cursor-Wiederherstellung.
+    }
+  }
+
   _render() {
     if (!this.shadowRoot || !this._hass) return;
+    const settingsUiState = this._captureSettingsUiState();
     if (this.shadowRoot.activeElement?.matches?.("[data-room-title], [data-energy-name]")) return;
     if (this.shadowRoot.querySelector(".choice-overlay")) return;
     const assetDirectoryUrl = ASSET_DIRECTORY_URL;
@@ -842,6 +926,7 @@ class SmartHomeProCard extends HTMLElement {
     `;
     this._bind();
     this._syncRoomCameraRefresh();
+    this._restoreSettingsUiState(settingsUiState);
   }
 
   _roomPopup(areaId) {
