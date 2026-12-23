@@ -2529,6 +2529,54 @@ class SmartHomeProCard extends HTMLElement {
       .room-camera-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
       @media(max-width:520px){.room-camera-grid{grid-template-columns:1fr}.room-widget-order-toggle span{display:none}.room-widget-order-toggle{padding:8px}}
       @media(max-width:520px){.energy-additional-setting{align-items:flex-start;flex-wrap:wrap}.energy-additional-setting>span{flex-basis:100%}.energy-additional-setting>.room-title-input{width:calc(100% - 92px)!important}}
+      /* Frosted Black Glass – globaler Dashboard-Hintergrund */
+      .app{
+        --primary-text-color:#edf4ff;
+        --secondary-text-color:#aab8ca;
+        --ha-card-background:rgba(13,17,26,.68);
+        --card-background-color:rgba(13,17,26,.68);
+        --secondary-background-color:rgba(255,255,255,.055);
+        --primary-background-color:rgba(7,10,17,.48);
+        --divider-color:rgba(255,255,255,.13);
+        color:#edf4ff;
+        background:
+          radial-gradient(ellipse at 12% 0%,rgba(38,116,145,.30) 0%,transparent 42%),
+          radial-gradient(ellipse at 92% 18%,rgba(92,62,140,.24) 0%,transparent 38%),
+          radial-gradient(ellipse at 55% 100%,rgba(22,76,103,.20) 0%,transparent 46%),
+          linear-gradient(135deg,#090b10 0%,#11141d 48%,#080b12 100%)!important;
+        border:1px solid rgba(255,255,255,.16);
+        box-shadow:0 24px 70px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08);
+        -webkit-backdrop-filter:blur(24px) saturate(145%);
+        backdrop-filter:blur(24px) saturate(145%);
+      }
+      .app .topbar,.app .sidebar,.app .version-footer{
+        background:linear-gradient(135deg,rgba(8,11,18,.78),rgba(17,21,31,.66))!important;
+        -webkit-backdrop-filter:blur(22px) saturate(140%);
+        backdrop-filter:blur(22px) saturate(140%);
+        border-color:rgba(255,255,255,.12)!important;
+      }
+      .app .body,.app .main{background:transparent!important}
+      .app .overview-mini,.app .stat,.app .entity-card,.app .settings-card,
+      .app .energy-stat,.app .vehicle-card,.app .popup-device,.app .room-modal,
+      .app .header-popup{
+        background:linear-gradient(145deg,rgba(24,29,41,.78),rgba(9,13,21,.72))!important;
+        border-color:rgba(255,255,255,.14)!important;
+        box-shadow:0 12px 30px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.045);
+        -webkit-backdrop-filter:blur(18px) saturate(135%);
+        backdrop-filter:blur(18px) saturate(135%);
+      }
+      .app .nav:hover,.app .nav.selected{
+        background:linear-gradient(100deg,rgba(39,215,237,.18),rgba(39,215,237,.055))!important;
+      }
+      .app .nav-label,.app .version-footer{color:#9eafc4}
+      .app .page-title h1,.app .section-head h2{color:#f1f6ff}
+      @media(prefers-reduced-transparency:reduce){
+        .app,.app .topbar,.app .sidebar,.app .version-footer,
+        .app .overview-mini,.app .stat,.app .entity-card,.app .settings-card,
+        .app .energy-stat,.app .popup-device,.app .room-modal,.app .header-popup{
+          -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+        }
+      }
     `;
   }
 
