@@ -25,7 +25,6 @@ const ASSET_DIRECTORY_URL = new URL(
   CARD_SCRIPT_URL
 ).href;
 
-console.info("Smart Home Pro: Asset-Verzeichnis:", ASSET_DIRECTORY_URL);
 
 class SmartHomeProCard extends HTMLElement {
   constructor() {
@@ -51,7 +50,10 @@ class SmartHomeProCard extends HTMLElement {
       const savedSettings = JSON.parse(this._readPersistentValue(this._settingsStorageKey) || "{}");
       this._settings = { ...this._settings, ...(savedSettings.settings || {}) };
       if (!this._settings.roomTitles || typeof this._settings.roomTitles !== "object" || Array.isArray(this._settings.roomTitles)) this._settings.roomTitles = {};
-      if (!Array.isArray(this._settings.disabledToggleEntities)) this._settings.disabledToggleEntities = [];
+      this._settings.roomTitles = Object.fromEntries(Object.entries(this._settings.roomTitles).slice(0, 200).filter(([key, value]) => /^[a-z0-9_-]{1,128}$/i.test(key) && typeof value === "string").map(([key, value]) => [key, value.slice(0, 80)]));
+      this._settings.compact = this._settings.compact === true;
+      this._settings.sidebarCollapsed = this._settings.sidebarCollapsed === true;
+      this._settings.disabledToggleEntities = [...this._sanitizeEntityIdSet(this._settings.disabledToggleEntities)];
       this._settingsTab = ["general", "visibility", "controls", "energy"].includes(savedSettings.tab) ? savedSettings.tab : "general";
     } catch (err) { this._logHomeAssistant("warning", "Gespeicherte Einstellungen konnten nicht gelesen werden", err); }
     this._hiddenEntities = new Set();
@@ -59,25 +61,25 @@ class SmartHomeProCard extends HTMLElement {
     this._hiddenRooms = new Set();
     try {
       const savedRooms = JSON.parse(this._readPersistentValue("smart-home-pro-hidden-rooms-v1") || "[]");
-      this._hiddenRooms = new Set(Array.isArray(savedRooms) ? savedRooms : []);
+      this._hiddenRooms = this._sanitizeStringSet(savedRooms);
     } catch (err) {
       this._logHomeAssistant("warning", "Einstellungen zum Ausblenden von Raumkacheln konnten nicht gelesen werden", err);
     }
     this._collapsedHideDevices = new Set();
     try {
       const savedCollapsed = JSON.parse(this._readPersistentValue("smart-home-pro-hide-collapsed-v1") || "[]");
-      this._collapsedHideDevices = new Set(Array.isArray(savedCollapsed) ? savedCollapsed : []);
+      this._collapsedHideDevices = this._sanitizeStringSet(savedCollapsed);
     } catch (err) { /* optionale UI-Präferenz */ }
     this._expandedHideRooms = new Set();
     try {
       const savedExpandedRooms = JSON.parse(this._readPersistentValue("smart-home-pro-hide-expanded-rooms-v1") || "[]");
-      this._expandedHideRooms = new Set(Array.isArray(savedExpandedRooms) ? savedExpandedRooms : []);
+      this._expandedHideRooms = this._sanitizeStringSet(savedExpandedRooms);
     } catch (err) { /* optionale UI-Präferenz */ }
     this._hiddenStorageKey = "smart-home-pro-hidden-v1";
     try {
       const saved = JSON.parse(this._readPersistentValue(this._hiddenStorageKey) || "{}");
-      this._hiddenEntities = new Set(Array.isArray(saved.entities) ? saved.entities : []);
-      this._hiddenDevices = new Set(Array.isArray(saved.devices) ? saved.devices : []);
+      this._hiddenEntities = this._sanitizeEntityIdSet(saved.entities);
+      this._hiddenDevices = this._sanitizeStringSet(saved.devices);
     } catch (err) {
       this._logHomeAssistant("warning", "Einstellungen zum Ausblenden von Geräten konnten nicht gelesen werden", err);
     }
@@ -85,27 +87,36 @@ class SmartHomeProCard extends HTMLElement {
     this._expandedRoomDeviceLists = new Set();
     try {
       const savedExpandedRoomLists = JSON.parse(this._readPersistentValue("smart-home-pro-room-device-list-expanded-v1") || "[]");
-      this._expandedRoomDeviceLists = new Set(Array.isArray(savedExpandedRoomLists) ? savedExpandedRoomLists : []);
+      this._expandedRoomDeviceLists = this._sanitizeStringSet(savedExpandedRoomLists);
     } catch (err) { /* optionale UI-Präferenz */ }
     this._expandedOverviewDeviceLists = new Set();
     try {
       const savedExpandedOverviewLists = JSON.parse(this._readPersistentValue("smart-home-pro-overview-device-list-expanded-v1") || "[]");
-      this._expandedOverviewDeviceLists = new Set(Array.isArray(savedExpandedOverviewLists) ? savedExpandedOverviewLists : []);
+      this._expandedOverviewDeviceLists = this._sanitizeStringSet(savedExpandedOverviewLists);
     } catch (err) { /* optionale UI-Präferenz */ }
     this._activeOverviewPopup = null;
     this._headerPopup = null;
     this._headerForecast = [];
     this._calendarEvents = [];
-    this._headerWeatherEntity = this._readPersistentValue("smart-home-pro-weather-entity-v1") || "";
-    this._ninaEntity = this._readPersistentValue("smart-home-pro-nina-entity-v1") || "";
+    const storedWeatherEntity = this._readPersistentValue("smart-home-pro-weather-entity-v1") || "";
+    this._headerWeatherEntity = this._isValidEntityId(storedWeatherEntity) && storedWeatherEntity.startsWith("weather.") ? storedWeatherEntity : "";
+    const storedNinaEntity = this._readPersistentValue("smart-home-pro-nina-entity-v1") || "";
+    this._ninaEntity = this._isValidEntityId(storedNinaEntity) ? storedNinaEntity : "";
     this._ninaWarningDetails = [];
     this._ninaDetailsRequestId = 0;
     this._roomOrderKey = "smart-home-pro-room-order-v1";
-    try { this._roomOrder = JSON.parse(this._readPersistentValue(this._roomOrderKey) || "{}"); } catch(e) { this._roomOrder = {}; }
+    try {
+      const storedOrder = JSON.parse(this._readPersistentValue(this._roomOrderKey) || "{}");
+      this._roomOrder = storedOrder && typeof storedOrder === "object" && !Array.isArray(storedOrder)
+        ? Object.fromEntries(Object.entries(storedOrder).slice(0, 200).filter(([key, value]) => /^[a-z0-9_-]{1,128}$/i.test(key) && Array.isArray(value)).map(([key, value]) => [key, value.slice(0, 200).filter(id => typeof id === "string" && /^[a-z0-9_-]{1,128}$/i.test(id))]))
+        : {};
+    } catch(e) { this._roomOrder = {}; }
     this._roomWidgetOrderKey = "smart-home-pro-room-widget-order-v1";
     try {
       const savedWidgetOrder = JSON.parse(this._readPersistentValue(this._roomWidgetOrderKey) || "{}");
-      this._roomWidgetOrder = savedWidgetOrder && typeof savedWidgetOrder === "object" && !Array.isArray(savedWidgetOrder) ? savedWidgetOrder : {};
+      this._roomWidgetOrder = savedWidgetOrder && typeof savedWidgetOrder === "object" && !Array.isArray(savedWidgetOrder)
+        ? Object.fromEntries(Object.entries(savedWidgetOrder).slice(0, 200).filter(([key, value]) => /^[a-z0-9_-]{1,128}$/i.test(key) && Array.isArray(value)).map(([key, value]) => [key, value.slice(0, 100).filter(id => typeof id === "string" && /^[a-z0-9_-]{1,128}$/i.test(id))]))
+        : {};
     } catch (err) {
       this._logHomeAssistant("warning", "Gespeicherte Raum-Widget-Reihenfolge konnte nicht gelesen werden", err);
       this._roomWidgetOrder = {};
@@ -115,7 +126,7 @@ class SmartHomeProCard extends HTMLElement {
     this._vehiclePopupDevice = null;
     this._headerDataLoaded = false;
     this._vehicleStorageKey = "smart-home-pro-vehicles-v1";
-    try { this._vehicleDeviceIds = new Set(JSON.parse(this._readPersistentValue(this._vehicleStorageKey) || "[]")); } catch(e) { this._vehicleDeviceIds = new Set(); }
+    try { this._vehicleDeviceIds = this._sanitizeStringSet(JSON.parse(this._readPersistentValue(this._vehicleStorageKey) || "[]")); } catch(e) { this._vehicleDeviceIds = new Set(); }
     this._page = "home";
     this._energyConfigStorageKey = "smart-home-pro-energy-entity-config-v1";
     this._energyConfigBackupKey = "smart-home-pro-energy-config-backup";
@@ -123,12 +134,24 @@ class SmartHomeProCard extends HTMLElement {
     try {
       const primary = JSON.parse(this._readPersistentValue(this._energyConfigStorageKey) || "null");
       const backup = JSON.parse(this._readPersistentValue(this._energyConfigBackupKey) || "null");
+      const mergedEnergyConfig = { ...(backup || {}), ...(primary || {}) };
       this._energyConfig = {
-        ...this._energyConfig,
-        ...(backup || {}),
-        ...(primary || {}),
+        solar: typeof mergedEnergyConfig.solar === "string" ? mergedEnergyConfig.solar : "",
+        grid: typeof mergedEnergyConfig.grid === "string" ? mergedEnergyConfig.grid : "",
+        battery: typeof mergedEnergyConfig.battery === "string" ? mergedEnergyConfig.battery : "",
+        home: typeof mergedEnergyConfig.home === "string" ? mergedEnergyConfig.home : "",
+        wallbox: typeof mergedEnergyConfig.wallbox === "string" ? mergedEnergyConfig.wallbox : "",
+        battery_soc: typeof mergedEnergyConfig.battery_soc === "string" ? mergedEnergyConfig.battery_soc : "",
+        names: mergedEnergyConfig.names && typeof mergedEnergyConfig.names === "object" && !Array.isArray(mergedEnergyConfig.names) ? mergedEnergyConfig.names : {},
         invert: { ...(backup?.invert || {}), ...(primary?.invert || {}) },
       };
+      for (const role of ["solar", "grid", "battery", "home", "wallbox", "battery_soc"]) {
+        if (!this._isValidEntityId(this._energyConfig[role])) this._energyConfig[role] = "";
+      }
+      this._energyConfig.invert = this._energyConfig.invert && typeof this._energyConfig.invert === "object" && !Array.isArray(this._energyConfig.invert)
+        ? Object.fromEntries(Object.entries(this._energyConfig.invert).slice(0, 100).filter(([key, value]) => this._isValidEntityId(key) && typeof value === "boolean"))
+        : {};
+      this._energyConfig.names = this._sanitizeEntityMap(this._energyConfig.names);
       if (primary) this._writePersistentValue(this._energyConfigBackupKey, JSON.stringify(primary));
     } catch(e) {}
     this._energyDeviceStorageKey = "smart-home-pro-energy-devices-v1";
@@ -151,7 +174,7 @@ class SmartHomeProCard extends HTMLElement {
     this._roomDailyPowerStatisticsKey = null;
     try {
       const savedEnergyIds = JSON.parse(this._readPersistentValue(this._energyDeviceStorageKey) || "null");
-      if (Array.isArray(savedEnergyIds)) this._energyDisplayIds = new Set(savedEnergyIds);
+      if (Array.isArray(savedEnergyIds)) this._energyDisplayIds = this._sanitizeEntityIdSet(savedEnergyIds);
     } catch (err) { this._logHomeAssistant("warning", "Gespeicherte Auswahl zusätzlicher Leistungssensoren konnte nicht gelesen werden", err); }
     this._lastRegistryLoad = 0;
     this._dashboardRefreshRunning = false;
@@ -160,15 +183,81 @@ class SmartHomeProCard extends HTMLElement {
     this._migratePersistentSettings();
   }
 
+  _isValidEntityId(value) {
+    return typeof value === "string" && /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/i.test(value) && value.length <= 255;
+  }
+
+  _sanitizeStringSet(value, maxItems = 1000) {
+    if (!Array.isArray(value)) return new Set();
+    return new Set(value.slice(0, maxItems).filter(item =>
+      typeof item === "string" && item.length <= 255 && /^[a-z0-9_.:-]+$/i.test(item)
+    ));
+  }
+
+  _sanitizeEntityIdSet(value, maxItems = 1000) {
+    if (!Array.isArray(value)) return new Set();
+    return new Set(value.slice(0, maxItems).filter(item => this._isValidEntityId(item)));
+  }
+
+  _sanitizeEntityMap(value, maxItems = 500) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).slice(0, maxItems).filter(([key, val]) =>
+      this._isValidEntityId(key) && typeof val === "string" && val.length <= 120
+    ));
+  }
+
+  _safeCameraUrl(value) {
+    if (typeof value !== "string" || !value.trim() || value.length > 4096) return "";
+    try {
+      const raw = value.trim();
+      // Camera proxy paths are same-origin. Reject protocol-relative URLs, credentials,
+      // data/blob/javascript schemes, and any remote host.
+      if (raw.startsWith("//")) return "";
+      const url = new URL(raw, window.location.href);
+      if (!(["http:", "https:"].includes(url.protocol)) || url.origin !== window.location.origin) return "";
+      if (url.username || url.password) return "";
+      if (!url.pathname.startsWith("/api/" ) && !url.pathname.startsWith("/local/")) return "";
+      return url.href;
+    } catch (err) {
+      return "";
+    }
+  }
+
+  async _callAllowedService(domain, service, data = {}) {
+    if (!this._hass?.callService) throw new Error("Home Assistant ist nicht verfügbar.");
+    const allowed = {
+      system_log: ["write"],
+      climate: ["set_temperature", "set_hvac_mode"],
+      light: ["turn_on", "turn_off"],
+      switch: ["turn_on", "turn_off"],
+      input_boolean: ["turn_on", "turn_off"],
+    };
+    if (!allowed[domain]?.includes(service)) throw new Error(`Nicht freigegebener Dienst: ${domain}.${service}`);
+    const payload = data && typeof data === "object" && !Array.isArray(data) ? { ...data } : {};
+    if (domain === "system_log") {
+      payload.logger = "smart_home_pro";
+      payload.level = ["debug", "info", "warning", "error"].includes(payload.level) ? payload.level : "warning";
+      payload.message = String(payload.message || "").slice(0, 1000);
+    } else {
+      if (!this._isValidEntityId(payload.entity_id)) throw new Error("Ungültige Entity-ID.");
+      if (payload.entity_id.split(".")[0] !== domain) throw new Error("Service-Domain und Entity-Domain stimmen nicht überein.");
+      if (domain === "climate" && service === "set_temperature") {
+        const temperature = Number(payload.temperature);
+        if (!Number.isFinite(temperature) || temperature < -50 || temperature > 100) throw new Error("Ungültige Solltemperatur.");
+        payload.temperature = temperature;
+      }
+      if (domain === "climate" && service === "set_hvac_mode") {
+        if (typeof payload.hvac_mode !== "string" || !/^[a-z0-9_ -]{1,40}$/i.test(payload.hvac_mode)) throw new Error("Ungültiger Klimamodus.");
+      }
+    }
+    return this._hass.callService(domain, service, payload);
+  }
+
   _logHomeAssistant(level, message, error = null) {
     const detail = error
       ? String(error instanceof Error ? error.message : error).slice(0, 800)
       : "";
     const logMessage = `Smart Home Pro: ${message}${detail ? ` — ${detail}` : ""}`;
-    if (level === "error") console.error(logMessage, error || "");
-    else if (level === "warning") console.warn(logMessage, error || "");
-    else console.info(logMessage);
-
     if (!this._hass?.callService) {
       if (!this._pendingHomeAssistantLogs.some(entry => entry.logMessage === logMessage)) {
         this._pendingHomeAssistantLogs.push({ level, logMessage });
@@ -192,19 +281,17 @@ class SmartHomeProCard extends HTMLElement {
     }
 
     try {
-      Promise.resolve(this._hass.callService("system_log", "write", {
+      Promise.resolve(this._callAllowedService("system_log", "write", {
         level,
         logger: "smart_home_pro",
         message: logMessage,
       })).catch(writeError => {
         if (this._systemLogWriteFailureReported) return;
         this._systemLogWriteFailureReported = true;
-        console.error("Smart Home Pro: Eintrag konnte nicht in das Home-Assistant-Systemprotokoll geschrieben werden", writeError);
       });
     } catch (writeError) {
       if (this._systemLogWriteFailureReported) return;
       this._systemLogWriteFailureReported = true;
-      console.error("Smart Home Pro: Eintrag konnte nicht in das Home-Assistant-Systemprotokoll geschrieben werden", writeError);
     }
   }
 
@@ -216,14 +303,16 @@ class SmartHomeProCard extends HTMLElement {
   _readPersistentValue(key) {
     try {
       const current = window.localStorage.getItem(key);
-      if (current !== null) return current;
+      if (current !== null) return current.length <= 200000 ? current : null;
     } catch (err) {
       this._logHomeAssistant("warning", `Einstellung "${key}" konnte nicht gelesen werden`, err);
     }
     for (const storageKey of [this._persistentSettingsStorageKey, this._persistentSettingsBackupKey]) {
       try {
-        const stored = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
-        if (typeof stored.values?.[key] === "string") return stored.values[key];
+        const raw = window.localStorage.getItem(storageKey) || "{}";
+        if (raw.length > 500000) continue;
+        const stored = JSON.parse(raw);
+        if (typeof stored.values?.[key] === "string" && stored.values[key].length <= 200000) return stored.values[key];
       } catch (err) {
         this._logHomeAssistant("warning", `Sicherung "${storageKey}" konnte nicht gelesen werden`, err);
       }
@@ -240,9 +329,16 @@ class SmartHomeProCard extends HTMLElement {
     try {
       const values = {};
       for (const storageKey of [this._persistentSettingsStorageKey, this._persistentSettingsBackupKey]) {
-        const stored = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
-        if (stored.values && typeof stored.values === "object") Object.assign(values, stored.values);
+        const raw = window.localStorage.getItem(storageKey) || "{}";
+        if (raw.length > 500000) continue;
+        const stored = JSON.parse(raw);
+        if (stored.values && typeof stored.values === "object" && !Array.isArray(stored.values)) {
+          for (const [storedKey, storedValue] of Object.entries(stored.values)) {
+            if (typeof storedKey === "string" && storedKey.length <= 120 && typeof storedValue === "string" && storedValue.length <= 200000) values[storedKey] = storedValue;
+          }
+        }
       }
+      if (typeof key !== "string" || key.length > 120 || typeof value !== "string" || value.length > 200000) return;
       values[key] = value;
       const snapshot = JSON.stringify({ version: 1, values });
       window.localStorage.setItem(this._persistentSettingsStorageKey, snapshot);
@@ -273,12 +369,18 @@ class SmartHomeProCard extends HTMLElement {
     try {
       const values = {};
       for (const storageKey of [this._persistentSettingsBackupKey, this._persistentSettingsStorageKey]) {
-        const stored = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
-        if (stored.values && typeof stored.values === "object" && !Array.isArray(stored.values)) Object.assign(values, stored.values);
+        const raw = window.localStorage.getItem(storageKey) || "{}";
+        if (raw.length > 500000) continue;
+        const stored = JSON.parse(raw);
+        if (stored.values && typeof stored.values === "object" && !Array.isArray(stored.values)) {
+          for (const [storedKey, storedValue] of Object.entries(stored.values)) {
+            if (typeof storedKey === "string" && storedKey.length <= 120 && typeof storedValue === "string" && storedValue.length <= 200000) values[storedKey] = storedValue;
+          }
+        }
       }
       for (const key of keys) {
         const value = window.localStorage.getItem(key);
-        if (value !== null) values[key] = value;
+        if (value !== null && value.length <= 200000) values[key] = value;
       }
       const snapshot = JSON.stringify({ version: 1, values });
       window.localStorage.setItem(this._persistentSettingsStorageKey, snapshot);
@@ -610,7 +712,7 @@ class SmartHomeProCard extends HTMLElement {
       }
     } else if (action.startsWith("climate:")) {
       const entityId = action.slice("climate:".length);
-      this._hass.callService("climate", "set_hvac_mode", { entity_id: entityId, hvac_mode: value })
+      this._callAllowedService("climate", "set_hvac_mode", { entity_id: entityId, hvac_mode: value })
         .catch(err => this._logHomeAssistant("error", `Klimamodus für ${entityId} konnte nicht gesetzt werden`, err));
     }
   }
@@ -793,7 +895,7 @@ class SmartHomeProCard extends HTMLElement {
 
   _roomCameraImage(entity) {
     const image = entity?.stateObj?.attributes?.entity_picture;
-    return typeof image === "string" ? image.trim() : "";
+    return this._safeCameraUrl(image);
   }
 
   _roomCameraCard(camera) {
@@ -840,8 +942,8 @@ class SmartHomeProCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-room-camera-preview]").forEach(frame => {
       const entityId = frame.dataset.roomCameraPreview;
       const state = this._hass.states?.[entityId];
-      const imageUrl = state?.attributes?.entity_picture;
-      if (typeof imageUrl !== "string" || !imageUrl.trim()) return;
+      const imageUrl = this._safeCameraUrl(state?.attributes?.entity_picture);
+      if (!imageUrl) return;
       let image = frame.querySelector("img");
       if (!image) {
         frame.replaceChildren();
@@ -850,8 +952,10 @@ class SmartHomeProCard extends HTMLElement {
         image.loading = "lazy";
         frame.appendChild(image);
       }
-      const separator = imageUrl.includes("?") ? "&" : "?";
-      image.src = `${imageUrl}${separator}_=${Date.now()}`;
+      const safeUrl = new URL(imageUrl);
+      safeUrl.searchParams.set("_", String(Date.now()));
+      image.referrerPolicy = "no-referrer";
+      image.src = safeUrl.href;
     });
   }
 
@@ -1414,7 +1518,7 @@ class SmartHomeProCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-energy-summary-value]").forEach(node => {
       const key = node.dataset.energySummaryValue;
       if (this._energySummaryPeriod !== "current") return;
-      node.innerHTML = this._summaryTileValue(key, entities, "current", null);
+      node.textContent = this._summaryTileValue(key, entities, "current", null);
     });
   }
 
@@ -1938,12 +2042,12 @@ class SmartHomeProCard extends HTMLElement {
     }));
     this.shadowRoot.querySelectorAll("[data-climate-temp]").forEach(el => el.addEventListener("change", async () => {
       const id=el.dataset.climateTemp, value=Number(el.value); const label=this.shadowRoot.querySelector(`[data-temp-value="${CSS.escape(id)}"]`); if(label) label.textContent=`${value}°`;
-      try { await this._hass.callService("climate","set_temperature",{entity_id:id,temperature:value}); } catch(err){ this._logHomeAssistant("error", `Temperatur für ${id} konnte nicht gesetzt werden`, err); }
+      try { await this._callAllowedService("climate","set_temperature",{entity_id:id,temperature:value}); } catch(err){ this._logHomeAssistant("error", `Temperatur für ${id} konnte nicht gesetzt werden`, err); }
     }));
     this.shadowRoot.querySelectorAll("[data-climate-adjust]").forEach(el => el.addEventListener("click", () => {
       const id=el.dataset.climateAdjust, current=Number(this._hass.states[id]?.attributes?.temperature ?? 20), slider=this.shadowRoot.querySelector(`[data-climate-temp="${CSS.escape(id)}"]`); if(slider){slider.value=String(Math.max(Number(slider.min),Math.min(Number(slider.max),current+Number(el.dataset.delta))));slider.dispatchEvent(new Event("change",{bubbles:true}));}
     }));
-    this.shadowRoot.querySelectorAll("[data-climate-off]").forEach(el => el.addEventListener("click", async () => { const entityId=el.dataset.climateOff; try { await this._hass.callService("climate","set_hvac_mode",{entity_id:entityId,hvac_mode:"off"}); } catch(err){ this._logHomeAssistant("error", `Klimagerät ${entityId} konnte nicht ausgeschaltet werden`, err); } }));
+    this.shadowRoot.querySelectorAll("[data-climate-off]").forEach(el => el.addEventListener("click", async () => { const entityId=el.dataset.climateOff; try { await this._callAllowedService("climate","set_hvac_mode",{entity_id:entityId,hvac_mode:"off"}); } catch(err){ this._logHomeAssistant("error", `Klimagerät ${entityId} konnte nicht ausgeschaltet werden`, err); } }));
     this.shadowRoot.querySelectorAll("[data-toggle]").forEach(el => el.addEventListener("click", async () => {
       const entityId = el.dataset.toggle;
       if (this._isToggleDisabled(entityId)) return;
@@ -1958,7 +2062,7 @@ class SmartHomeProCard extends HTMLElement {
         el.disabled = true;
       }
       try {
-        await this._hass.callService(serviceDomain, service, { entity_id: entityId });
+        await this._callAllowedService(serviceDomain, service, { entity_id: entityId });
       } catch (err) {
         if (isPopupToggle) this._setToggleControlState(el, this._hass.states[entityId]?.state === "on");
         this._logHomeAssistant("error", `Aktion ${serviceDomain}.${service} für ${entityId} fehlgeschlagen`, err);
@@ -2438,7 +2542,8 @@ class SmartHomeProCardEditor extends HTMLElement {
   set hass(hass) { this._hass = hass; }
   render() {
     if (!this._config || !this.shadowRoot) return;
-    this.shadowRoot.innerHTML = `<style>div{display:grid;gap:8px}label{display:grid;gap:4px}</style><div><label>Titel<input id="title" value="${String(this._config.title || "Smart Home Pro").replace(/"/g,"&quot;")}"></label><label>Wetter-Entität (optional)<input id="weather_entity" value="${String(this._config.weather_entity || "").replace(/"/g,"&quot;")}" placeholder="weather.home"></label><label>Benutzername (optional)<input id="user_name" value="${String(this._config.user_name || "").replace(/"/g,"&quot;")}" placeholder="Automatisch aus Home Assistant"></label></div>`;
+    const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+    this.shadowRoot.innerHTML = `<style>div{display:grid;gap:8px}label{display:grid;gap:4px}</style><div><label>Titel<input id="title" value="${escapeHtml(this._config.title || "Smart Home Pro")}"></label><label>Wetter-Entität (optional)<input id="weather_entity" value="${escapeHtml(this._config.weather_entity || "")}" placeholder="weather.home"></label><label>Benutzername (optional)<input id="user_name" value="${escapeHtml(this._config.user_name || "")}" placeholder="Automatisch aus Home Assistant"></label></div>`;
     this.shadowRoot.querySelectorAll("input").forEach(input => input.addEventListener("change", () => {
       this._config = { ...this._config, [input.id]: input.value };
       this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: this._config } }));
