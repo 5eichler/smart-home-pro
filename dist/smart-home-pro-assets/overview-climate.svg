@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#17394B"/><stop offset="1" stop-color="#07111F"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#62DCE6" stop-opacity=".5"/><stop offset="1" stop-color="#62DCE6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#A3F3F4" stop-opacity=".8"/><stop offset="1" stop-color="#53AAC4" stop-opacity=".2"/></linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h640v360H0z"/><circle cx="500" cy="134" r="205" fill="url(#glow)"/>
+  <path d="M320 360V185l106-86 104 86v175" stroke="#B6F4ED" stroke-opacity=".23" stroke-width="3"/>
+  <path d="M365 360V204h125v156" fill="url(#glass)" fill-opacity=".26" stroke="#A3E9E9" stroke-opacity=".46" stroke-width="2"/>
+  <path d="M428 207v150m-55-93h109m-109 47h109" stroke="#D3FFFF" stroke-opacity=".2" stroke-width="2"/>
+  <circle cx="524" cy="81" r="35" fill="#F8D997" fill-opacity=".8"/><path d="M524 27v-15m0 138v-15m54-54h15M455 81h15m92-38 11-11m-98 98 11-11m76 0 11 11m-98-98 11 11" stroke="#FFE7AE" stroke-opacity=".6" stroke-width="4" stroke-linecap="round"/>
+  <path d="M0 294c105-31 171-12 256-37 117-34 180-15 384-54v157H0z" fill="#0A1B2A" fill-opacity=".82"/>
+</svg>

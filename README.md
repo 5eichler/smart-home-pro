@@ -283,6 +283,14 @@ Die Einstellungen sind in vier Register gegliedert.
 -   **Raumwidget-Titel:** Legt einen eigenen Titel für eine Raumkachel
     fest. Ein leeres Feld verwendet wieder den ursprünglichen
     Bereichsnamen.
+-   **Raumhintergründe:** Wählt pro Raum ein Hintergrundmotiv für die
+    Raumkachel und die Widgets im Raum-Popup bzw. auf der Raumseite.
+    **Automatisch** erkennt das Motiv anhand des Raumnamens; erkannt
+    werden Küche, Schlafzimmer, Badezimmer, Büro und Garage. Andere
+    Räume erhalten automatisch das Wohnzimmermotiv. Für Widgets im
+    Raum-Popup und auf der Raumseite wird im automatischen Modus das
+    Standardmotiv verwendet. Alternativ lässt sich ein Motiv für alle
+    Raumansichten dieses Bereichs fest auswählen.
 -   **Raumkacheln ausblenden:** Blendet ausgewählte Raumkacheln in der
     Übersicht aus. Der Raum bleibt über die Seitenleiste erreichbar.
 -   **Wetter-Entität:** Wählt die Wetterquelle für Kopfzeile und
