@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.4";
+const CARD_VERSION = "3.0.5";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1906,7 +1906,6 @@ class SmartHomeProCard extends HTMLElement {
   }
 
   _energyView() {
-    const assetDirectoryUrl = ASSET_DIRECTORY_URL;
     const solarPower = this._energyPowerEntity(null,"solar");
     const gridPower = this._energyPowerEntity(null,"grid");
     const gridPowerValue = Number(gridPower?.state?.state);
@@ -1956,11 +1955,11 @@ class SmartHomeProCard extends HTMLElement {
             <line class="flow-line battery-line ${this._energyFlowLineState(batteryPower,true)}" data-flow-source="battery" x1="50%" y1="52%" x2="50%" y2="54%"/>
             <line class="flow-line wallbox-line ${this._energyFlowLineState(evPower)}" data-flow-source="wallbox" x1="50%" y1="73%" x2="50%" y2="75%"/>
           </svg>
-          <div class="flow-source solar-source energy-photo-solar ${solarProducing ? "solar-producing" : ""}" style="${this._backgroundStyle("--solar-widget-background","widget-solar.svg")}" ${solarPower?.id ? `data-entity="${this._esc(solarPower.id)}"` : ""}><div class="flow-illustration solar-art"><img class="energy-art-image" src="${assetDirectoryUrl}energy-flow-solar.svg" alt="" aria-hidden="true"></div><div class="flow-source-info"><small>SOLAR</small><strong>${this._energyFormat(solarPower,"W")}</strong><span class="flow-status">${solarProducing ? "AKTIV" : "INAKTIV"}</span></div><b class="flow-percent">${this._energyShare(solarPower,homePower)} %</b></div>
-          <div class="flow-source grid-source energy-photo-grid ${gridDirectionClass}" ${gridPower?.id ? `data-entity="${this._esc(gridPower.id)}"` : ""}><div class="flow-illustration grid-art"><img class="energy-art-image" src="${assetDirectoryUrl}energy-flow-grid.svg" alt="" aria-hidden="true"></div><div class="flow-source-info"><small>NETZ</small><strong>${this._energyFormat(gridPower,"W")}</strong><div class="energy-directions"><span>Bezug <b>${this._energyFormat(gridPower && Number(gridPower.state.state)>0 ? gridPower : null,"W")}</b></span><span>Einspeisung <b>${this._energyFormat(gridPower && Number(gridPower.state.state)<0 ? {state:{...gridPower.state,state:String(Math.abs(Number(gridPower.state.state)))}} : null,"W")}</b></span></div></div></div>
-          <div class="house-tile energy-photo-house ${houseBalanceClass}" ${homePower?.id ? `data-entity="${this._esc(homePower.id)}"` : ""}><div class="house-tile-icon"><img class="energy-art-image" src="${assetDirectoryUrl}energy-flow-home.svg" alt="" aria-hidden="true"></div><div class="house-tile-info"><small>HAUSVERBRAUCH</small><strong>${this._energyFormat(homePower,"W")}</strong><span>Aktueller Verbrauch</span><div class="house-tile-shares"><span>Solar ${this._energyShare(solarPower,homePower)} %</span><span>Netz ${this._energyShare(gridImportPower,homePower)} %</span></div></div></div>
-          <div class="flow-source battery-source energy-photo-battery ${batteryDirectionClass}" ${batteryPower?.id ? `data-entity="${this._esc(batteryPower.id)}"` : ""}><div class="flow-illustration battery-art"><img class="energy-art-image" src="${assetDirectoryUrl}energy-flow-battery.svg" alt="" aria-hidden="true"></div><div class="flow-source-info"><small>BATTERIE</small><strong>${this._energyFormat(batteryPower,"W")}</strong><div class="energy-directions"><span>Laden <b>${this._energyFormat(batteryPower && Number(batteryPower.state.state)<0 ? {state:{...batteryPower.state,state:String(Math.abs(Number(batteryPower.state.state)))}} : null,"W")}</b></span><span>Entladen <b>${this._energyFormat(batteryPower && Number(batteryPower.state.state)>0 ? batteryPower : null,"W")}</b></span></div></div><div class="battery-charge" aria-label="Akkuladestand ${soc}"><small>AKKUSTAND</small><strong data-energy-battery-soc>${soc}</strong><span class="battery-charge-meter" data-energy-battery-meter style="--battery-fill:${socFill}%"><i></i></span></div></div>
-          <div class="flow-source wallbox-source energy-photo-wallbox ${wallboxCharging ? "wallbox-charging" : ""}" style="${this._backgroundStyle("--wallbox-widget-background","widget-wallbox.svg")}" ${evPower?.id ? `data-entity="${this._esc(evPower.id)}"` : ""}><div class="flow-illustration wallbox-art"><img class="energy-art-image" src="${assetDirectoryUrl}energy-flow-wallbox.svg" alt="" aria-hidden="true"></div><div class="flow-source-info"><small>WALLBOX</small><strong>${this._energyFormat(evPower,"W")}</strong><span class="flow-status">${evPower ? "LADELEISTUNG" : "KEIN LEISTUNGSSENSOR"}</span></div></div>
+          <div class="flow-source solar-source energy-photo-solar ${solarProducing ? "solar-producing" : ""}" ${solarPower?.id ? `data-entity="${this._esc(solarPower.id)}"` : ""}><div class="flow-source-info"><small>SOLAR</small><strong>${this._energyFormat(solarPower,"W")}</strong><span class="flow-status">${solarProducing ? "AKTIV" : "INAKTIV"}</span></div><b class="flow-percent">${this._energyShare(solarPower,homePower)} %</b></div>
+          <div class="flow-source grid-source energy-photo-grid ${gridDirectionClass}" ${gridPower?.id ? `data-entity="${this._esc(gridPower.id)}"` : ""}><div class="flow-source-info"><small>NETZ</small><strong>${this._energyFormat(gridPower,"W")}</strong><div class="energy-directions"><span>Bezug <b>${this._energyFormat(gridPower && Number(gridPower.state.state)>0 ? gridPower : null,"W")}</b></span><span>Einspeisung <b>${this._energyFormat(gridPower && Number(gridPower.state.state)<0 ? {state:{...gridPower.state,state:String(Math.abs(Number(gridPower.state.state)))}} : null,"W")}</b></span></div></div></div>
+          <div class="house-tile energy-photo-house ${houseBalanceClass}" ${homePower?.id ? `data-entity="${this._esc(homePower.id)}"` : ""}><div class="house-tile-info"><small>HAUSVERBRAUCH</small><strong>${this._energyFormat(homePower,"W")}</strong><span>Aktueller Verbrauch</span><div class="house-tile-shares"><span>Solar ${this._energyShare(solarPower,homePower)} %</span><span>Netz ${this._energyShare(gridImportPower,homePower)} %</span></div></div></div>
+          <div class="flow-source battery-source energy-photo-battery ${batteryDirectionClass}" ${batteryPower?.id ? `data-entity="${this._esc(batteryPower.id)}"` : ""}><div class="flow-source-info"><small>BATTERIE</small><strong>${this._energyFormat(batteryPower,"W")}</strong><div class="energy-directions"><span>Laden <b>${this._energyFormat(batteryPower && Number(batteryPower.state.state)<0 ? {state:{...batteryPower.state,state:String(Math.abs(Number(batteryPower.state.state)))}} : null,"W")}</b></span><span>Entladen <b>${this._energyFormat(batteryPower && Number(batteryPower.state.state)>0 ? batteryPower : null,"W")}</b></span></div></div><div class="battery-charge" aria-label="Akkuladestand ${soc}"><small>AKKUSTAND</small><strong data-energy-battery-soc>${soc}</strong><span class="battery-charge-meter" data-energy-battery-meter style="--battery-fill:${socFill}%"><i></i></span></div></div>
+          <div class="flow-source wallbox-source energy-photo-wallbox ${wallboxCharging ? "wallbox-charging" : ""}" ${evPower?.id ? `data-entity="${this._esc(evPower.id)}"` : ""}><div class="flow-source-info"><small>WALLBOX</small><strong>${this._energyFormat(evPower,"W")}</strong><span class="flow-status">${evPower ? "LADELEISTUNG" : "KEIN LEISTUNGSSENSOR"}</span></div></div>
         </div>
       </div>
       <section class="energy-device-panel"><header class="energy-device-panel-head"><div><h2>Leistungssensoren</h2></div></header>
@@ -2963,7 +2962,6 @@ class SmartHomeProCard extends HTMLElement {
       .energy-display-check{display:flex;align-items:center;gap:6px;flex:none;color:var(--secondary-text-color);font-size:12px}
       .energy-display-check input{flex:none}
       .energy-added-icon.is-active{color:#ffd54f!important;background:rgba(255,213,79,.16)!important;border-color:rgba(255,213,79,.52)!important;box-shadow:0 0 12px rgba(255,213,79,.2)!important}
-      .energy-art-image{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.24))}
       .battery-charge{display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:66px;padding:7px 6px;border:1px solid rgba(151,203,255,.25);border-radius:10px;background:rgba(43,91,145,.2);text-align:center}
       .battery-charge small{color:#a8c9ef;font-size:8px;font-weight:700;letter-spacing:.7px;white-space:nowrap}
       .battery-charge strong{color:#c3e4ff;font-size:19px;line-height:1.1;white-space:nowrap}
@@ -3065,11 +3063,23 @@ class SmartHomeProCard extends HTMLElement {
         background-size:cover!important;background-position:center!important;
       }
       .app .energy-canvas-v2 .solar-source{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),var(--solar-widget-background)!important;
+        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-solar.webp')!important;
+        background-size:cover!important;background-position:center!important;
+      }
+      .app .energy-canvas-v2 .grid-source{
+        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-grid.webp')!important;
+        background-size:cover!important;background-position:center!important;
+      }
+      .app .energy-canvas-v2 .house-tile{
+        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-house.webp')!important;
+        background-size:cover!important;background-position:center!important;
+      }
+      .app .energy-canvas-v2 .battery-source{
+        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-battery.webp')!important;
         background-size:cover!important;background-position:center!important;
       }
       .app .energy-canvas-v2 .wallbox-source{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),var(--wallbox-widget-background)!important;
+        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-wallbox.webp')!important;
         background-size:cover!important;background-position:center!important;
       }
       .app .vehicle-card{

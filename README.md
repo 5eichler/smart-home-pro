@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.4**
+**Version 3.0.5**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -231,6 +231,11 @@ Sensoren ermittelt. Für Leistungsrollen werden erkannte
 Leistungssensoren angeboten; für den Batterie-Ladestand werden passende
 Prozent- bzw. Batterie-Sensoren berücksichtigt.
 
+Das Energieflussdiagramm verwendet eigene Hintergründe für Solar
+(`energy-solar.webp`), Netz (`energy-grid.webp`), Hausverbrauch
+(`energy-house.webp`), Batterie (`energy-battery.webp`) und Wallbox
+(`energy-wallbox.webp`).
+
 ### Vorzeichenrichtung
 
 Die Richtung von Netz- und Batterieleistung wird anhand des Vorzeichens
@@ -452,7 +457,7 @@ Systemprotokoll schreiben.
 
 - Bei offenen, im Übersichts-Widget sichtbaren Türen oder Fenstern erscheint ein rotes Kopfzeilen-Badge; ein Klick zeigt ausschließlich diese offenen Kontakte.
 - Die Eingabe eigener Raum- und Leistungssensor-Titel behält den Fokus während Home-Assistant-Zustandsupdates.
-- Energiefluss-Kacheln verwenden eigene SVG-Illustrationen; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
+- Energiefluss-Kacheln verwenden thematische Hintergrundbilder; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
 - Das Wetter-Popup zeigt für aktive NINA-Warnungen deren Überschriften und betroffene Regionen an.
 - Raum-Popups zeigen zugeordnete Kameras mit regelmäßig aktualisierten Livebild-Vorschauen; verfügbare Widgets lassen sich pro Raum über „Anordnen“ verschieben. Die Reihenfolge wird lokal gespeichert.
 - Raumkacheln zeigen zugeordnete offene Türen und Fenster gelb hervorgehoben sowie die verfügbare Raumtemperatur; Klimagerätewerte werden vor einem Mittelwert der Temperatursensoren bevorzugt.
