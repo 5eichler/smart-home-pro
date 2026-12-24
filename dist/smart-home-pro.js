@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.3";
+const CARD_VERSION = "3.0.4";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1997,7 +1997,7 @@ class SmartHomeProCard extends HTMLElement {
       const lockEntity=this._vehicleLockEntity(es);
       const name=d.name_by_user||d.name||"Fahrzeug";
       const primaryEntity=battery||range||odo||lockEntity||es[0];
-      return `<section class="vehicle-card" style="${this._backgroundStyle("--vehicle-widget-background","widget-vehicle.svg")}" data-vehicle-open="${this._esc(d.id)}" ${primaryEntity?`data-entity="${this._esc(primaryEntity.entity_id)}"`:""}><div class="vehicle-card-shade"></div><header><span>${this._icon("mdi:car-electric",30)}</span><div><h2>${this._esc(name)}</h2></div><button class="vehicle-remove" data-vehicle-remove="${this._esc(d.id)}" title="Fahrzeug entfernen">${this._icon("mdi:minus",20)}</button></header><div class="vehicle-metrics"><span ${range?`data-entity="${this._esc(range.entity_id)}"`:""}><small>Reichweite</small><b>${range?this._esc(this._stateText(range)):"–"}</b></span><span ${battery?`data-entity="${this._esc(battery.entity_id)}"`:""}><small>Akku</small><b>${battery?this._esc(this._stateText(battery)):"–"}</b></span><span ${odo?`data-entity="${this._esc(odo.entity_id)}"`:""}><small>Kilometerstand</small><b>${odo?this._esc(this._stateText(odo)):"–"}</b></span><span ${lockEntity?`data-entity="${this._esc(lockEntity.entity_id)}"`:""}><small>Zentralverriegelung</small><b>${this._vehicleLockStatus(lockEntity)}</b></span></div><button class="vehicle-details" data-vehicle-popup="${this._esc(d.id)}">Alle Entitäten anzeigen ${this._icon("mdi:chevron-right",17)}</button></section>`;
+      return `<section class="vehicle-card" data-vehicle-open="${this._esc(d.id)}" ${primaryEntity?`data-entity="${this._esc(primaryEntity.entity_id)}"`:""}><div class="vehicle-card-shade"></div><header><span>${this._icon("mdi:car-electric",30)}</span><div><h2>${this._esc(name)}</h2></div><button class="vehicle-remove" data-vehicle-remove="${this._esc(d.id)}" title="Fahrzeug entfernen">${this._icon("mdi:minus",20)}</button></header><div class="vehicle-metrics"><span ${range?`data-entity="${this._esc(range.entity_id)}"`:""}><small>Reichweite</small><b>${range?this._esc(this._stateText(range)):"–"}</b></span><span ${battery?`data-entity="${this._esc(battery.entity_id)}"`:""}><small>Akku</small><b>${battery?this._esc(this._stateText(battery)):"–"}</b></span><span ${odo?`data-entity="${this._esc(odo.entity_id)}"`:""}><small>Kilometerstand</small><b>${odo?this._esc(this._stateText(odo)):"–"}</b></span><span ${lockEntity?`data-entity="${this._esc(lockEntity.entity_id)}"`:""}><small>Zentralverriegelung</small><b>${this._vehicleLockStatus(lockEntity)}</b></span></div><button class="vehicle-details" data-vehicle-popup="${this._esc(d.id)}">Alle Entitäten anzeigen ${this._icon("mdi:chevron-right",17)}</button></section>`;
     }).join("");
     const popupDevice=this._vehiclePopupDevice?devices.find(d=>d.id===this._vehiclePopupDevice):null;
     const popupEntities=popupDevice?this._allAssignedEntities().filter(e=>e.device_id===popupDevice.id):[];
@@ -2761,11 +2761,10 @@ class SmartHomeProCard extends HTMLElement {
         background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),var(--wallbox-widget-background)!important;
         background-size:cover!important;background-position:center!important;
       }
-      .app .vehicle-card:before{
-        display:block!important;content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;
-        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.82)),var(--vehicle-widget-background)!important;
-        background-size:cover!important;background-position:center!important;
+      .app .vehicle-card{
+        background-image:none!important;background-color:var(--shp-glass-surface)!important;
       }
+      .app .vehicle-card:before,.app .vehicle-card:after,.app .vehicle-card-shade{display:none!important}
     `;
   }
 

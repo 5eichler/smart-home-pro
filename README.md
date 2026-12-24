@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.3**
+**Version 3.0.4**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -431,6 +431,7 @@ Systemprotokoll schreiben.
 - Raum-Popups mit verfügbaren Steuerungen, Kamera-Vorschau und Geräteliste
 - konfigurierbare Energiequellen, zusätzliche Leistungssensoren und Energie-Zusammenfassung
 - auswählbare Fahrzeuggeräte mit automatisch erkannten Fahrzeugwerten
+- Fahrzeug-Widgets werden ohne Hintergrundbild dargestellt
 - Wetter-, NINA- und Kalenderinformationen in den Kopfzeilen-Popups, sofern passende Integrationen und Entitäten vorhanden sind
 - lokale Speicherung von Darstellungs-, Reihenfolge- und Auswahloptionen
 - Sicherheitsprüfungen für Kamera-Bildadressen, gespeicherte Einstellungen und unterstützte Service-Aufrufe
