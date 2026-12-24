@@ -150,6 +150,11 @@ Die Seitenleiste enthält die zentralen Bereiche:
 Weitere Bedienelemente:
 
 -   **Aktualisieren:** Liest Bereiche, Geräte und Entitäten erneut ein.
+-   **Power-Button:** Schaltet die in den Einstellungen ausgewählten
+    Geräte gemeinsam. Ist mindestens eines der berücksichtigten Geräte
+    eingeschaltet, schaltet ein Klick alle ausgewählten und freigegebenen
+    Geräte aus; andernfalls schaltet er sie ein. Der Button leuchtet gelb,
+    sobald mindestens ein berücksichtigtes Gerät eingeschaltet ist.
 -   **Wetter:** Öffnet die Wetterdetails und -- sofern verfügbar -- die
     Vorhersage sowie NINA-Warninformationen.
 -   **Uhr und Datum:** Öffnen die zugehörigen Kopfzeilen-Popups. Das
@@ -200,7 +205,8 @@ falls im Bereich vorhanden, ein Tür-/Fenster-Symbol. Ist mindestens ein
 Kontakt offen, wird dieses Symbol gelb hervorgehoben. Eine
 Temperaturanzeige erscheint, wenn Temperaturdaten verfügbar sind: Der
 aktuelle Wert eines Klimageräts wird bevorzugt; andernfalls zeigt die
-Kachel den Mittelwert der Temperatursensoren im Raum.
+Kachel den Mittelwert der Temperatursensoren im Raum. Die Temperatur
+steht in der unteren Raumkachel-Zeile bei den Energieangaben.
 
 ### Raum- und Widget-Reihenfolge
 
@@ -234,7 +240,8 @@ Prozent- bzw. Batterie-Sensoren berücksichtigt.
 Das Energieflussdiagramm verwendet eigene Hintergründe für Solar
 (`energy-solar.webp`), Netz (`energy-grid.webp`), Hausverbrauch
 (`energy-house.webp`), Batterie (`energy-battery.webp`) und Wallbox
-(`energy-wallbox.webp`).
+(`energy-wallbox.webp`). Zusätzlich zeigt jede dieser Kacheln eine
+dekorative SVG-Illustration.
 
 ### Vorzeichenrichtung
 
@@ -305,6 +312,10 @@ Die Einstellungen sind in vier Register gegliedert.
     Garage; sonst Wohnzimmer). Raum-Popup und Raumseite verwenden dabei
     das Standardmotiv. Ein fest ausgewähltes Motiv gilt für Raumkachel,
     Popup und Raumseite.
+-   **Ein-/Ausschalt-Button in der Kopfzeile:** Wähle Lichter,
+    Schalter oder `input_boolean`-Entitäten aus, die gemeinsam geschaltet
+    werden. Geräte, deren Bedienung im Register **Bedienung** gesperrt
+    ist, werden vom Power-Button übersprungen.
 -   **Wetter-Entität:** Wählt die Wetterquelle für Kopfzeile und
     Vorhersage. **Automatisch** verwendet eine verfügbare
     Wetter-Entität.
@@ -312,8 +323,6 @@ Die Einstellungen sind in vier Register gegliedert.
     bereitgestellten Warnsensor.
 -   **Register neu laden:** Liest Bereiche, Geräte und Entitäten erneut
     ein.
--   **Hintergründe im Energieflussdiagramm:** Es wurden neue Hintergrundbilder
-    für die Kacheln im Energieflussdiagramm erstellt.
 -   **Hinweis zur Synchronisierung:** Einstellungen werden im
     Home-Assistant-Benutzerspeicher abgelegt und mit anderen Sitzungen
     desselben Benutzers synchronisiert. Die lokale Speicherung bleibt
@@ -453,11 +462,18 @@ Systemprotokoll schreiben.
 
 ## Versions- und Funktionshinweise
 
+### Version 3.1.2
+
+- Die aktuellen Leistungswerte im Energieflussdiagramm sind größer
+  dargestellt und dadurch leichter lesbar. Auf schmalen Displays wird
+  die Schriftgröße angepasst.
+
 ### Version 3.0.x
 
 - Bei offenen, im Übersichts-Widget sichtbaren Türen oder Fenstern erscheint ein rotes Kopfzeilen-Badge; ein Klick zeigt ausschließlich diese offenen Kontakte.
 - Die Eingabe eigener Raum- und Leistungssensor-Titel behält den Fokus während Home-Assistant-Zustandsupdates.
-- Energiefluss-Kacheln verwenden thematische Hintergrundbilder; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
+- Energiefluss-Kacheln verwenden thematische Hintergrundbilder und dekorative SVG-Illustrationen; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
+- Der Power-Button in der Kopfzeile schaltet ausgewählte, freigegebene Lichter, Schalter und `input_boolean`-Entitäten gemeinsam ein oder aus und leuchtet bei aktivem Gerät gelb.
 - Das Wetter-Popup zeigt für aktive NINA-Warnungen deren Überschriften und betroffene Regionen an.
 - Raum-Popups zeigen zugeordnete Kameras mit regelmäßig aktualisierten Livebild-Vorschauen; verfügbare Widgets lassen sich pro Raum über „Anordnen“ verschieben. Die Reihenfolge wird lokal gespeichert.
 - Raumkacheln zeigen zugeordnete offene Türen und Fenster gelb hervorgehoben sowie die verfügbare Raumtemperatur; Klimagerätewerte werden vor einem Mittelwert der Temperatursensoren bevorzugt.
