@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.7";
+const CARD_VERSION = "3.0.8";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -130,6 +130,8 @@ class SmartHomeProCard extends HTMLElement {
     this._calendarEvents = [];
     const storedWeatherEntity = this._readPersistentValue("smart-home-pro-weather-entity-v1") || "";
     this._headerWeatherEntity = this._isValidEntityId(storedWeatherEntity) && storedWeatherEntity.startsWith("weather.") ? storedWeatherEntity : "";
+    const storedInternetSpeedEntity = this._readPersistentValue("smart-home-pro-internet-speed-entity-v1") || "";
+    this._internetSpeedEntity = this._isValidEntityId(storedInternetSpeedEntity) && storedInternetSpeedEntity.startsWith("sensor.") ? storedInternetSpeedEntity : "";
     const storedNinaEntity = this._readPersistentValue("smart-home-pro-nina-entity-v1") || "";
     this._ninaEntity = this._isValidEntityId(storedNinaEntity) ? storedNinaEntity : "";
     this._ninaWarningDetails = [];
@@ -577,6 +579,7 @@ class SmartHomeProCard extends HTMLElement {
       if (this._headerPopup === "weather") this._loadNinaWarningDetails();
     }
     this._updateOpenContactAlert();
+    this._updateInternetSpeedDisplay();
     if (!this._loaded && hass) {
       this._loaded = true;
       this._loadRegistries();
@@ -894,6 +897,10 @@ class SmartHomeProCard extends HTMLElement {
       this._energyConfig[key] = value;
       this._persistEnergyConfig();
       this._render();
+    } else if (action === "internet-speed") {
+      this._internetSpeedEntity = this._isValidEntityId(value) && value.startsWith("sensor.") ? value : "";
+      this._writePersistentValue("smart-home-pro-internet-speed-entity-v1", this._internetSpeedEntity);
+      this._render();
     } else if (action === "weather") {
       this._headerWeatherEntity = value;
       this._writePersistentValue("smart-home-pro-weather-entity-v1", value);
@@ -1129,7 +1136,7 @@ class SmartHomeProCard extends HTMLElement {
       <div class="app ${this._settings.compact ? "compact" : ""} ${this._settings.sidebarCollapsed ? "sidebar-collapsed" : ""}">
         <header class="topbar">
           <div class="brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 22.5 24 7l19 15.5v19H5z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/><path d="M19 41V27h10v14M26 13l-7 12h6l-3 9 10-14h-7z" fill="currentColor" stroke="none"/></svg></span><strong>${this._esc(this._config.title)}</strong><button class="dashboard-refresh ${this._dashboardRefreshRunning ? "is-loading" : ""}" type="button" data-dashboard-refresh title="${this._dashboardRefreshRunning ? "Daten werden neu geladen" : "Alle Geräte und Entitäten neu laden"}" aria-label="Alle Geräte und Entitäten neu laden" ${this._dashboardRefreshRunning ? "disabled" : ""}>${this._icon("mdi:refresh",19)}</button><button type="button" class="power-group-button ${this._powerButtonIsOn() ? "is-on" : ""}" data-power-group-toggle aria-label="${this._powerButtonIsOn() ? "Konfigurierte Geräte ausschalten" : "Konfigurierte Geräte einschalten"}" aria-pressed="${this._powerButtonIsOn()}" title="${this._powerButtonEntities().length ? (this._powerButtonIsOn() ? "Konfigurierte Geräte ausschalten" : "Konfigurierte Geräte einschalten") : "Geräte in den Einstellungen auswählen"}">${this._icon("mdi:power",19)}</button><button type="button" class="open-contact-alert ${openContacts.length ? "is-danger" : "is-safe"}" data-open-contact-alert aria-label="${openContacts.length ? `${openContacts.length} offene Türen oder Fenster anzeigen` : "Keine offenen Türen oder Fenster"}" title="${openContacts.length ? `${openContacts.length} offene Türen oder Fenster` : "Keine offenen Türen oder Fenster"}"><span>${this._icon("mdi:alert-circle-outline",19)}</span><b data-open-contact-count ${openContacts.length ? "" : "hidden"}>${openContacts.length}</b></button></div>
-          <div class="top-info"><button class="weather header-pop-trigger ${this._hasNinaWarning()?"alert-active":""}" data-header-popup="weather">${this._icon("mdi:weather-partly-cloudy",21)} ${this._esc(this._weatherText())}</button><button class="clock header-pop-trigger" data-header-popup="clock">${this._icon("mdi:clock-outline",20)} <span class="clock-value">${now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span></button><button class="date header-pop-trigger ${this._hasNearCalendarEvent()?"alert-active":""}" data-header-popup="calendar">${this._icon("mdi:calendar-month-outline",20)} <span class="date-value">${now.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"short"})}</span></button><button class="gear" title="Einstellungen" data-page="settings">${this._icon("mdi:cog",23)}</button><button class="fullscreen-toggle" type="button" data-fullscreen-toggle title="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-label="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-pressed="${isFullscreen}">${this._icon(isFullscreen ? "mdi:fullscreen-exit" : "mdi:fullscreen",23)}</button></div>
+          <div class="top-info"><span class="internet-speed-indicator" data-internet-speed title="Download-Geschwindigkeit aus dem ausgewählten Home-Assistant-Sensor">${this._icon("mdi:speedometer",20)} <span data-internet-speed-value>${this._esc(this._internetSpeedText())}</span></span><button class="weather header-pop-trigger ${this._hasNinaWarning()?"alert-active":""}" data-header-popup="weather">${this._icon("mdi:weather-partly-cloudy",21)} ${this._esc(this._weatherText())}</button><button class="clock header-pop-trigger" data-header-popup="clock">${this._icon("mdi:clock-outline",20)} <span class="clock-value">${now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span></button><button class="date header-pop-trigger ${this._hasNearCalendarEvent()?"alert-active":""}" data-header-popup="calendar">${this._icon("mdi:calendar-month-outline",20)} <span class="date-value">${now.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"short"})}</span></button><button class="gear" title="Einstellungen" data-page="settings">${this._icon("mdi:cog",23)}</button><button class="fullscreen-toggle" type="button" data-fullscreen-toggle title="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-label="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-pressed="${isFullscreen}">${this._icon(isFullscreen ? "mdi:fullscreen-exit" : "mdi:fullscreen",23)}</button></div>
         </header>
         <div class="body">
           <aside class="sidebar">
@@ -1478,8 +1485,10 @@ class SmartHomeProCard extends HTMLElement {
       const lightOn=es.some(e=>this._categoryFor(e)==="light"&&e.stateObj?.state==="on"), switchOn=es.some(e=>this._categoryFor(e)==="switch"&&e.stateObj?.state==="on");
       const contacts=this._roomContactSummary(es);
       const roomP=es.filter(e=>this._isPowerEntity(e)).reduce((n,e)=>{const v=Number(e.stateObj?.state)||0;return n+((e.stateObj?.attributes?.unit_of_measurement||"").toLowerCase()==="kw"?v*1000:v);},0);
-      const contactIndicator=contacts.count?`<span class="area-device-indicator room-contact-indicator ${contacts.openCount?"is-open":""}" data-room-status-icon="contact" title="${this._esc(contacts.label)}" aria-label="${this._esc(contacts.label)}"><span class="entity-icon">${this._icon(contacts.icon,20)}</span></span>`:"";
-      return `<button class="area-card scene-${scene}" style="${this._backgroundStyle("--room-overview-background", this._roomBackgroundAsset(a))}" draggable="true" data-area-card="${this._esc(a.area_id)}" data-room-popup="${this._esc(a.area_id)}"><div class="area-card-shade"></div><div class="area-card-content"><div class="area-device-icons"><span class="area-device-indicator ${lightOn?"is-on":""}" data-room-status-icon="light"><span class="entity-icon">${this._icon(lightOn?"mdi:lightbulb-on":"mdi:lightbulb",20)}</span></span><span class="area-device-indicator ${switchOn?"is-on":""}" data-room-status-icon="switch"><span class="entity-icon">${this._icon("mdi:power",20)}</span></span>${contactIndicator}</div><div class="area-heading"><div class="area-icon">${this._icon(a.icon || "mdi:door",23)}</div><div class="area-title">${this._esc(this._roomWidgetTitle(a))}</div></div><div class="area-energy"><span>${this._icon("mdi:flash",13)} ${roomP.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span><span>${this._icon("mdi:counter",13)} <span data-room-daily-consumption="${this._esc(a.area_id)}">${this._roomDailyConsumptionText(es)}</span></span>${this._roomTemperatureBadgeMarkup(es)}</div></div></button>`;
+      const dailyText=this._roomDailyConsumptionText(es);
+      const dailyValue=Number(String(dailyText).replace(/\./g,"").replace(",",".").match(/-?\d+(?:\.\d+)?/)?.[0]);
+      const contactIndicator=contacts.openCount?`<span class="area-device-indicator room-contact-indicator is-open" data-room-status-icon="contact" title="${this._esc(contacts.label)}" aria-label="${this._esc(contacts.label)}"><span class="entity-icon">${this._icon(contacts.icon,20)}</span></span>`:"";
+      return `<button class="area-card scene-${scene}" style="${this._backgroundStyle("--room-overview-background", this._roomBackgroundAsset(a))}" draggable="true" data-area-card="${this._esc(a.area_id)}" data-room-popup="${this._esc(a.area_id)}"><div class="area-card-shade"></div><div class="area-card-content"><div class="area-device-icons">${lightOn?`<span class="area-device-indicator is-on" data-room-status-icon="light"><span class="entity-icon">${this._icon("mdi:lightbulb-on",20)}</span></span>`:""}${switchOn?`<span class="area-device-indicator is-on" data-room-status-icon="switch"><span class="entity-icon">${this._icon("mdi:power",20)}</span></span>`:""}${contactIndicator}</div><div class="area-heading"><div class="area-icon">${this._icon(a.icon || "mdi:door",23)}</div><div class="area-title">${this._esc(this._roomWidgetTitle(a))}</div></div><div class="area-energy">${roomP>0?`<span data-room-power>${this._icon("mdi:flash",13)} ${roomP.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span>`:""}${dailyValue>0?`<span data-room-daily-badge>${this._icon("mdi:counter",13)} <span data-room-daily-consumption="${this._esc(a.area_id)}">${dailyText}</span></span>`:""}${this._roomTemperatureBadgeMarkup(es)}</div></div></button>`;
     }).join("");
     const visibleLights = all.filter(e => this._categoryFor(e) === "light");
     const visibleSwitches = all.filter(e => this._categoryFor(e) === "switch");
@@ -1728,9 +1737,22 @@ class SmartHomeProCard extends HTMLElement {
   _updateRoomDailyConsumptionValues() {
     if (!this.shadowRoot) return;
     this._prepareRoomDailyStatistics();
-    this.shadowRoot.querySelectorAll("[data-room-daily-consumption]").forEach(node => {
-      const entities = this._areaEntities(node.dataset.roomDailyConsumption);
-      node.textContent = this._roomDailyConsumptionText(entities);
+    this.shadowRoot.querySelectorAll(".area-card[data-area-card]").forEach(card => {
+      const areaId = card.dataset.areaCard;
+      const text = this._roomDailyConsumptionText(this._areaEntities(areaId));
+      const match = String(text).replace(/\./g, "").replace(",", ".").match(/-?\d+(?:\.\d+)?/);
+      const value = match ? Number(match[0]) : 0;
+      let badge = card.querySelector("[data-room-daily-badge]");
+      if (value > 0) {
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.dataset.roomDailyBadge = "";
+          badge.innerHTML = '<ha-icon icon="mdi:counter"></ha-icon> <span data-room-daily-consumption></span>';
+          card.querySelector(".area-energy")?.appendChild(badge);
+        }
+        const valueNode = badge.querySelector("[data-room-daily-consumption]");
+        if (valueNode) { valueNode.dataset.roomDailyConsumption = areaId; valueNode.textContent = text; }
+      } else if (badge) badge.remove();
     });
   }
 
@@ -2185,6 +2207,7 @@ class SmartHomeProCard extends HTMLElement {
       <div class="settings-card room-tile-settings-card"><h2>Raumkacheln</h2><p>Titel, Hintergrundbild und Sichtbarkeit jeder Raumkachel an einer Stelle einstellen. Ein leerer Titel verwendet den ursprünglichen Raumnamen; „Automatisch“ wählt das Hintergrundmotiv passend zum Raumtyp.</p><p><strong>${hiddenRoomCount}</strong> von ${this._areas.length} Raumkacheln ausgeblendet.</p><div class="room-tile-settings-list">${roomTileSettingsRows || `<p>Keine Räume gefunden.</p>`}</div></div>
       <div class="settings-card"><h2>Automatische Erkennung</h2><p>Bereiche, Geräte und Entitätszuordnungen werden direkt aus den Home-Assistant-Registern gelesen. Neue Zuordnungen können hier in den Einstellungen eingelesen werden.</p><p><strong>Zuletzt geladen:</strong> ${this._lastRegistryLoad ? new Date(this._lastRegistryLoad).toLocaleString("de-DE") : "Noch nicht geladen"}</p><button class="primary" data-refresh>${this._icon("mdi:refresh",17)} Register neu laden</button></div>
       <div class="settings-card"><h2>Wetter und Warnungen</h2><p>Wähle die Wetter-Integration für Kopfzeile und Vorhersage sowie den von der NINA-Integration bereitgestellten Warnsensor.</p>
+        <div class="setting-row choice-setting-row"><span><strong>Internetgeschwindigkeit</strong><small>Sensor für die aktuelle Download-Geschwindigkeit (z. B. Speedtest-Integration). Die Anzeige in der Kopfzeile wird automatisch mit jedem Sensor-Update aktualisiert.</small></span>${this._choiceControl("internet-speed", "Download-Geschwindigkeit", this._internetSpeedEntity, [{value:"",label:"Nicht ausgewählt"}, ...Object.values(this._hass.states).filter(x=>x.entity_id.startsWith("sensor.")).sort((a,b)=>(a.attributes.friendly_name||a.entity_id).localeCompare(b.attributes.friendly_name||b.entity_id,"de")).map(x=>({value:x.entity_id,label:x.attributes.friendly_name||x.entity_id,detail:`${x.entity_id}${x.attributes.unit_of_measurement ? " · "+x.attributes.unit_of_measurement : ""}`}))], "Nicht ausgewählt")}</div>
         <div class="setting-row choice-setting-row"><span><strong>Wetter-Entität</strong><small>Quelle für aktuelle Wetteranzeige und Vorhersage</small></span>${this._choiceControl("weather", "Wetter-Entität", this._headerWeatherEntity, [{value:"",label:"Automatisch"}, ...Object.values(this._hass.states).filter(x=>x.entity_id.startsWith("weather.")).map(x=>({value:x.entity_id,label:x.attributes.friendly_name||x.entity_id,detail:x.entity_id}))], "Automatisch")}</div>
         <div class="setting-row choice-setting-row"><span><strong>NINA-Warnsensor</strong><small>Warn-Entität aus der NINA-Integration mit aktiven Warnungen</small></span>${this._choiceControl("nina", "NINA-Warnsensor", this._ninaEntity, [{value:"",label:"Nicht ausgewählt"}, ...Object.values(this._hass.states).filter(x=>x.entity_id.startsWith("binary_sensor.")&&x.attributes.device_class==="safety"&&/nina|warn|alert/i.test(x.entity_id+" "+(x.attributes.friendly_name||""))).map(x=>({value:x.entity_id,label:x.attributes.friendly_name||x.entity_id,detail:x.entity_id}))], "Nicht ausgewählt")}</div>
         <p><strong>Aktuell:</strong> ${this._esc(this._weatherText())}</p></div>
@@ -2618,6 +2641,36 @@ class SmartHomeProCard extends HTMLElement {
     }));
   }
 
+  _internetSpeedValue() {
+    const entity = this._internetSpeedEntity && this._hass?.states?.[this._internetSpeedEntity];
+    if (!entity || !Number.isFinite(Number(entity.state))) return null;
+    const value = Number(entity.state);
+    const unit = String(entity.attributes?.unit_of_measurement || "Mbit/s").trim().toLowerCase().replace(/\s/g, "");
+    let mbps = value;
+    if (["mbps", "mbit/s", "mbit", "megabit/s"].includes(unit)) mbps = value;
+    else if (["kbit/s", "kbps", "kbit", "kilobit/s"].includes(unit)) mbps = value / 1000;
+    else if (["bit/s", "bps", "bit"].includes(unit)) mbps = value / 1000000;
+    else if (["mb/s", "mbps_bytes", "mbyte/s", "mbit/s_bytes"].includes(unit)) mbps = value * 8;
+    else if (["gb/s", "gbyte/s"].includes(unit)) mbps = value * 8000;
+    else if (["gbit/s", "gbps"].includes(unit)) mbps = value * 1000;
+    return Number.isFinite(mbps) && mbps >= 0 ? mbps : null;
+  }
+
+  _internetSpeedText() {
+    if (!this._internetSpeedEntity) return "Nicht konfiguriert";
+    const value = this._internetSpeedValue();
+    if (value === null) return "Nicht verfügbar";
+    const formatted = new Intl.NumberFormat("de-DE", { maximumFractionDigits: value >= 100 ? 0 : 1 }).format(value);
+    return `${formatted} Mbit/s`;
+  }
+
+  _updateInternetSpeedDisplay() {
+    const value = this.shadowRoot?.querySelector("[data-internet-speed-value]");
+    if (value) value.textContent = this._internetSpeedText();
+    const wrapper = this.shadowRoot?.querySelector("[data-internet-speed]");
+    if (wrapper) wrapper.title = this._internetSpeedEntity ? `Download: ${this._internetSpeedText()} · ${this._internetSpeedEntity}` : "In den Einstellungen einen Download-Geschwindigkeitssensor auswählen";
+  }
+
   _updateClock() {
     if (!this.shadowRoot) return;
     const now = new Date();
@@ -2671,15 +2724,43 @@ class SmartHomeProCard extends HTMLElement {
       };
       for (const [kind, value] of Object.entries(categoryValues)) {
         const indicator = card.querySelector(`[data-room-status-icon="${kind}"]`);
-        if (!indicator) continue;
-        indicator.classList.toggle("is-on", value.active);
-        const icon = indicator.querySelector(".entity-icon ha-icon");
+        if (!indicator && value.active) {
+          const container = card.querySelector(".area-device-icons");
+          if (container) {
+            const created = document.createElement("span");
+            created.className = "area-device-indicator is-on";
+            created.dataset.roomStatusIcon = kind;
+            created.innerHTML = '<span class="entity-icon"><ha-icon></ha-icon></span>';
+            container.appendChild(created);
+          }
+        }
+        const currentIndicator = card.querySelector(`[data-room-status-icon="${kind}"]`);
+        if (!currentIndicator) continue;
+        currentIndicator.hidden = !value.active;
+        currentIndicator.classList.toggle("is-on", value.active);
+        const icon = currentIndicator.querySelector(".entity-icon ha-icon");
         if (icon) icon.setAttribute("icon", value.icon);
       }
 
+      const currentPower = roomEntities.filter(entity => this._isPowerEntity(entity)).reduce((sum, entity) => {
+        const raw = Number(entity.stateObj?.state) || 0;
+        return sum + ((entity.stateObj?.attributes?.unit_of_measurement || "").toLowerCase() === "kw" ? raw * 1000 : raw);
+      }, 0);
+      let powerBadge = card.querySelector("[data-room-power]");
+      if (currentPower > 0) {
+        if (!powerBadge) {
+          powerBadge = document.createElement("span");
+          powerBadge.dataset.roomPower = "";
+          powerBadge.innerHTML = '<ha-icon icon="mdi:flash"></ha-icon> <span></span>';
+          card.querySelector(".area-energy")?.prepend(powerBadge);
+        }
+        const powerValue = powerBadge.querySelector("span");
+        if (powerValue) powerValue.textContent = `${currentPower.toLocaleString("de-DE", { maximumFractionDigits: 0 })} W`;
+      } else if (powerBadge) powerBadge.remove();
+
       const contactSummary = this._roomContactSummary(roomEntities);
       let contactIndicator = card.querySelector('[data-room-status-icon="contact"]');
-      if (contactSummary.count && !contactIndicator) {
+      if (contactSummary.openCount > 0 && !contactIndicator) {
         contactIndicator = document.createElement("span");
         contactIndicator.className = "area-device-indicator room-contact-indicator";
         contactIndicator.dataset.roomStatusIcon = "contact";
@@ -2687,7 +2768,7 @@ class SmartHomeProCard extends HTMLElement {
         card.querySelector(".area-device-icons")?.appendChild(contactIndicator);
       }
       if (contactIndicator) {
-        contactIndicator.hidden = contactSummary.count === 0;
+        contactIndicator.hidden = contactSummary.openCount === 0;
         contactIndicator.classList.toggle("is-open", contactSummary.openCount > 0);
         contactIndicator.title = contactSummary.label;
         contactIndicator.setAttribute("aria-label", contactSummary.label);
@@ -2697,7 +2778,7 @@ class SmartHomeProCard extends HTMLElement {
 
       const temperature = this._roomCurrentTemperature(roomEntities);
       let temperatureBadge = card.querySelector("[data-room-temperature]");
-      if (temperature && !temperatureBadge) {
+      if (temperature && temperature.value > 0 && !temperatureBadge) {
         temperatureBadge = document.createElement("span");
         temperatureBadge.className = "area-temperature-badge";
         temperatureBadge.dataset.roomTemperature = "";
@@ -2705,8 +2786,8 @@ class SmartHomeProCard extends HTMLElement {
         card.querySelector(".area-energy")?.appendChild(temperatureBadge);
       }
       if (temperatureBadge) {
-        temperatureBadge.hidden = !temperature;
-        if (temperature) {
+        temperatureBadge.hidden = !temperature || temperature.value <= 0;
+        if (temperature && temperature.value > 0) {
           const value = temperatureBadge.querySelector("span");
           if (value) value.textContent = `${temperature.value.toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})}${temperature.unit || "°C"}`;
         }
@@ -3271,6 +3352,10 @@ class SmartHomeProCard extends HTMLElement {
       @media(prefers-reduced-motion:reduce){
         .app *, .app *:before, .app *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
       }
+      .top-info .internet-speed-indicator{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#8ce8f2;font-size:13px;font-weight:700;padding:7px 10px;border:1px solid #35d7ed38;border-radius:11px;background:linear-gradient(135deg,#35d7ed12,#35d7ed05)}
+      .top-info .internet-speed-indicator ha-icon{color:#35d7ed;--mdc-icon-size:20px}
+      @media(max-width:850px){.top-info .internet-speed-indicator{font-size:11px;padding:6px 7px;gap:4px}}
+      @media(max-width:520px){.top-info .internet-speed-indicator{font-size:10px;padding:5px 6px}.top-info .internet-speed-indicator ha-icon{--mdc-icon-size:17px}}
     `;
   }
 

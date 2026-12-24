@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.7**
+**Version 3.0.8**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -155,6 +155,10 @@ Weitere Bedienelemente:
     eingeschaltet, schaltet ein Klick alle ausgewählten und freigegebenen
     Geräte aus; andernfalls schaltet er sie ein. Der Button leuchtet gelb,
     sobald mindestens ein berücksichtigtes Gerät eingeschaltet ist.
+-   **Internetgeschwindigkeit:** Zeigt die Download-Geschwindigkeit des
+    ausgewählten Sensors in der Kopfzeile an. Der Wert wird bei
+    Sensorupdates aktualisiert und, wenn die Einheit bekannt ist, in
+    Mbit/s umgerechnet.
 -   **Wetter:** Öffnet die Wetterdetails und -- sofern verfügbar -- die
     Vorhersage sowie NINA-Warninformationen.
 -   **Uhr und Datum:** Öffnen die zugehörigen Kopfzeilen-Popups. Das
@@ -200,13 +204,14 @@ Inhalte zeigen:
     Entitäten und Zustände. Einzelne Entitäten lassen sich dort ein-
     oder ausblenden.
 
-Die Raumkacheln zeigen Statussymbole für Lichter und Schalter sowie,
-falls im Bereich vorhanden, ein Tür-/Fenster-Symbol. Ist mindestens ein
-Kontakt offen, wird dieses Symbol gelb hervorgehoben. Eine
-Temperaturanzeige erscheint, wenn Temperaturdaten verfügbar sind: Der
-aktuelle Wert eines Klimageräts wird bevorzugt; andernfalls zeigt die
-Kachel den Mittelwert der Temperatursensoren im Raum. Die Temperatur
-steht in der unteren Raumkachel-Zeile bei den Energieangaben.
+Die Raumkacheln zeigen Statussymbole nur für eingeschaltete Lichter und
+Schalter. Ein Tür-/Fenster-Symbol erscheint bei offenen Kontakten und
+wird gelb hervorgehoben. Momentanleistung und Tagesverbrauch werden nur
+bei positiven Werten angezeigt. Eine Temperaturanzeige erscheint bei
+positiven Temperaturwerten: Der aktuelle Wert eines Klimageräts wird
+bevorzugt; andernfalls zeigt die Kachel den Mittelwert der
+Temperatursensoren im Raum. Die Temperatur steht in der unteren
+Raumkachel-Zeile bei den Energieangaben.
 
 ### Raum- und Widget-Reihenfolge
 
@@ -331,6 +336,11 @@ Die Einstellungen sind in vier Register gegliedert.
     Wetter-Entität.
 -   **NINA-Warnsensor:** Wählt den von der NINA-Integration
     bereitgestellten Warnsensor.
+-   **Internetgeschwindigkeit:** Wähle einen `sensor` für die
+    Download-Geschwindigkeit aus, zum Beispiel aus einer
+    Speedtest-Integration. Die Kopfzeile zeigt den aktuellen Messwert
+    automatisch an; unterstützte Geschwindigkeitseinheiten werden in
+    Mbit/s umgerechnet. Ohne Auswahl erscheint „Nicht konfiguriert“.
 -   **Register neu laden:** Liest Bereiche, Geräte und Entitäten erneut
     ein.
 -   **Hinweis zur Synchronisierung:** Einstellungen werden im
@@ -471,6 +481,13 @@ Aufruf fehlschlägt, kann die Karte diese Meldung nicht in das
 Systemprotokoll schreiben.
 
 ## Versions- und Funktionshinweise
+
+### Version 3.0.8
+
+- Ein konfigurierbarer Download-Geschwindigkeitssensor wird in der
+  Kopfzeile angezeigt und bei Zustandsänderungen aktualisiert.
+- Raumkacheln blenden Statussymbole für ausgeschaltete Geräte sowie
+  nicht positive Momentanleistung und Tagesverbräuche aus.
 
 ### Version 3.0.x
 
