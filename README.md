@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.6**
+**Version 3.0.7**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -241,7 +241,9 @@ Das Energieflussdiagramm verwendet eigene Hintergründe für Solar
 (`energy-solar.webp`), Netz (`energy-grid.webp`), Hausverbrauch
 (`energy-house.webp`), Batterie (`energy-battery.webp`) und Wallbox
 (`energy-wallbox.webp`). Zusätzlich zeigt jede dieser Kacheln eine
-dekorative SVG-Illustration.
+dekorative SVG-Illustration. Die Verbindungslinien richten sich nach
+den tatsächlichen Kachelpositionen und werden bei Layout- oder
+Größenänderungen neu ausgerichtet, auch auf schmalen Displays.
 
 ### Vorzeichenrichtung
 
@@ -294,7 +296,9 @@ verwaltet. Sie wird nicht aus dem Home-Assistant-Energie-Dashboard
 
 Welche Werte angezeigt werden, hängt von den Namen, Attributen und
 Zuständen der vom Gerät bereitgestellten Entitäten ab. Die Karte kann
-nur Daten anzeigen, die Home Assistant tatsächlich bereitstellt.
+nur Daten anzeigen, die Home Assistant tatsächlich bereitstellt. Die
+Fahrzeugübersicht hat einen gestalteten Kopfbereich und Fahrzeugkarten
+mit einem gemeinsamen thematischen Hintergrundmotiv.
 
 ## Einstellungen
 
@@ -311,7 +315,13 @@ Die Einstellungen sind in vier Register gegliedert.
     passend zum Raumnamen (Küche, Schlafzimmer, Badezimmer, Büro oder
     Garage; sonst Wohnzimmer). Raum-Popup und Raumseite verwenden dabei
     das Standardmotiv. Ein fest ausgewähltes Motiv gilt für Raumkachel,
-    Popup und Raumseite.
+    Popup und Raumseite. Alternativ kannst du pro Raum eine eigene
+    HTTP(S)-Bild-URL oder einen `/local/`- bzw. `/hacsfiles/`-Pfad eintragen
+    oder ein Bild hochladen. Uploads unterstützen JPG, PNG und WebP bis
+    12 MB und werden für die Speicherung automatisch verkleinert und
+    optimiert. Eigene Hintergründe gelten ebenfalls für Raumkachel,
+    Popup und Raumseite; eine Auswahl aus den vorgegebenen Motiven
+    entfernt den eigenen Hintergrund.
 -   **Ein-/Ausschalt-Button in der Kopfzeile:** Wähle Lichter,
     Schalter oder `input_boolean`-Entitäten aus, die gemeinsam geschaltet
     werden. Geräte, deren Bedienung im Register **Bedienung** gesperrt
@@ -462,14 +472,18 @@ Systemprotokoll schreiben.
 
 ## Versions- und Funktionshinweise
 
-### Version 3.1.2
+### Version 3.0.x
 
+- Eigene Raumhintergründe können über eine HTTP(S)-Bild-URL, einen lokalen
+  `/local/`- oder `/hacsfiles/`-Pfad oder durch Upload einer JPG-, PNG-
+  oder WebP-Datei (bis 12 MB) festgelegt werden.
+- Die Verbindungslinien im Energieflussdiagramm werden passend zu den
+  Kachelpositionen und der verfügbaren Größe dynamisch ausgerichtet.
+- Die Fahrzeugübersicht erhält einen gestalteten Kopfbereich und
+  Fahrzeugkarten mit thematischem Hintergrundmotiv.
 - Die aktuellen Leistungswerte im Energieflussdiagramm sind größer
   dargestellt und dadurch leichter lesbar. Auf schmalen Displays wird
   die Schriftgröße angepasst.
-
-### Version 3.0.x
-
 - Bei offenen, im Übersichts-Widget sichtbaren Türen oder Fenstern erscheint ein rotes Kopfzeilen-Badge; ein Klick zeigt ausschließlich diese offenen Kontakte.
 - Die Eingabe eigener Raum- und Leistungssensor-Titel behält den Fokus während Home-Assistant-Zustandsupdates.
 - Energiefluss-Kacheln verwenden thematische Hintergrundbilder und dekorative SVG-Illustrationen; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
@@ -486,7 +500,7 @@ Systemprotokoll schreiben.
 - Raum-Popups mit verfügbaren Steuerungen, Kamera-Vorschau und Geräteliste
 - konfigurierbare Energiequellen, zusätzliche Leistungssensoren und Energie-Zusammenfassung
 - auswählbare Fahrzeuggeräte mit automatisch erkannten Fahrzeugwerten
-- Fahrzeug-Widgets werden ohne Hintergrundbild dargestellt
+- Fahrzeugübersicht mit gestaltetem Kopfbereich und thematischem Hintergrundmotiv
 - Wetter-, NINA- und Kalenderinformationen in den Kopfzeilen-Popups, sofern passende Integrationen und Entitäten vorhanden sind
 - lokale Speicherung von Darstellungs-, Reihenfolge- und Auswahloptionen
 - Sicherheitsprüfungen für Kamera-Bildadressen, gespeicherte Einstellungen und unterstützte Service-Aufrufe
