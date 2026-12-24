@@ -155,6 +155,10 @@ Weitere Bedienelemente:
 -   **Uhr und Datum:** Öffnen die zugehörigen Kopfzeilen-Popups. Das
     Datum hebt nahe Kalendertermine hervor, sofern Kalenderdaten
     vorhanden sind.
+-   **Kalender:** Bei mehreren Kalendern werden höchstens vier
+    Kalenderabfragen gleichzeitig ausgeführt. Ein nicht erreichbarer
+    Kalender verhindert nicht das Laden der übrigen; Fehler werden im
+    Home-Assistant-Protokoll vermerkt.
 -   **Badge für offene Kontakte:** Zeigt an, dass mindestens eine in der
     Übersicht berücksichtigte Tür oder ein Fenster offen ist. Ein Klick
     listet die offenen Kontakte.
@@ -190,6 +194,13 @@ Inhalte zeigen:
 -   **Alle Geräte:** Eine aufklappbare Liste zeigt die zugeordneten
     Entitäten und Zustände. Einzelne Entitäten lassen sich dort ein-
     oder ausblenden.
+
+Die Raumkacheln zeigen Statussymbole für Lichter und Schalter sowie,
+falls im Bereich vorhanden, ein Tür-/Fenster-Symbol. Ist mindestens ein
+Kontakt offen, wird dieses Symbol gelb hervorgehoben. Eine
+Temperaturanzeige erscheint, wenn Temperaturdaten verfügbar sind: Der
+aktuelle Wert eines Klimageräts wird bevorzugt; andernfalls zeigt die
+Kachel den Mittelwert der Temperatursensoren im Raum.
 
 ### Raum- und Widget-Reihenfolge
 
@@ -280,19 +291,15 @@ Die Einstellungen sind in vier Register gegliedert.
 ### Allgemein
 
 -   **Kompakte Karten:** Verringert Abstände im Dashboard.
--   **Raumwidget-Titel:** Legt einen eigenen Titel für eine Raumkachel
-    fest. Ein leeres Feld verwendet wieder den ursprünglichen
-    Bereichsnamen.
--   **Raumhintergründe:** Wählt pro Raum ein Hintergrundmotiv für die
-    Raumkachel und die Widgets im Raum-Popup bzw. auf der Raumseite.
-    **Automatisch** erkennt das Motiv anhand des Raumnamens; erkannt
-    werden Küche, Schlafzimmer, Badezimmer, Büro und Garage. Andere
-    Räume erhalten automatisch das Wohnzimmermotiv. Für Widgets im
-    Raum-Popup und auf der Raumseite wird im automatischen Modus das
-    Standardmotiv verwendet. Alternativ lässt sich ein Motiv für alle
-    Raumansichten dieses Bereichs fest auswählen.
--   **Raumkacheln ausblenden:** Blendet ausgewählte Raumkacheln in der
-    Übersicht aus. Der Raum bleibt über die Seitenleiste erreichbar.
+-   **Raumkacheln:** In der Liste lässt sich pro Raum der Titel, das
+    Hintergrundbild und die Sichtbarkeit festlegen. Ein leerer Titel
+    verwendet den ursprünglichen Bereichsnamen. Ausgeblendete Kacheln
+    verschwinden aus der Übersicht, bleiben aber über die Seitenleiste
+    erreichbar. **Automatisch** wählt für die Raumkachel ein Motiv
+    passend zum Raumnamen (Küche, Schlafzimmer, Badezimmer, Büro oder
+    Garage; sonst Wohnzimmer). Raum-Popup und Raumseite verwenden dabei
+    das Standardmotiv. Ein fest ausgewähltes Motiv gilt für Raumkachel,
+    Popup und Raumseite.
 -   **Wetter-Entität:** Wählt die Wetterquelle für Kopfzeile und
     Vorhersage. **Automatisch** verwendet eine verfügbare
     Wetter-Entität.
@@ -300,6 +307,12 @@ Die Einstellungen sind in vier Register gegliedert.
     bereitgestellten Warnsensor.
 -   **Register neu laden:** Liest Bereiche, Geräte und Entitäten erneut
     ein.
+-   **Hintergründe im Energieflussdiagramm:** Es wurden neue Hintergrundbilder
+    für die Kacheln im Energieflussdiagramm erstellt.
+-   **Hinweis zur Synchronisierung:** Einstellungen werden im
+    Home-Assistant-Benutzerspeicher abgelegt und mit anderen Sitzungen
+    desselben Benutzers synchronisiert. Die lokale Speicherung bleibt
+    als Zwischenspeicher und Rückfalloption erhalten.
 
 ### Geräte ausblenden
 
@@ -331,7 +344,13 @@ und deren Titel.
 ## Speicherung und Datenschutz
 
 Smart Home Pro speichert persönliche Darstellungs- und Auswahloptionen
-im `localStorage` des Browsers. Dazu gehören beispielsweise:
+im Home-Assistant-Benutzerspeicher und hält zusätzlich eine lokale
+Kopie im `localStorage` des Browsers. Dadurch werden Einstellungen
+zwischen Geräten und Browsern synchronisiert, wenn dort derselbe
+Home-Assistant-Benutzer angemeldet ist. Es wird dafür kein externer
+Dienst verwendet.
+
+Dazu gehören beispielsweise:
 
 -   Raum- und Widget-Reihenfolgen
 -   ausgeblendete Räume, Geräte und Entitäten
@@ -340,15 +359,23 @@ im `localStorage` des Browsers. Dazu gehören beispielsweise:
 -   eigene Raum- und Sensortitel
 -   Darstellungsoptionen
 
-Die Speicherung ist an den jeweiligen Browser und die verwendete
-Home-Assistant-Adresse gebunden. Es findet keine automatische
-Synchronisierung zwischen verschiedenen Browsern oder Geräten statt.
+Beim ersten Start wird die vorhandene lokale Kopie in den
+Home-Assistant-Benutzerspeicher übernommen, falls dort noch keine
+Einstellungen liegen. Existiert bereits eine synchronisierte Kopie,
+wird diese lokal angewendet. Änderungen werden anschließend auch an
+andere aktive Sitzungen desselben Benutzers verteilt.
+
+Die lokale Kopie ist an Browser und Home-Assistant-Adresse gebunden.
+Wenn die Benutzersynchronisierung in der installierten Home-Assistant-
+Version nicht verfügbar ist oder fehlschlägt, bleiben die Einstellungen
+lokal nutzbar; sofern `system_log.write` verfügbar ist, wird eine
+Warnung im Home-Assistant-Protokoll vermerkt. Wird der Browser-Speicher
+gelöscht, können Einstellungen aus dem
+Benutzerspeicher erneut geladen werden, sofern die Synchronisierung
+verfügbar ist. Die lokale Sicherung ersetzt kein Home-Assistant-Backup.
 
 Beim Aktualisieren der JavaScript-Datei bleiben gespeicherte
-Einstellungen normalerweise erhalten. Werden Browser- bzw. Website-Daten
-gelöscht, können auch diese Einstellungen verloren gehen. Die Karte legt
-zusätzlich einen Sicherungsspeicher im selben Browser an; dieser ist
-kein Ersatz für ein Home-Assistant-Backup.
+Einstellungen normalerweise erhalten.
 
 ## Fehlerbehebung und Protokolle
 
@@ -398,10 +425,12 @@ kein Ersatz für ein Home-Assistant-Backup.
                                       Entitäten in Home Assistant Werte
                                       liefern.
 
-  Einstellungen fehlen nach           Einstellungen werden lokal pro
-  Browserwechsel                      Browser und Home-Assistant-Adresse
-                                      gespeichert und nicht automatisch
-                                      synchronisiert.
+  Einstellungen werden nicht          Prüfen, ob in beiden Sitzungen
+  synchronisiert                      derselbe Home-Assistant-Benutzer
+                                      angemeldet ist. Bei nicht
+                                      verfügbarer Benutzersynchronisierung
+                                      bleibt die lokale Kopie aktiv;
+                                      Hinweise stehen im Systemprotokoll.
   -----------------------------------------------------------------------
 
 ### Home-Assistant-Protokoll
@@ -426,6 +455,11 @@ Systemprotokoll schreiben.
 - Energiefluss-Kacheln verwenden eigene SVG-Illustrationen; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
 - Das Wetter-Popup zeigt für aktive NINA-Warnungen deren Überschriften und betroffene Regionen an.
 - Raum-Popups zeigen zugeordnete Kameras mit regelmäßig aktualisierten Livebild-Vorschauen; verfügbare Widgets lassen sich pro Raum über „Anordnen“ verschieben. Die Reihenfolge wird lokal gespeichert.
+- Raumkacheln zeigen zugeordnete offene Türen und Fenster gelb hervorgehoben sowie die verfügbare Raumtemperatur; Klimagerätewerte werden vor einem Mittelwert der Temperatursensoren bevorzugt.
+- Titel, Hintergrundbild und Sichtbarkeit der einzelnen Raumkacheln werden gemeinsam im Bereich **Allgemein → Raumkacheln** konfiguriert.
+- Einstellungen werden zusätzlich im Home-Assistant-Benutzerspeicher synchronisiert; die lokale Kopie bleibt als Rückfalloption erhalten.
+- Kalender werden in kleinen parallelen Gruppen geladen. Ein Fehler eines Kalenders blockiert die übrigen Kalender nicht.
+- Auf kleinen Displays reduziert die Karte die Glasunschärfe; bei aktivierter Betriebssystemoption für reduzierte Bewegung werden Animationen und Übergänge minimiert.
 - dynamische Ermittlung von Bereichen, Geräten und Entitäten aus Home Assistant
 - Übersicht mit Status- und Raumkacheln
 - Raum-Popups mit verfügbaren Steuerungen, Kamera-Vorschau und Geräteliste
