@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.14**
+**Version 3.0.15**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -327,14 +327,17 @@ Wert und die Vorzeichenkonvention des Sensors maßgeblich.
 Unter dem Energiefluss zeigt **Aktuelle Leistungsverteilung** den
 Hausverbrauch als 100-Prozent-Balken. Farbige Segmente und Verbindungslinien
 ordnen die von Home Assistant erkannten Leistungssensoren ihren Anteilen zu.
+Das Widget aktualisiert seine Werte einmal pro Minute.
 Angezeigt werden alle verfügbaren `sensor.*`-Entitäten mit der Geräteklasse
 Leistung oder einer Einheit in W bzw. kW, die aktuell mehr als 0 W melden,
 unabhängig davon, ob sie unter **Leistungssensoren** zur Anzeige ausgewählt
 wurden. Werte bis einschließlich 5 W werden als **Niedrigverbraucher**
 zusammengefasst. Ein Hover-Tooltip listet die enthaltenen Sensoren mit ihren
 Werten auf; bei einzeln gezeigten Verbrauchern zeigt er ebenfalls den
-Namen und Wattwert. Der restliche Anteil heißt **Nicht erfasst** und wird
-grau markiert. Welche Leistungssensoren berücksichtigt werden, kannst du
+Namen und Wattwert. Die Segmentbeschriftungen zeigen die aktuelle Leistung
+in Watt statt Prozentwerten; **Nicht erfasst** zeigt die nicht zugeordnete
+Leistung in Watt und wird grau markiert. Welche Leistungssensoren
+berücksichtigt werden, kannst du
 unter **Einstellungen → Energie → Aktuelle Leistungsverteilung** auswählen.
 Überschreiten die addierten Sensorwerte den Hausverbrauch, werden die
 Sensoranteile auf 100 Prozent normiert; bei 0 W oder nicht verfügbarem
@@ -565,9 +568,10 @@ Entitäten werden in Home Assistant weder gelöscht noch verändert.
 ### Bedienung
 
 Im Register **Bedienung von Lichtern und Schaltern** legst du fest, welche
-Geräte sich über Smart Home Pro schalten lassen. Das Suchfeld hilft,
-ein bestimmtes Gerät oder eine Entität zu finden. Die Checkbox rechts
-aktiviert oder sperrt die Bedienung:
+Geräte sich über Smart Home Pro schalten lassen. Die scrollbare Liste zeigt,
+wie viele Geräte aktuell freigegeben sind. **Alle auswählen** erlaubt die
+Bedienung für alle gelisteten Geräte; **Auswahl leeren** sperrt sie für alle.
+Die Checkbox rechts aktiviert oder sperrt die Bedienung:
 
 - **Aktiviert:** Schaltflächen und Schnellbedienung sind verfügbar.
 - **Deaktiviert:** Das Gerät bleibt sichtbar, seine Bedienelemente sind
@@ -599,7 +603,9 @@ Unter **Zusätzliche Leistungssensoren** kannst du weitere erkannte
 Leistungssensoren für die Energieseite aktivieren. Mit **Anzeigen** wird
 der Sensor als Kachel eingeblendet. Das Textfeld daneben ermöglicht
 einen eigenen Kacheltitel; bleibt es leer, wird der ermittelte Gerätename
-verwendet. Auch diese Liste kann über das Suchfeld gefiltert werden.
+verwendet. Die Liste ist scrollbar und zeigt, wie viele Sensoren aktuell
+eingeblendet sind. **Alle auswählen** und **Auswahl leeren** ändern die
+Auswahl gesammelt.
 
 In jeder eingeblendeten Leistungssensor-Kachel werden zwei Werte gezeigt:
 die **aktuelle Leistung** (W bzw. kW) und ein Badge mit dem
@@ -778,12 +784,14 @@ Systemprotokoll schreiben.
   Leistungsverteilung** als abgerundeten 100-Prozent-Balken mit farbigen
   Sensorsegmenten, Namen und Verbindungslinien. In den Energieeinstellungen
   lassen sich die berücksichtigten Sensoren auswählen; beim ersten Aufruf
-  sind alle erkannten Leistungssensoren ausgewählt. Sensoren ohne aktuellen
-  positiven Leistungswert bleiben ausgeblendet.
+  sind alle erkannten Leistungssensoren ausgewählt. Das Widget aktualisiert
+  sich einmal pro Minute. Sensoren ohne aktuellen positiven Leistungswert
+  bleiben ausgeblendet.
 - Sensoren mit einem positiven Messwert bis einschließlich 5 W werden als
   **Niedrigverbraucher** zusammengefasst. Hover-Tooltips zeigen für diese
   Gruppe alle Namen und Wattwerte sowie für einzelne Segmente den jeweiligen
-  Namen und Wattwert. Nicht erfasster Verbrauch wird grau dargestellt.
+  Namen und Wattwert. Die Balkenbeschriftungen zeigen Leistungswerte in Watt;
+  nicht erfasster Verbrauch wird grau dargestellt.
 - Bei offenen, im Übersichts-Widget sichtbaren Türen oder Fenstern erscheint ein rotes Kopfzeilen-Badge; ein Klick zeigt ausschließlich diese offenen Kontakte.
 - Die Eingabe eigener Raum- und Leistungssensor-Titel behält den Fokus während Home-Assistant-Zustandsupdates.
 - Energiefluss-Kacheln verwenden thematische Hintergrundbilder und dekorative SVG-Illustrationen; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.

@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.14";
+const CARD_VERSION = "3.0.15";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -237,6 +237,7 @@ class SmartHomeProCard extends HTMLElement {
     this._lastRegistryLoad = 0;
     this._dashboardRefreshRunning = false;
     this._timer = null;
+    this._distributionRefreshTimer = null;
     this._fullscreenChangeHandler = () => this._render();
     this._migratePersistentSettings();
   }
@@ -584,6 +585,7 @@ class SmartHomeProCard extends HTMLElement {
   connectedCallback() {
     document.addEventListener("fullscreenchange", this._fullscreenChangeHandler);
     this._syncRoomCameraRefresh();
+    if (!this._distributionRefreshTimer) this._distributionRefreshTimer = window.setInterval(() => this._updatePowerDistributionWidget(), 60000);
   }
 
   set hass(hass) {
@@ -677,6 +679,7 @@ class SmartHomeProCard extends HTMLElement {
   disconnectedCallback() {
     if (this._energyFlowResizeObserver) { this._energyFlowResizeObserver.disconnect(); this._energyFlowResizeObserver = null; }
     if (this._timer) window.clearInterval(this._timer);
+    if (this._distributionRefreshTimer) { window.clearInterval(this._distributionRefreshTimer); this._distributionRefreshTimer = null; }
     if (this._missingRetryTimer) window.clearInterval(this._missingRetryTimer);
     if (this._roomCameraTimer) window.clearInterval(this._roomCameraTimer);
     if (this._settingsSyncTimer) window.clearTimeout(this._settingsSyncTimer);
@@ -2116,7 +2119,7 @@ class SmartHomeProCard extends HTMLElement {
     const sensors = activeSensors.map(item => item.entity);
     const sensorWatts = activeSensors.map(item => item.value);
     const totalWatts = sensorWatts.reduce((sum, value) => sum + (value || 0), 0);
-    const palette = ["#4dd7ed", "#ffbd59", "#a78bfa", "#55d6a5", "#ff6b8a", "#5b9dff", "#f28c45", "#7fd1b9", "#e879f9", "#c2d94c", "#fb7185", "#38bdf8"];
+    const palette = ["#63d6e8", "#78b9e8", "#69c8c0", "#91c999", "#d9b866", "#d99668", "#d77f8f", "#b493d5", "#8f9ce0", "#67b1c9", "#8fc5ad", "#c5a77a"];
     const overHouse = Number.isFinite(houseWatts) && houseWatts > 0 && totalWatts > houseWatts;
     const denominator = Number.isFinite(houseWatts) && houseWatts > 0 ? (overHouse ? totalWatts : houseWatts) : totalWatts;
     const wattsText = value => `${value.toLocaleString("de-DE", { maximumFractionDigits: 1 })} W`;
@@ -2125,7 +2128,7 @@ class SmartHomeProCard extends HTMLElement {
     const lowPowerSensors = activeSensors.filter(item => item.value <= 5);
     const sensorSegments = regularSensors.map(({ entity, value }, index) => {
       const share = denominator > 0 ? value / denominator * 100 : 0;
-      const color = palette[index] || `hsl(${Math.round(index * 137.508 % 360)} 72% 62%)`;
+      const color = palette[index] || `hsl(${Math.round((190 + index * 31.7) % 360)} 55% 64%)`;
       const label = sensorLabel(entity);
       const valueText = wattsText(value);
       return { value, share, color, label, valueText, popupText: `${label} (${valueText})` };
@@ -2134,16 +2137,16 @@ class SmartHomeProCard extends HTMLElement {
       const value = lowPowerSensors.reduce((sum, item) => sum + item.value, 0);
       const share = denominator > 0 ? value / denominator * 100 : 0;
       const valueText = wattsText(value);
-      const color = palette[sensorSegments.length] || `hsl(${Math.round(sensorSegments.length * 137.508 % 360)} 72% 62%)`;
+      const color = palette[sensorSegments.length] || `hsl(${Math.round((190 + sensorSegments.length * 31.7) % 360)} 55% 64%)`;
       const popupText = ["Niedrigverbraucher", ...lowPowerSensors.map(({ entity, value: sensorValue }) => `${sensorLabel(entity)} (${wattsText(sensorValue)})`)].join("\n");
       sensorSegments.push({ value, share, color, label: "Niedrigverbraucher", valueText, popupText });
     }
     const sensorShare = sensorSegments.reduce((sum, item) => sum + item.share, 0);
     const remainder = Math.max(0, 100 - sensorShare);
     const distributionSegments = remainder > 0.1
-      ? [...sensorSegments, { value: null, share: remainder, color: "#718096", label: "Nicht erfasst", valueText: `${remainder.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`, isRemainder: true }]
+      ? [...sensorSegments, { value: Number.isFinite(houseWatts) && houseWatts >= totalWatts ? Math.max(0, houseWatts - totalWatts) : null, share: remainder, color: "#718096", label: "Nicht erfasst", valueText: Number.isFinite(houseWatts) && houseWatts >= totalWatts ? wattsText(Math.max(0, houseWatts - totalWatts)) : "– W", isRemainder: true }]
       : sensorSegments;
-    if (!distributionSegments.length) distributionSegments.push({ value: null, share: 100, color: "#718096", label: "Nicht erfasst", valueText: "100 %", isRemainder: true });
+    if (!distributionSegments.length) distributionSegments.push({ value: Number.isFinite(houseWatts) ? houseWatts : null, share: 100, color: "#718096", label: "Nicht erfasst", valueText: Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W", isRemainder: true });
     const chartWidth = Math.max(960, distributionSegments.length * 92);
     const slotWidth = chartWidth / distributionSegments.length;
     let cursor = 0;
@@ -2164,12 +2167,22 @@ class SmartHomeProCard extends HTMLElement {
       const valueY = top ? 29 : 135;
       if (width > 0) barRects.push(`<rect x="${x.toFixed(2)}" y="57" width="${width.toFixed(2)}" height="24" fill="${item.color}"/>`);
       const title = item.popupText || `${item.label} (${item.valueText})`;
-      return `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.5"/><circle cx="${center.toFixed(2)}" cy="69" r="3" fill="${item.color}"/><text x="${labelX.toFixed(2)}" y="${labelY}" text-anchor="middle" fill="${item.color}" class="distribution-label"><title>${this._esc(title)}</title>${this._esc(shortLabel)}</text><text x="${labelX.toFixed(2)}" y="${valueY}" text-anchor="middle" fill="${item.color}" class="distribution-value">${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</text>`;
+      return `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.5"/><circle cx="${center.toFixed(2)}" cy="69" r="3" fill="${item.color}"/><text x="${labelX.toFixed(2)}" y="${labelY}" text-anchor="middle" fill="${item.color}" class="distribution-label"><title>${this._esc(title)}</title>${this._esc(shortLabel)}</text><text x="${labelX.toFixed(2)}" y="${valueY}" text-anchor="middle" fill="${item.color}" class="distribution-value">${this._esc(item.valueText)}</text>`;
     }).join("");
     const houseText = Number.isFinite(houseWatts) ? `${houseWatts.toLocaleString("de-DE", { maximumFractionDigits: 0 })} W` : "nicht verfügbar";
     const note = overHouse ? "Die Sensorwerte überschreiten den Hausverbrauch; Anteile wurden auf 100 % normiert." : Number.isFinite(houseWatts) && houseWatts > 0 ? "Nicht einzeln erfasster Verbrauch ist grau dargestellt." : "Hausverbrauch ist 0 W oder nicht verfügbar; Sensoranteile sind auf 100 % normiert.";
     const barClipId = "energy-distribution-bar-clip";
     return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Aktuelle Leistungsverteilung</h2><p>Hausverbrauch: ${houseText} · 100 %</p></div><small>${sensors.length} aktive Leistungssensor${sensors.length === 1 ? "" : "en"}</small></header><div class="energy-distribution-chart-scroll"><svg class="energy-distribution-chart" viewBox="0 0 ${chartWidth} 150" width="${chartWidth}" height="150" preserveAspectRatio="none" style="width:max(100%,${chartWidth}px);height:150px" role="img" aria-label="Aktuelle Leistungsverteilung für ${sensors.length} aktive Leistungssensoren"><defs><clipPath id="${barClipId}"><rect x="1" y="57" width="${chartWidth - 2}" height="24" rx="12"/></clipPath></defs><rect x="0.75" y="56.25" width="${chartWidth - 1.5}" height="25.5" rx="12.75" fill="#101b2a"/><g clip-path="url(#${barClipId})">${barRects.join("")}</g><rect x="0.75" y="56.25" width="${chartWidth - 1.5}" height="25.5" rx="12.75" fill="none" stroke="rgba(180,218,248,.4)" stroke-width="1.5"/>${annotations}</svg></div><p class="energy-distribution-note">${note}</p></section>`;
+  }
+
+  _updatePowerDistributionWidget() {
+    if (!this.isConnected || this._page !== "energy" || !this._hass) return;
+    const current = this.shadowRoot?.querySelector(".energy-distribution-panel");
+    if (!current) return;
+    const template = document.createElement("template");
+    template.innerHTML = this._powerDistributionMarkup(this._energyPowerEntity(null, "home"));
+    const updated = template.content.firstElementChild;
+    if (updated) current.replaceWith(updated);
   }
 
   _energyView() {
@@ -2269,6 +2282,7 @@ class SmartHomeProCard extends HTMLElement {
     const distributionSelectedCount = this._distributionSelectionConfigured
       ? distributionSensors.filter(entity => this._distributionDeviceIds.has(entity.entity_id)).length
       : distributionSensors.length;
+    const additionalSelectedCount = powerSensors.filter(entity => this._energyDisplayIds.has(entity.entity_id)).length;
     const batterySocSensors = sensors.filter(e => e.stateObj?.attributes?.device_class === "battery" || e.stateObj?.attributes?.unit_of_measurement === "%");
     const selectors = [
       { id: "solar", label: "Solar", options: powerSensors },
@@ -2292,7 +2306,7 @@ class SmartHomeProCard extends HTMLElement {
       const checked = !this._distributionSelectionConfigured || this._distributionDeviceIds.has(entity.entity_id);
       return `<label class="setting-row energy-distribution-setting"><span><strong>${this._esc(name)}</strong><small>${this._esc(entity.entity_id)}</small></span><input type="checkbox" data-energy-distribution-device="${this._esc(entity.entity_id)}" ${checked ? "checked" : ""} aria-label="In Leistungsverteilung anzeigen: ${this._esc(name)}"></label>`;
     }).join("");
-    return `<div class="settings-card"><h2>Leistungssensoren</h2><p>Wähle die Entitäten für Solar, Netz, Hausverbrauch, Batterie und Wallbox direkt aus. Die Auswahl wird lokal in diesem Browser gespeichert.</p>${selectorRows}</div><div class="settings-card"><h2>Zusätzliche Leistungssensoren</h2><p>Wähle aus, welche weiteren Leistungssensoren auf der Energieseite als Kacheln angezeigt werden.</p>${additionalSensorRows || `<p>Keine Leistungssensoren verfügbar.</p>`}</div><div class="settings-card"><h2>Aktuelle Leistungsverteilung</h2><p>Wähle die Leistungssensoren aus, die in der Leistungsverteilung berücksichtigt werden. Sensoren mit einem Messwert von höchstens 5 W werden gemeinsam als Niedrigverbraucher dargestellt.</p><div class="energy-distribution-selection-actions"><strong>${distributionSelectedCount} von ${distributionSensors.length} ausgewählt</strong><span><button type="button" class="tile-background-reset" data-energy-distribution-select-all>Alle auswählen</button><button type="button" class="tile-background-reset" data-energy-distribution-select-none>Auswahl leeren</button></span></div><div class="energy-distribution-selection-list">${distributionRows || `<p>Keine Leistungssensoren verfügbar.</p>`}</div></div>`;
+    return `<div class="settings-card"><h2>Leistungssensoren</h2><p>Wähle die Entitäten für Solar, Netz, Hausverbrauch, Batterie und Wallbox direkt aus. Die Auswahl wird lokal in diesem Browser gespeichert.</p>${selectorRows}</div><div class="settings-card"><h2>Zusätzliche Leistungssensoren</h2><p>Wähle aus, welche Leistungssensoren auf der Energieseite als Kacheln angezeigt werden. Eigene Titel kannst du direkt in der Liste festlegen.</p><div class="energy-distribution-selection-actions"><strong>${additionalSelectedCount} von ${powerSensors.length} sichtbar</strong><span><button type="button" class="tile-background-reset" data-energy-display-select-all>Alle auswählen</button><button type="button" class="tile-background-reset" data-energy-display-select-none>Auswahl leeren</button></span></div><div class="energy-distribution-selection-list">${additionalSensorRows || `<p>Keine Leistungssensoren verfügbar.</p>`}</div></div><div class="settings-card"><h2>Aktuelle Leistungsverteilung</h2><p>Wähle die Leistungssensoren aus, die in der Leistungsverteilung berücksichtigt werden. Sensoren mit einem Messwert von höchstens 5 W werden gemeinsam als Niedrigverbraucher dargestellt.</p><div class="energy-distribution-selection-actions"><strong>${distributionSelectedCount} von ${distributionSensors.length} ausgewählt</strong><span><button type="button" class="tile-background-reset" data-energy-distribution-select-all>Alle auswählen</button><button type="button" class="tile-background-reset" data-energy-distribution-select-none>Auswahl leeren</button></span></div><div class="energy-distribution-selection-list">${distributionRows || `<p>Keine Leistungssensoren verfügbar.</p>`}</div></div>`;
   }
 
   _visibilitySettingsView() {
@@ -2339,12 +2353,13 @@ class SmartHomeProCard extends HTMLElement {
     const entities = this._allAssignedEntities({ includeHidden: true })
       .filter(entity => ["light", "switch", "input_boolean"].includes(entity.entity_id.split(".")[0]))
       .sort((a, b) => this._friendly(a).localeCompare(this._friendly(b), "de"));
+    const allowedCount = entities.filter(entity => !this._isToggleDisabled(entity.entity_id)).length;
     const rows = entities.map(entity => {
       const allowed = !this._isToggleDisabled(entity.entity_id);
       const type = entity.entity_id.startsWith("light.") ? "Licht" : "Schalter";
       return `<label class="setting-row"><span><strong>${this._esc(this._friendly(entity))}</strong><small>${type} · Schalten ${allowed ? "erlaubt" : "gesperrt"}</small><small>${this._esc(entity.entity_id)}</small></span><input type="checkbox" data-toggle-permission="${this._esc(entity.entity_id)}" ${allowed ? "checked" : ""} aria-label="Bedienung erlauben für ${this._esc(this._friendly(entity))}"></label>`;
     }).join("");
-    return `<div class="settings-card"><h2>Bedienung von Lichtern und Schaltern</h2><p>Lege fest, welche Geräte sich über Smart Home Pro schalten lassen. Deaktivierte Geräte bleiben sichtbar, ihr Schieberegler und ihre Schnellbedienung sind jedoch ausgegraut.</p>${rows || `<p>Keine verfügbaren Licht- oder Schalter-Entitäten gefunden.</p>`}</div>`;
+    return `<div class="settings-card"><h2>Bedienung von Lichtern und Schaltern</h2><p>Lege fest, welche Geräte sich über Smart Home Pro schalten lassen. Deaktivierte Geräte bleiben sichtbar, ihr Schieberegler und ihre Schnellbedienung sind jedoch ausgegraut.</p><div class="energy-distribution-selection-actions"><strong>${allowedCount} von ${entities.length} freigegeben</strong><span><button type="button" class="tile-background-reset" data-toggle-permission-select-all ${entities.length ? "" : "disabled"}>Alle auswählen</button><button type="button" class="tile-background-reset" data-toggle-permission-select-none ${entities.length ? "" : "disabled"}>Auswahl leeren</button></span></div><div class="energy-distribution-selection-list">${rows || `<p>Keine verfügbaren Licht- oder Schalter-Entitäten gefunden.</p>`}</div></div>`;
   }
 
   _settingsView() {
@@ -2619,6 +2634,16 @@ class SmartHomeProCard extends HTMLElement {
     }));
     this.shadowRoot.querySelectorAll("[data-popup-hide]").forEach(el => el.addEventListener("click", () => { const id=el.dataset.popupHide; if(el.dataset.popupHideType==="device") this._setHiddenDevice(id,true); else this._setHiddenEntity(id,true); this._persistHidden(); this._render(); }));
     this.shadowRoot.querySelectorAll("[data-energy-display]").forEach(el=>el.addEventListener("change",()=>{if(el.checked)this._energyDisplayIds.add(el.dataset.energyDisplay);else this._energyDisplayIds.delete(el.dataset.energyDisplay);this._persistEnergyDisplayIds();this._render();}));
+    this.shadowRoot.querySelectorAll("[data-energy-display-select-all]").forEach(el => el.addEventListener("click", () => {
+      this._energyDisplayIds = new Set(this._allAssignedEntities().filter(entity => this._isPowerEntity(entity)).map(entity => entity.entity_id));
+      this._persistEnergyDisplayIds();
+      this._render();
+    }));
+    this.shadowRoot.querySelectorAll("[data-energy-display-select-none]").forEach(el => el.addEventListener("click", () => {
+      this._energyDisplayIds.clear();
+      this._persistEnergyDisplayIds();
+      this._render();
+    }));
     this.shadowRoot.querySelectorAll("[data-energy-distribution-device]").forEach(el => el.addEventListener("change", () => {
       if (!this._distributionSelectionConfigured) this._distributionDeviceIds = new Set(this._allPowerSensorEntities().map(entity => entity.entity_id));
       this._distributionSelectionConfigured = true;
@@ -2736,6 +2761,24 @@ class SmartHomeProCard extends HTMLElement {
       const disabledEntities = new Set(this._settings.disabledToggleEntities || []);
       if (el.checked) disabledEntities.delete(el.dataset.togglePermission);
       else disabledEntities.add(el.dataset.togglePermission);
+      this._settings.disabledToggleEntities = [...disabledEntities];
+      this._persistSettings();
+      this._render();
+    }));
+    this.shadowRoot.querySelectorAll("[data-toggle-permission-select-all]").forEach(el => el.addEventListener("click", () => {
+      const disabledEntities = new Set(this._settings.disabledToggleEntities || []);
+      this._allAssignedEntities({ includeHidden: true })
+        .filter(entity => ["light", "switch", "input_boolean"].includes(entity.entity_id.split(".")[0]))
+        .forEach(entity => disabledEntities.delete(entity.entity_id));
+      this._settings.disabledToggleEntities = [...disabledEntities];
+      this._persistSettings();
+      this._render();
+    }));
+    this.shadowRoot.querySelectorAll("[data-toggle-permission-select-none]").forEach(el => el.addEventListener("click", () => {
+      const disabledEntities = new Set(this._settings.disabledToggleEntities || []);
+      this._allAssignedEntities({ includeHidden: true })
+        .filter(entity => ["light", "switch", "input_boolean"].includes(entity.entity_id.split(".")[0]))
+        .forEach(entity => disabledEntities.add(entity.entity_id));
       this._settings.disabledToggleEntities = [...disabledEntities];
       this._persistSettings();
       this._render();
