@@ -3390,6 +3390,6 @@ class SmartHomeProCardEditor extends HTMLElement {
   }
 }
 customElements.define("smart-home-pro-card", SmartHomeProCard);
-if (!customElements.get("smart-home-pro-card-editor")) customElements.define("smart-home-pro-card-editor", SmartHomeProCardEditor);
+customElements.define("smart-home-pro-card-editor", SmartHomeProCardEditor);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "smart-home-pro-card", name: "Smart Home Pro", description: "Dynamisches Dashboard mit automatisch erkannten Home-Assistant-Bereichen und Geräten.", preview: true });

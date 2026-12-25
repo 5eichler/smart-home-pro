@@ -44,15 +44,10 @@ bereitgestellte Schnittstellen.
 
 Es gibt zwei übliche Installationswege. Verwende nur einen davon.
 
-Die Smartphone-Variante ist eine eigene Karte und kann parallel zur
-Standardkarte verwendet werden. Ihre Ressource ist
-`smart-home-pro-mobile.js`; der Kartentyp lautet
-`custom:smart-home-pro-card-mobile`.
-
 ### Variante A: Manuelle Installation unter `/config/www`
 
-1.  Lege in Home Assistant unter `/config/www/` die benötigten Dateien
-    `smart-home-pro.js` und/oder `smart-home-pro-mobile.js` ab.
+1.  Lege in Home Assistant unter `/config/www/` die Datei
+    `smart-home-pro.js` ab.
 
 2.  Lege den Ordner `smart-home-pro-assets` direkt daneben ab. Die
     Struktur muss so aussehen:
@@ -60,7 +55,6 @@ Standardkarte verwendet werden. Ihre Ressource ist
     ``` text
     /config/www/
     ├── smart-home-pro.js
-    ├── smart-home-pro-mobile.js
     └── smart-home-pro-assets/
         └── ...
     ```
@@ -69,8 +63,7 @@ Standardkarte verwendet werden. Ihre Ressource ist
     Dashboards → Ressourcen** (je nach Home-Assistant-Version kann der
     Menüpunkt leicht anders heißen):
 
-    -   URL: `/local/smart-home-pro.js` (Standardkarte)
-    -   URL: `/local/smart-home-pro-mobile.js` (Smartphone-Karte)
+    -   URL: `/local/smart-home-pro.js`
     -   Ressourcentyp: `JavaScript-Modul`
 
 4.  Füge die Karte einem Dashboard hinzu:
@@ -78,14 +71,6 @@ Standardkarte verwendet werden. Ihre Ressource ist
     ``` yaml
     type: custom:smart-home-pro-card
     title: Smart Home Pro
-    ```
-
-    Für die Smartphone-Karte kannst du stattdessen diesen Kartentyp
-    verwenden:
-
-    ``` yaml
-    type: custom:smart-home-pro-card-mobile
-    title: Smart Home Pro Mobile
     ```
 
 5.  Lade das Dashboard anschließend neu. Bei hartnäckigen alten Dateien
@@ -103,7 +88,7 @@ Wenn das Projekt als HACS-kompatibles GitHub-Repository eingebunden ist:
 
 2.  Installiere bzw. aktualisiere **Smart Home Pro** über HACS.
 
-3.  Prüfe, dass HACS die benötigten JavaScript-Dateien sowie den Ordner
+3.  Prüfe, dass HACS sowohl `smart-home-pro.js` als auch den Ordner
     `smart-home-pro-assets` im selben Projektverzeichnis bereitstellt.
 
 4.  Registriere -- falls HACS die Ressource nicht automatisch angelegt
@@ -114,10 +99,6 @@ Wenn das Projekt als HACS-kompatibles GitHub-Repository eingebunden ist:
     ```
 
     Ressourcentyp: **JavaScript-Modul**.
-
-    Registriere für die Smartphone-Karte zusätzlich
-    `/hacsfiles/smart-home-pro/smart-home-pro-mobile.js` als
-    **JavaScript-Modul**.
 
 5.  Aktualisiere das Dashboard. Wenn noch die alte Version erscheint,
     leere den Browser-Cache oder führe einen erzwungenen Neuladevorgang
