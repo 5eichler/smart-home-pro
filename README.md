@@ -583,7 +583,7 @@ einen eigenen Kacheltitel; bleibt es leer, wird der ermittelte Gerätename
 verwendet. Auch diese Liste kann über das Suchfeld gefiltert werden.
 
 In jeder eingeblendeten Leistungssensor-Kachel werden zwei Werte gezeigt:
-die **aktuelle Leistung** (W bzw. kW) und ein Badge **Heute** mit dem
+die **aktuelle Leistung** (W bzw. kW) und ein Badge mit dem
 bisherigen Tagesverbrauch (kWh). Der Tagesverbrauch wird aus den in
 Home Assistant aufgezeichneten Langzeitstatistiken des Leistungssensors
 berechnet. Dafür muss der Sensor für Statistiken geeignet sein und
