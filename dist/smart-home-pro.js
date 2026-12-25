@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.10";
+const CARD_VERSION = "3.0.11";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3390,6 +3390,6 @@ class SmartHomeProCardEditor extends HTMLElement {
   }
 }
 customElements.define("smart-home-pro-card", SmartHomeProCard);
-customElements.define("smart-home-pro-card-editor", SmartHomeProCardEditor);
+if (!customElements.get("smart-home-pro-card-editor")) customElements.define("smart-home-pro-card-editor", SmartHomeProCardEditor);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "smart-home-pro-card", name: "Smart Home Pro", description: "Dynamisches Dashboard mit automatisch erkannten Home-Assistant-Bereichen und Geräten.", preview: true });
