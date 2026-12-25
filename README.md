@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.8**
+**Version 3.0.9**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -482,15 +482,35 @@ Systemprotokoll schreiben.
 
 ## Versions- und Funktionshinweise
 
-### Version 3.0.8
+### Version 3.0.x
 
+- Die Anzeige der Internetgeschwindigkeit in der Kopfzeile wurde
+  optisch vereinfacht: Rahmen, Hintergrundfläche und Schatten wurden
+  entfernt. Symbol und Messwert bleiben erhalten.
+- Die Darstellung fügt sich dadurch dezenter in die Kopfzeile ein.
+- Für die Übersichtskacheln **Klima**, **Licht**, **Schalter** sowie
+  **Türen & Fenster** können eigene Hintergrundbilder festgelegt werden.
+- Auch die Kacheln der Energie-Zusammenfassung (**Solar**, **Netz**,
+  **Hausverbrauch**, **Batterie**, **Wallbox** und **Autarkie**) unterstützen
+  eigene Hintergründe.
+- Hintergrundbilder können über die Einstellungen hochgeladen werden.
+  Unterstützt werden JPG, PNG und WebP; die Bilder werden für die
+  Speicherung automatisch verkleinert und komprimiert.
+- Die eigenen Kachel-Hintergründe werden in den Karteneinstellungen
+  gespeichert und bleiben damit bei regulären Aktualisierungen erhalten.
+- Die Listen in den Einstellungen verfügen über Suchfelder.
+- Geräte und Entitäten lassen sich beim Ausblenden gezielt durchsuchen.
+- Auch die Listen für Bedienungsfreigaben, zusätzliche Leistungssensoren,
+  Power-Button-Geräte und Raumkacheln können gefiltert werden.
+- Die Suchfilter aktualisieren die angezeigten Einträge während der Eingabe;
+  sie verändern nicht die zugrunde liegenden Auswahl- oder
+  Ausblende-Einstellungen.
+- Allgemeine Überarbeitung und Stabilisierung der bestehenden Funktionen
+  als Grundlage für die folgenden Einstellungs- und Darstellungsupdates.
 - Ein konfigurierbarer Download-Geschwindigkeitssensor wird in der
   Kopfzeile angezeigt und bei Zustandsänderungen aktualisiert.
 - Raumkacheln blenden Statussymbole für ausgeschaltete Geräte sowie
   nicht positive Momentanleistung und Tagesverbräuche aus.
-
-### Version 3.0.x
-
 - Eigene Raumhintergründe können über eine HTTP(S)-Bild-URL, einen lokalen
   `/local/`- oder `/hacsfiles/`-Pfad oder durch Upload einer JPG-, PNG-
   oder WebP-Datei (bis 12 MB) festgelegt werden.
