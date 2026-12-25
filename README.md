@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.12**
+**Version 3.0.13**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -327,13 +327,18 @@ Wert und die Vorzeichenkonvention des Sensors maßgeblich.
 Unter dem Energiefluss zeigt **Aktuelle Leistungsverteilung** den
 Hausverbrauch als 100-Prozent-Balken. Farbige Segmente und Verbindungslinien
 ordnen die von Home Assistant erkannten Leistungssensoren ihren Anteilen zu.
-Die Anzeige berücksichtigt alle verfügbaren `sensor.*`-Entitäten mit der
-Geräteklasse Leistung oder einer Einheit in W bzw. kW, unabhängig davon, ob
-sie unter **Leistungssensoren** zur Anzeige ausgewählt wurden. Nicht einzeln
-erfasster Verbrauch wird grau markiert. Überschreiten die addierten
-Sensorwerte den Hausverbrauch, werden die Sensoranteile auf 100 Prozent
-normiert; ohne verfügbaren Hausverbrauch werden sie ebenfalls untereinander
-normiert. Bei vielen Sensoren lässt sich die Grafik horizontal scrollen.
+Angezeigt werden alle verfügbaren `sensor.*`-Entitäten mit der Geräteklasse
+Leistung oder einer Einheit in W bzw. kW, die aktuell mehr als 0 W melden,
+unabhängig davon, ob sie unter **Leistungssensoren** zur Anzeige ausgewählt
+wurden. Werte bis einschließlich 5 W werden als **Niedrigverbraucher**
+zusammengefasst. Ein Hover-Tooltip listet die enthaltenen Sensoren mit ihren
+Werten auf; bei einzeln gezeigten Verbrauchern zeigt er ebenfalls den
+Namen und Wattwert. Der restliche Anteil heißt **Nicht erfasst** und wird
+grau markiert.
+Überschreiten die addierten Sensorwerte den Hausverbrauch, werden die
+Sensoranteile auf 100 Prozent normiert; bei 0 W oder nicht verfügbarem
+Hausverbrauch werden sie ebenfalls untereinander normiert. Bei vielen
+Sensoren lässt sich die Grafik horizontal scrollen.
 
 ### Leistungssensoren
 

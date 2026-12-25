@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.12";
+const CARD_VERSION = "3.0.13";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2076,63 +2076,80 @@ class SmartHomeProCard extends HTMLElement {
 
   _powerDistributionMarkup(homePower) {
     const registry = new Map(this._entities.map(entity => [entity.entity_id, entity]));
-    const sensors = Object.values(this._hass?.states || {})
+    const allSensors = Object.values(this._hass?.states || {})
       .filter(state => state.entity_id?.startsWith("sensor.") && this._isPowerEntity({ entity_id: state.entity_id, stateObj: state }))
       .map(state => ({ ...(registry.get(state.entity_id) || {}), entity_id: state.entity_id, stateObj: state }))
       .sort((a, b) => this._energyDisplayName(a).localeCompare(this._energyDisplayName(b), "de"));
-    if (!sensors.length) return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><h2>Aktuelle Leistungsverteilung</h2></header><p class="energy-distribution-empty">Keine Leistungssensoren gefunden.</p></section>`;
 
-    const watts = entity => {
+    const watts = (entity, absolute = false) => {
       const state = entity?.stateObj;
       if (!state || ["unknown", "unavailable"].includes(String(state.state).toLowerCase())) return null;
       const value = Number(state.state);
       if (!Number.isFinite(value)) return null;
       const unit = String(state.attributes?.unit_of_measurement || "W").toLowerCase();
-      if (unit === "kw") return Math.abs(value) * 1000;
-      if (unit === "w") return Math.abs(value);
+      if (unit === "kw") return (absolute ? Math.abs(value) : value) * 1000;
+      if (unit === "w") return absolute ? Math.abs(value) : value;
       return null;
     };
-    const houseWatts = watts(homePower?.state ? { stateObj: homePower.state } : null);
-    const sensorWatts = sensors.map(watts);
+    const houseWatts = watts(homePower?.state ? { stateObj: homePower.state } : null, true);
+    const activeSensors = allSensors.map(entity => ({ entity, value: watts(entity) })).filter(item => item.value !== null && item.value > 0);
+    const sensors = activeSensors.map(item => item.entity);
+    const sensorWatts = activeSensors.map(item => item.value);
     const totalWatts = sensorWatts.reduce((sum, value) => sum + (value || 0), 0);
     const palette = ["#4dd7ed", "#ffbd59", "#a78bfa", "#55d6a5", "#ff6b8a", "#5b9dff", "#f28c45", "#7fd1b9", "#e879f9", "#c2d94c", "#fb7185", "#38bdf8"];
-    const chartWidth = Math.max(960, sensors.length * 92);
-    const slotWidth = chartWidth / sensors.length;
     const overHouse = Number.isFinite(houseWatts) && houseWatts > 0 && totalWatts > houseWatts;
     const denominator = Number.isFinite(houseWatts) && houseWatts > 0 ? (overHouse ? totalWatts : houseWatts) : totalWatts;
-    const sensorSegments = sensors.map((entity, index) => {
-      const value = sensorWatts[index];
-      const share = denominator > 0 && value !== null ? value / denominator * 100 : 0;
+    const wattsText = value => `${value.toLocaleString("de-DE", { maximumFractionDigits: 1 })} W`;
+    const sensorLabel = entity => this._energyConfig.names?.[entity.entity_id]?.trim() || entity.stateObj?.attributes?.friendly_name || entity.name || entity.original_name || entity.entity_id;
+    const regularSensors = activeSensors.filter(item => item.value > 5);
+    const lowPowerSensors = activeSensors.filter(item => item.value <= 5);
+    const sensorSegments = regularSensors.map(({ entity, value }, index) => {
+      const share = denominator > 0 ? value / denominator * 100 : 0;
       const color = palette[index] || `hsl(${Math.round(index * 137.508 % 360)} 72% 62%)`;
-      const labelX = slotWidth * (index + 0.5);
-      const top = index % 2 === 0;
-      const label = this._energyConfig.names?.[entity.entity_id]?.trim() || entity.stateObj?.attributes?.friendly_name || entity.name || entity.original_name || entity.entity_id;
-      const limit = Math.max(5, Math.floor(slotWidth / 7));
-      const shortLabel = label.length > limit ? `${label.slice(0, Math.max(1, limit - 1))}…` : label;
-      const valueText = value === null ? "–" : `${value.toLocaleString("de-DE", { maximumFractionDigits: 0 })} W`;
-      return { index, value, share, color, labelX, top, label, shortLabel, valueText };
+      const label = sensorLabel(entity);
+      const valueText = wattsText(value);
+      return { value, share, color, label, valueText, popupText: `${label} (${valueText})` };
     });
+    if (lowPowerSensors.length) {
+      const value = lowPowerSensors.reduce((sum, item) => sum + item.value, 0);
+      const share = denominator > 0 ? value / denominator * 100 : 0;
+      const valueText = wattsText(value);
+      const color = palette[sensorSegments.length] || `hsl(${Math.round(sensorSegments.length * 137.508 % 360)} 72% 62%)`;
+      const popupText = ["Niedrigverbraucher", ...lowPowerSensors.map(({ entity, value: sensorValue }) => `${sensorLabel(entity)} (${wattsText(sensorValue)})`)].join("\n");
+      sensorSegments.push({ value, share, color, label: "Niedrigverbraucher", valueText, popupText });
+    }
     const sensorShare = sensorSegments.reduce((sum, item) => sum + item.share, 0);
     const remainder = Math.max(0, 100 - sensorShare);
+    const distributionSegments = remainder > 0.1
+      ? [...sensorSegments, { value: null, share: remainder, color: "#718096", label: "Nicht erfasst", valueText: `${remainder.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`, isRemainder: true }]
+      : sensorSegments;
+    if (!distributionSegments.length) distributionSegments.push({ value: null, share: 100, color: "#718096", label: "Nicht erfasst", valueText: "100 %", isRemainder: true });
+    const chartWidth = Math.max(960, distributionSegments.length * 92);
+    const slotWidth = chartWidth / distributionSegments.length;
     let cursor = 0;
-    const segments = sensorSegments.map(item => {
+    const barRects = [];
+    const annotations = distributionSegments.map((item, index) => {
       const x = cursor;
       const width = chartWidth * item.share / 100;
       const center = x + width / 2;
       cursor += width;
-      const yEnd = item.top ? 36 : 102;
-      const yStart = item.top ? 57 : 81;
-      const path = `M ${center.toFixed(2)} ${yStart} L ${center.toFixed(2)} ${item.top ? 43 : 95} L ${item.labelX.toFixed(2)} ${item.top ? 43 : 95} L ${item.labelX.toFixed(2)} ${yEnd}`;
-      const labelY = item.top ? 13 : 119;
-      const valueY = item.top ? 29 : 135;
-      const segment = width > 0.25 ? `<rect x="${x.toFixed(2)}" y="57" width="${width.toFixed(2)}" height="24" fill="${item.color}"/>` : "";
-      const title = `${item.label}: ${item.valueText} · ${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`;
-      return `${segment}<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.5"/><circle cx="${center.toFixed(2)}" cy="69" r="3" fill="${item.color}"/><text x="${item.labelX.toFixed(2)}" y="${labelY}" text-anchor="middle" fill="${item.color}" class="distribution-label"><title>${this._esc(title)}</title>${this._esc(item.shortLabel)}</text><text x="${item.labelX.toFixed(2)}" y="${valueY}" text-anchor="middle" fill="${item.color}" class="distribution-value">${item.value === null ? "–" : `${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`}</text>`;
+      const top = index % 2 === 0;
+      const labelX = slotWidth * (index + 0.5);
+      const limit = Math.max(5, Math.floor(slotWidth / 7));
+      const shortLabel = item.label.length > limit ? `${item.label.slice(0, Math.max(1, limit - 1))}…` : item.label;
+      const yEnd = top ? 36 : 102;
+      const yStart = top ? 57 : 81;
+      const path = `M ${center.toFixed(2)} ${yStart} L ${center.toFixed(2)} ${top ? 43 : 95} L ${labelX.toFixed(2)} ${top ? 43 : 95} L ${labelX.toFixed(2)} ${yEnd}`;
+      const labelY = top ? 13 : 119;
+      const valueY = top ? 29 : 135;
+      if (width > 0) barRects.push(`<rect x="${x.toFixed(2)}" y="57" width="${width.toFixed(2)}" height="24" fill="${item.color}"/>`);
+      const title = item.popupText || `${item.label} (${item.valueText})`;
+      return `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.5"/><circle cx="${center.toFixed(2)}" cy="69" r="3" fill="${item.color}"/><text x="${labelX.toFixed(2)}" y="${labelY}" text-anchor="middle" fill="${item.color}" class="distribution-label"><title>${this._esc(title)}</title>${this._esc(shortLabel)}</text><text x="${labelX.toFixed(2)}" y="${valueY}" text-anchor="middle" fill="${item.color}" class="distribution-value">${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</text>`;
     }).join("");
-    const remainderMarkup = remainder > 0.1 ? `<rect x="${cursor.toFixed(2)}" y="57" width="${(chartWidth * remainder / 100).toFixed(2)}" height="24" fill="#718096"/><text x="${(cursor + chartWidth * remainder / 200).toFixed(2)}" y="73" text-anchor="middle" fill="#fff" class="distribution-remainder-label">${remainder.toLocaleString("de-DE", { maximumFractionDigits: 0 })} %</text>` : "";
     const houseText = Number.isFinite(houseWatts) ? `${houseWatts.toLocaleString("de-DE", { maximumFractionDigits: 0 })} W` : "nicht verfügbar";
-    const note = overHouse ? "Die Sensorwerte überschreiten den Hausverbrauch; Anteile wurden auf 100 % normiert." : Number.isFinite(houseWatts) && houseWatts > 0 ? "Nicht einzeln erfasster Verbrauch ist grau dargestellt." : "Hausverbrauch fehlt; Sensoranteile sind auf 100 % normiert.";
-    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Aktuelle Leistungsverteilung</h2><p>Hausverbrauch: ${houseText} · 100 %</p></div><small>${sensors.length} Leistungssensor${sensors.length === 1 ? "" : "en"}</small></header><div class="energy-distribution-chart-scroll"><svg class="energy-distribution-chart" viewBox="0 0 ${chartWidth} 150" width="${chartWidth}" height="150" preserveAspectRatio="none" style="width:max(100%,${chartWidth}px);height:150px" role="img" aria-label="Aktuelle Leistungsverteilung für ${sensors.length} Leistungssensoren"><rect x="0.75" y="56.25" width="${chartWidth - 1.5}" height="25.5" rx="12.75" fill="#101b2a" stroke="rgba(180,218,248,.4)" stroke-width="1.5"/>${segments}${remainderMarkup}</svg></div><p class="energy-distribution-note">${note}</p></section>`;
+    const note = overHouse ? "Die Sensorwerte überschreiten den Hausverbrauch; Anteile wurden auf 100 % normiert." : Number.isFinite(houseWatts) && houseWatts > 0 ? "Nicht einzeln erfasster Verbrauch ist grau dargestellt." : "Hausverbrauch ist 0 W oder nicht verfügbar; Sensoranteile sind auf 100 % normiert.";
+    const barClipId = "energy-distribution-bar-clip";
+    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Aktuelle Leistungsverteilung</h2><p>Hausverbrauch: ${houseText} · 100 %</p></div><small>${sensors.length} aktive Leistungssensor${sensors.length === 1 ? "" : "en"}</small></header><div class="energy-distribution-chart-scroll"><svg class="energy-distribution-chart" viewBox="0 0 ${chartWidth} 150" width="${chartWidth}" height="150" preserveAspectRatio="none" style="width:max(100%,${chartWidth}px);height:150px" role="img" aria-label="Aktuelle Leistungsverteilung für ${sensors.length} aktive Leistungssensoren"><defs><clipPath id="${barClipId}"><rect x="1" y="57" width="${chartWidth - 2}" height="24" rx="12"/></clipPath></defs><rect x="0.75" y="56.25" width="${chartWidth - 1.5}" height="25.5" rx="12.75" fill="#101b2a"/><g clip-path="url(#${barClipId})">${barRects.join("")}</g><rect x="0.75" y="56.25" width="${chartWidth - 1.5}" height="25.5" rx="12.75" fill="none" stroke="rgba(180,218,248,.4)" stroke-width="1.5"/>${annotations}</svg></div><p class="energy-distribution-note">${note}</p></section>`;
   }
 
   _energyView() {
