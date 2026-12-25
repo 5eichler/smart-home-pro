@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.13**
+**Version 3.0.14**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -334,7 +334,8 @@ wurden. Werte bis einschließlich 5 W werden als **Niedrigverbraucher**
 zusammengefasst. Ein Hover-Tooltip listet die enthaltenen Sensoren mit ihren
 Werten auf; bei einzeln gezeigten Verbrauchern zeigt er ebenfalls den
 Namen und Wattwert. Der restliche Anteil heißt **Nicht erfasst** und wird
-grau markiert.
+grau markiert. Welche Leistungssensoren berücksichtigt werden, kannst du
+unter **Einstellungen → Energie → Aktuelle Leistungsverteilung** auswählen.
 Überschreiten die addierten Sensorwerte den Hausverbrauch, werden die
 Sensoranteile auf 100 Prozent normiert; bei 0 W oder nicht verfügbarem
 Hausverbrauch werden sie ebenfalls untereinander normiert. Bei vielen
@@ -773,6 +774,16 @@ Systemprotokoll schreiben.
 - Die aktuellen Leistungswerte im Energieflussdiagramm sind größer
   dargestellt und dadurch leichter lesbar. Auf schmalen Displays wird
   die Schriftgröße angepasst.
+- Die Energieseite zeigt unter dem Energiefluss die **Aktuelle
+  Leistungsverteilung** als abgerundeten 100-Prozent-Balken mit farbigen
+  Sensorsegmenten, Namen und Verbindungslinien. In den Energieeinstellungen
+  lassen sich die berücksichtigten Sensoren auswählen; beim ersten Aufruf
+  sind alle erkannten Leistungssensoren ausgewählt. Sensoren ohne aktuellen
+  positiven Leistungswert bleiben ausgeblendet.
+- Sensoren mit einem positiven Messwert bis einschließlich 5 W werden als
+  **Niedrigverbraucher** zusammengefasst. Hover-Tooltips zeigen für diese
+  Gruppe alle Namen und Wattwerte sowie für einzelne Segmente den jeweiligen
+  Namen und Wattwert. Nicht erfasster Verbrauch wird grau dargestellt.
 - Bei offenen, im Übersichts-Widget sichtbaren Türen oder Fenstern erscheint ein rotes Kopfzeilen-Badge; ein Klick zeigt ausschließlich diese offenen Kontakte.
 - Die Eingabe eigener Raum- und Leistungssensor-Titel behält den Fokus während Home-Assistant-Zustandsupdates.
 - Energiefluss-Kacheln verwenden thematische Hintergrundbilder und dekorative SVG-Illustrationen; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
