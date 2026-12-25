@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.11**
+**Version 3.0.12**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -296,9 +296,10 @@ Raumkachel-Zeile bei den Energieangaben.
 
 Die Energieseite bündelt den aktuellen Energiefluss, einzelne
 Leistungssensoren und eine historische Verbrauchszusammenfassung. Die
-angezeigten Werte stammen aus den in den Einstellungen ausgewählten
-Home-Assistant-Entitäten. Welche Kacheln sinnvolle Werte zeigen, hängt
-von den vorhandenen Sensoren und deren Einheiten ab.
+Energiefluss und Zusammenfassung verwenden die in den Einstellungen
+ausgewählten Home-Assistant-Entitäten. Die Leistungsverteilung bezieht alle
+erkannten Leistungssensoren ein. Welche Anzeigen sinnvolle Werte zeigen,
+hängt von den vorhandenen Sensoren und deren Einheiten ab.
 
 ### Energiefluss
 
@@ -320,6 +321,19 @@ Kacheln angepasst. Die Kacheln zeigen je nach Messwert und Betriebszustand
 unterschiedliche farbliche Hervorhebungen. Die Farben sind eine
 Statushilfe; für die genaue Interpretation ist weiterhin der angezeigte
 Wert und die Vorzeichenkonvention des Sensors maßgeblich.
+
+### Aktuelle Leistungsverteilung
+
+Unter dem Energiefluss zeigt **Aktuelle Leistungsverteilung** den
+Hausverbrauch als 100-Prozent-Balken. Farbige Segmente und Verbindungslinien
+ordnen die von Home Assistant erkannten Leistungssensoren ihren Anteilen zu.
+Die Anzeige berücksichtigt alle verfügbaren `sensor.*`-Entitäten mit der
+Geräteklasse Leistung oder einer Einheit in W bzw. kW, unabhängig davon, ob
+sie unter **Leistungssensoren** zur Anzeige ausgewählt wurden. Nicht einzeln
+erfasster Verbrauch wird grau markiert. Überschreiten die addierten
+Sensorwerte den Hausverbrauch, werden die Sensoranteile auf 100 Prozent
+normiert; ohne verfügbaren Hausverbrauch werden sie ebenfalls untereinander
+normiert. Bei vielen Sensoren lässt sich die Grafik horizontal scrollen.
 
 ### Leistungssensoren
 
@@ -510,21 +524,21 @@ Kopfzeilenfunktionen eingerichtet.
   Sensorupdates aktualisiert; unterstützte Einheiten werden in Mbit/s
   umgerechnet.
 
-#### Raumkacheln und eigene Hintergründe
+#### Raumkacheln
 
 In der Liste **Raumkacheln** kannst du Räume suchen und für jeden Raum
-separat Titel, Hintergrundbild und Sichtbarkeit festlegen. Ein leerer
-Titel verwendet den ursprünglichen Bereichsnamen. **Automatisch** wählt
-ein Motiv passend zum Raumtyp. Alternativ kannst du ein vorgegebenes
-Motiv, eine eigene HTTP(S)-Bild-URL, einen `/local/`- oder
-`/hacsfiles/`-Pfad oder einen Bild-Upload verwenden. Unterstützt werden
-JPG, PNG und WebP. Die Bilder werden für die Speicherung verkleinert und
-komprimiert. Mit **Ausblenden** entfernst du eine Raumkachel aus der
-Übersicht; der Raum bleibt über die Seitenleiste erreichbar.
+separat Titel und Sichtbarkeit festlegen. Ein leerer Titel verwendet den
+ursprünglichen Bereichsnamen. Mit **Ausblenden** entfernst du eine
+Raumkachel aus der Übersicht; der Raum bleibt über die Seitenleiste
+erreichbar.
 
-Unter **Übersichts- und Zusammenfassungskacheln** kannst du eigene
-Hintergrundbilder für die vier Übersichtskacheln (Klima, Licht, Schalter,
-Türen & Fenster) und die Kacheln der Energie-Zusammenfassung hochladen.
+Unter **Übersichts- und Zusammenfassungskacheln** kannst du für jede der
+vier Übersichtskacheln (Klima, Licht, Schalter, Türen & Fenster) und jede
+der sechs Energie-Zusammenfassungskacheln (Solarerzeugung, Hausverbrauch,
+Netzbezug, Batterie, Autarkie, Wallbox) ein eigenes Hintergrundbild
+hochladen. Unterstützt werden JPG, PNG und WebP bis 12 MB. Die Bilder
+werden verkleinert und im Home-Assistant-Benutzerkonto gespeichert; mit
+**Standardbild verwenden** stellst du das jeweilige Motiv zurück.
 
 ### Geräte ausblenden
 
@@ -745,9 +759,8 @@ Systemprotokoll schreiben.
   Kopfzeile angezeigt und bei Zustandsänderungen aktualisiert.
 - Raumkacheln blenden Statussymbole für ausgeschaltete Geräte sowie
   nicht positive Momentanleistung und Tagesverbräuche aus.
-- Eigene Raumhintergründe können über eine HTTP(S)-Bild-URL, einen lokalen
-  `/local/`- oder `/hacsfiles/`-Pfad oder durch Upload einer JPG-, PNG-
-  oder WebP-Datei (bis 12 MB) festgelegt werden.
+- Die Einstellungsoptionen für eigene Hintergründe der Raumkacheln wurden
+  entfernt.
 - Die Verbindungslinien im Energieflussdiagramm werden passend zu den
   Kachelpositionen und der verfügbaren Größe dynamisch ausgerichtet.
 - Die Fahrzeugübersicht erhält einen gestalteten Kopfbereich und
@@ -762,7 +775,8 @@ Systemprotokoll schreiben.
 - Das Wetter-Popup zeigt für aktive NINA-Warnungen deren Überschriften und betroffene Regionen an.
 - Raum-Popups zeigen zugeordnete Kameras mit regelmäßig aktualisierten Livebild-Vorschauen; verfügbare Widgets lassen sich pro Raum über „Anordnen“ verschieben. Die Reihenfolge wird lokal gespeichert.
 - Raumkacheln zeigen zugeordnete offene Türen und Fenster gelb hervorgehoben sowie die verfügbare Raumtemperatur; Klimagerätewerte werden vor einem Mittelwert der Temperatursensoren bevorzugt.
-- Titel, Hintergrundbild und Sichtbarkeit der einzelnen Raumkacheln werden gemeinsam im Bereich **Allgemein → Raumkacheln** konfiguriert.
+- Titel und Sichtbarkeit der einzelnen Raumkacheln werden gemeinsam im
+  Bereich **Allgemein → Raumkacheln** konfiguriert.
 - Einstellungen werden zusätzlich im Home-Assistant-Benutzerspeicher synchronisiert; die lokale Kopie bleibt als Rückfalloption erhalten.
 - Kalender werden in kleinen parallelen Gruppen geladen. Ein Fehler eines Kalenders blockiert die übrigen Kalender nicht.
 - Auf kleinen Displays reduziert die Karte die Glasunschärfe; bei aktivierter Betriebssystemoption für reduzierte Bewegung werden Animationen und Übergänge minimiert.
