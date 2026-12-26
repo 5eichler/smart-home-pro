@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.22";
+const CARD_VERSION = "3.0.23";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1073,6 +1073,26 @@ class SmartHomeProCard extends HTMLElement {
   _tileBackgroundStyle(group, key, fallback) {
     const custom = this._settings.tileBackgrounds?.[`${group}:${key}`];
     return this._backgroundStyle(group === "overview" ? "--overview-tile-background" : "--summary-tile-background", custom || fallback);
+  }
+
+  _backgroundAssetName(asset) {
+    const value = String(asset || "");
+    if (!value) return "Standardbild";
+    if (/^data:image\//i.test(value)) return "Eigenes Bild";
+    let path = value;
+    if (this._isBackgroundMediaId(value)) path = value.replace(/^media-source:\/\/media_source\/local\/?/i, "");
+    else {
+      try { path = new URL(value, window.location.origin).pathname; } catch (_) {}
+    }
+    const fileName = path.split("/").filter(Boolean).pop() || "Standardbild";
+    try { return decodeURIComponent(fileName); } catch (_) { return fileName; }
+  }
+
+  _backgroundPreviewMarkup(asset, label) {
+    const style = this._backgroundStyle("--tile-preview-background", asset);
+    const name = this._backgroundAssetName(asset);
+    const unavailable = style.endsWith(":none");
+    return `<div class="tile-background-preview-wrap"><div class="tile-background-preview${unavailable ? " is-unavailable" : ""}" style="${style}" role="img" aria-label="${this._esc(label)}: ${this._esc(name)}" title="${this._esc(name)}">${unavailable ? this._icon("mdi:image-off-outline",20) : ""}</div><small title="${this._esc(name)}">${this._esc(name)}</small></div>`;
   }
 
   _isBackgroundMediaId(value) {
@@ -2586,11 +2606,13 @@ class SmartHomeProCard extends HTMLElement {
     const roomTileSettingsRows = this._roomOrderedAreas(this._areas).map(area => {
       const hidden = this._hiddenRooms.has(area.area_id);
       const hasCustomBackground = Boolean(this._settings.roomCustomBackgrounds?.[area.area_id]);
+      const backgroundPreview = this._backgroundPreviewMarkup(this._roomBackgroundAsset(area), `Hintergrundbild für ${area.name}`);
       return `<div class="room-tile-settings-row">
         <div class="room-tile-settings-heading"><strong>${this._esc(area.name)}</strong><small>Hintergrundbild aus dem Home-Assistant-Medienordner auswählen</small></div>
         <div class="room-tile-settings-controls">
           <label class="room-tile-control room-tile-title-control"><span>Titel</span><input class="room-title-input" type="text" data-room-title="${this._esc(area.area_id)}" value="${this._esc(this._settings.roomTitles?.[area.area_id] || "")}" placeholder="${this._esc(area.name)}" aria-label="Titel für ${this._esc(area.name)}"></label>
           <label class="room-tile-control room-tile-hide-control"><input type="checkbox" data-hide-room="${this._esc(area.area_id)}" ${hidden ? "checked" : ""} aria-label="Raumkachel ausblenden: ${this._esc(area.name)}"><span>Ausblenden</span></label>
+          ${backgroundPreview}
           <button class="tile-background-reset" type="button" data-background-media-open="room" data-background-media-key="${this._esc(area.area_id)}" data-background-media-label="${this._esc(area.name)}">${this._icon("mdi:image-multiple-outline",16)} Bild auswählen</button>
           ${hasCustomBackground ? `<button class="tile-background-reset" type="button" data-room-background-reset="${this._esc(area.area_id)}">Standardbild verwenden</button>` : ""}
         </div>
@@ -2599,7 +2621,11 @@ class SmartHomeProCard extends HTMLElement {
     const hiddenRoomCount = this._areas.filter(area => this._hiddenRooms.has(area.area_id)).length;
     const tileBackgroundRows = TILE_BACKGROUND_OPTIONS.map(option => {
       const hasCustomBackground = Boolean(this._settings.tileBackgrounds?.[option.key]);
-      return `<div class="room-tile-settings-row tile-background-settings-row"><div class="room-tile-settings-heading"><strong>${option.label}</strong><small>Bild aus dem Home-Assistant-Medienordner auswählen</small></div><div class="room-tile-settings-controls"><button class="tile-background-reset" type="button" data-background-media-open="tile" data-background-media-key="${option.key}" data-background-media-label="${this._esc(option.label)}">${this._icon("mdi:image-multiple-outline",16)} Bild auswählen</button>${hasCustomBackground ? `<button class="tile-background-reset" type="button" data-tile-background-reset="${option.key}">Standardbild verwenden</button>` : ""}</div></div>`;
+      const backgroundGroup = option.key.startsWith("overview:") ? "overview" : "summary";
+      const backgroundKey = option.key.slice(option.key.indexOf(":") + 1);
+      const backgroundFallback = `${backgroundGroup}-${backgroundKey}.svg`;
+      const backgroundPreview = this._backgroundPreviewMarkup(this._settings.tileBackgrounds?.[option.key] || backgroundFallback, `Hintergrundbild für ${option.label}`);
+      return `<div class="room-tile-settings-row tile-background-settings-row"><div class="room-tile-settings-heading"><strong>${option.label}</strong><small>Bild aus dem Home-Assistant-Medienordner auswählen</small></div><div class="room-tile-settings-controls">${backgroundPreview}<button class="tile-background-reset" type="button" data-background-media-open="tile" data-background-media-key="${option.key}" data-background-media-label="${this._esc(option.label)}">${this._icon("mdi:image-multiple-outline",16)} Bild auswählen</button>${hasCustomBackground ? `<button class="tile-background-reset" type="button" data-tile-background-reset="${option.key}">Standardbild verwenden</button>` : ""}</div></div>`;
     }).join("");
     let body = "";
     if (this._settingsTab === "visibility") body = this._visibilitySettingsView();
@@ -3319,6 +3345,7 @@ class SmartHomeProCard extends HTMLElement {
       .background-media-list{min-height:100px;overflow:auto;padding:8px 12px}.background-media-entry{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:var(--primary-text-color);text-align:left;cursor:pointer}.background-media-entry:hover{background:var(--secondary-background-color)}
       .background-media-icon{display:grid;place-items:center;color:var(--primary-color);flex:none}.background-media-entry-name{min-width:0;flex:1;overflow-wrap:anywhere}.background-media-loading{font-size:11px;color:var(--secondary-text-color)}
       .background-media-message{padding:18px 10px;color:var(--secondary-text-color);font-size:13px}.background-media-message.is-error{color:var(--error-color,#c62828)}
+      .tile-background-preview-wrap{display:flex;align-items:center;gap:8px;flex:none;min-width:0}.tile-background-preview{width:62px;height:44px;flex:none;border:1px solid var(--divider-color);border-radius:8px;background-color:var(--secondary-background-color);background-image:var(--tile-preview-background,none);background-size:cover;background-position:center;box-shadow:0 2px 6px #0002}.tile-background-preview.is-unavailable{display:grid;place-items:center;color:var(--secondary-text-color);background-image:none}.tile-background-preview-wrap>small{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--secondary-text-color);font-size:11px}
       .tile-background-reset{flex:none;padding:8px 10px;border:1px solid var(--divider-color);border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:11px;cursor:pointer}
       .room-tile-hide-control{flex:0 0 auto;flex-direction:row;align-items:center;gap:7px;padding:0 4px 9px;color:var(--primary-text-color);white-space:nowrap}
       .room-tile-hide-control input{width:18px;height:18px;accent-color:var(--primary-color)}
