@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.18";
+const CARD_VERSION = "3.0.19";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1131,8 +1131,10 @@ class SmartHomeProCard extends HTMLElement {
     const focus = active && active !== this.shadowRoot
       ? {
           path: this._getShadowNodePath(active),
+          attribute: [...active.attributes].find(attribute => /^data-[a-z0-9-]+$/i.test(attribute.name))?.name || null,
+          attributeValue: [...active.attributes].find(attribute => /^data-[a-z0-9-]+$/i.test(attribute.name))?.value,
           tagName: active.tagName,
-          value: ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName) ? active.value : undefined,
+          value: ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName) && !(active.tagName === "INPUT" && active.type === "file") ? active.value : undefined,
           checked: active.tagName === "INPUT" && ["checkbox", "radio"].includes(active.type) ? active.checked : undefined,
           selectionStart: typeof active.selectionStart === "number" ? active.selectionStart : null,
           selectionEnd: typeof active.selectionEnd === "number" ? active.selectionEnd : null,
@@ -1148,11 +1150,19 @@ class SmartHomeProCard extends HTMLElement {
       }
     });
 
-    return { focus, scrollPositions };
+    const openDisclosures = [...this.shadowRoot.querySelectorAll(".settings-disclosure[open]")]
+      .map(disclosure => disclosure.dataset.settingsDisclosure)
+      .filter(Boolean);
+    return { focus, scrollPositions, openDisclosures };
   }
 
   _restoreSettingsUiState(state) {
     if (!state || this._page !== "settings" || !this.shadowRoot) return;
+
+    const openDisclosures = new Set(state.openDisclosures || []);
+    this.shadowRoot.querySelectorAll(".settings-disclosure[data-settings-disclosure]").forEach(disclosure => {
+      disclosure.open = openDisclosures.has(disclosure.dataset.settingsDisclosure);
+    });
 
     for (const saved of state.scrollPositions || []) {
       const element = this._getShadowNodeFromPath(saved.path);
@@ -1162,8 +1172,13 @@ class SmartHomeProCard extends HTMLElement {
     }
 
     const savedFocus = state.focus;
-    if (!savedFocus?.path) return;
-    const element = this._getShadowNodeFromPath(savedFocus.path);
+    if (!savedFocus) return;
+    let element = null;
+    if (savedFocus.attribute && /^data-[a-z0-9-]+$/i.test(savedFocus.attribute)) {
+      element = [...this.shadowRoot.querySelectorAll(`[${savedFocus.attribute}]`)]
+        .find(candidate => candidate.getAttribute(savedFocus.attribute) === savedFocus.attributeValue && candidate.tagName === savedFocus.tagName) || null;
+    }
+    if (!element && savedFocus.path) element = this._getShadowNodeFromPath(savedFocus.path);
     if (!element || element.tagName !== savedFocus.tagName) return;
 
     if (savedFocus.value !== undefined && "value" in element) element.value = savedFocus.value;
@@ -1262,13 +1277,14 @@ class SmartHomeProCard extends HTMLElement {
   }
 
   _makeSettingsCardsCollapsible() {
-    this.shadowRoot.querySelectorAll(".settings-tab-content .settings-card").forEach(card => {
+    this.shadowRoot.querySelectorAll(".settings-tab-content .settings-card").forEach((card, index) => {
       const heading = [...card.children].find(child => child.tagName === "H2");
       if (!heading) return;
 
       const disclosure = document.createElement("details");
       for (const attribute of card.attributes) disclosure.setAttribute(attribute.name, attribute.value);
       disclosure.classList.add("settings-disclosure");
+      disclosure.dataset.settingsDisclosure = `${this._settingsTab}:${index}`;
 
       const summary = document.createElement("summary");
       summary.className = "settings-disclosure-heading";
