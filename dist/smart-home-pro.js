@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.20";
+const CARD_VERSION = "3.0.21";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -92,10 +92,10 @@ class SmartHomeProCard extends HTMLElement {
         ))
         : {};
       this._settings.roomCustomBackgrounds = this._settings.roomCustomBackgrounds && typeof this._settings.roomCustomBackgrounds === "object" && !Array.isArray(this._settings.roomCustomBackgrounds)
-        ? Object.fromEntries(Object.entries(this._settings.roomCustomBackgrounds).slice(0, 200).filter(([key, value]) => /^[a-z0-9_-]{1,128}$/i.test(key) && typeof value === "string" && value.length <= 145000 && /^(https?:\/\/|\/local\/|\/hacsfiles\/|data:image\/(jpeg|png|webp);base64,)/i.test(value)))
+        ? Object.fromEntries(Object.entries(this._settings.roomCustomBackgrounds).slice(0, 200).filter(([key, value]) => /^[a-z0-9_-]{1,128}$/i.test(key) && typeof value === "string" && value.length <= 145000 && /^(https?:\/\/|\/(local|hacsfiles|media)\/|data:image\/(jpeg|png|webp);base64,)/i.test(value)))
         : {};
       this._settings.tileBackgrounds = this._settings.tileBackgrounds && typeof this._settings.tileBackgrounds === "object" && !Array.isArray(this._settings.tileBackgrounds)
-        ? Object.fromEntries(Object.entries(this._settings.tileBackgrounds).filter(([key, value]) => TILE_BACKGROUND_KEYS.has(key) && typeof value === "string" && value.length <= 145000 && /^data:image\/jpeg;base64,/i.test(value)))
+        ? Object.fromEntries(Object.entries(this._settings.tileBackgrounds).filter(([key, value]) => TILE_BACKGROUND_KEYS.has(key) && typeof value === "string" && value.length <= 4096 && /^(https?:\/\/|\/(local|hacsfiles|media)\/|data:image\/(jpeg|png|webp);base64,)/i.test(value)))
         : {};
       this._settings.compact = this._settings.compact === true;
       this._settings.sidebarCollapsed = this._settings.sidebarCollapsed === true;
@@ -437,8 +437,8 @@ class SmartHomeProCard extends HTMLElement {
       this._settings = { compact: rawSettings.compact === true, sidebarCollapsed: rawSettings.sidebarCollapsed === true, ...rawSettings };
       this._settings.roomTitles = Object.fromEntries(Object.entries(this._settings.roomTitles || {}).slice(0, 200).filter(([k,v]) => /^[a-z0-9_-]{1,128}$/i.test(k) && typeof v === "string").map(([k,v]) => [k,v.slice(0,80)]));
       this._settings.roomBackgrounds = Object.fromEntries(Object.entries(this._settings.roomBackgrounds || {}).slice(0,200).filter(([k,v]) => /^[a-z0-9_-]{1,128}$/i.test(k) && ROOM_BACKGROUND_OPTIONS.some(o => o.value === v)));
-      this._settings.roomCustomBackgrounds = Object.fromEntries(Object.entries(this._settings.roomCustomBackgrounds || {}).slice(0,200).filter(([k,v]) => /^[a-z0-9_-]{1,128}$/i.test(k) && typeof v === "string" && v.length <= 145000 && /^(https?:\/\/|\/local\/|\/hacsfiles\/|data:image\/(jpeg|png|webp);base64,)/i.test(v)));
-      this._settings.tileBackgrounds = Object.fromEntries(Object.entries(this._settings.tileBackgrounds || {}).filter(([k,v]) => TILE_BACKGROUND_KEYS.has(k) && typeof v === "string" && v.length <= 145000 && /^data:image\/jpeg;base64,/i.test(v)));
+      this._settings.roomCustomBackgrounds = Object.fromEntries(Object.entries(this._settings.roomCustomBackgrounds || {}).slice(0,200).filter(([k,v]) => /^[a-z0-9_-]{1,128}$/i.test(k) && typeof v === "string" && v.length <= 145000 && /^(https?:\/\/|\/(local|hacsfiles|media)\/|data:image\/(jpeg|png|webp);base64,)/i.test(v)));
+      this._settings.tileBackgrounds = Object.fromEntries(Object.entries(this._settings.tileBackgrounds || {}).filter(([k,v]) => TILE_BACKGROUND_KEYS.has(k) && typeof v === "string" && v.length <= 4096 && /^(https?:\/\/|\/(local|hacsfiles|media)\/|data:image\/(jpeg|png|webp);base64,)/i.test(v)));
       this._settings.disabledToggleEntities = [...this._sanitizeEntityIdSet(this._settings.disabledToggleEntities)];
       this._settings.powerButtonEntities = [...this._sanitizeEntityIdSet(this._settings.powerButtonEntities)].filter(id => ["light", "switch", "input_boolean"].includes(id.split(".")[0])).slice(0, 100);
       this._settingsTab = ["general", "visibility", "controls", "energy"].includes(savedSettings?.tab) ? savedSettings.tab : this._settingsTab;
@@ -988,10 +988,52 @@ class SmartHomeProCard extends HTMLElement {
 
   _roomBackgroundAsset(area, forRoomWidgets = false) {
     const custom = this._settings.roomCustomBackgrounds?.[area?.area_id];
-    if (typeof custom === "string" && custom.length <= 145000 && /^(https?:\/\/|\/local\/|\/hacsfiles\/|data:image\/(jpeg|png|webp);base64,)/i.test(custom)) return custom;
+    if (typeof custom === "string" && custom.length <= 145000 && /^(https?:\/\/|\/(local|hacsfiles|media)\/|data:image\/(jpeg|png|webp);base64,)/i.test(custom)) return custom;
     const selection = this._settings.roomBackgrounds?.[area?.area_id];
     if (!selection || selection === "auto") return forRoomWidgets ? "room-widget-default.svg" : `room-${this._roomScene(area)}.svg`;
     return ROOM_BACKGROUND_OPTIONS.find(option => option.value === selection)?.asset || "room-widget-default.svg";
+  }
+
+  _normalizeBackgroundReference(input) {
+    if (typeof input !== "string") return "";
+    let value = input.trim();
+    if (!value || value.length > 4096) return "";
+    // Home Assistant filesystem paths are not browser URLs. Map the standard
+    // persistent www and media directories to their public frontend URLs.
+    value = value.replace(/^file:\/\//i, "");
+    value = value.replace(/^https?:\/\/[^/]+\/(?:config\/)?www\//i, "/local/");
+    value = value.replace(/^\/?(?:config\/)?www\//i, "/local/");
+    value = value.replace(/^https?:\/\/[^/]+\/(?:config\/)?media\//i, "/media/");
+    value = value.replace(/^\/?(?:config\/)?media\//i, "/media/");
+    if (/^media-source:\/\//i.test(value)) return value;
+    try {
+      const parsed = new URL(value, window.location.origin);
+      if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) return "";
+      if (parsed.origin !== window.location.origin) return parsed.href;
+      if (!/^\/(?:local|hacsfiles|media)\//i.test(parsed.pathname)) return "";
+      return parsed.href;
+    } catch (_) { return ""; }
+  }
+
+  async _resolveBackgroundReference(input) {
+    const normalized = this._normalizeBackgroundReference(input);
+    if (!normalized) throw new Error("Ungültiger Bildpfad. Erlaubt sind /local/, /media/, /hacsfiles/ oder eine vollständige Bild-URL.");
+    if (!/^media-source:\/\//i.test(normalized)) return normalized;
+    if (!this._hass?.callWS) throw new Error("Die Media-Quelle kann ohne Home-Assistant-Verbindung nicht aufgelöst werden.");
+    const result = await this._hass.callWS({ type: "media_source/resolve", media_content_id: normalized });
+    const url = this._normalizeBackgroundReference(result?.url || "");
+    if (!url) throw new Error("Home Assistant hat für diese Media-Quelle keine verwendbare Bild-URL geliefert.");
+    return url;
+  }
+
+  async _verifyBackgroundImage(url) {
+    await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Das Bild ist unter diesem Pfad nicht erreichbar oder kein unterstütztes Bildformat."));
+      image.src = url;
+    });
+    return url;
   }
 
   _backgroundStyle(property, asset) {
@@ -1004,7 +1046,7 @@ class SmartHomeProCard extends HTMLElement {
       try {
         let parsed;
         if (/^https?:\/\//i.test(value)) parsed = new URL(value);
-        else if (/^\/(local|hacsfiles)\//i.test(value)) parsed = new URL(value, window.location.origin);
+        else if (/^\/(local|hacsfiles|media)\//i.test(value)) parsed = new URL(value, window.location.origin);
         else {
           if (!value || value.startsWith("/") || value.startsWith("\\")) return `${property}:none`;
           parsed = new URL(value, ASSET_DIRECTORY_URL);
@@ -1026,7 +1068,7 @@ class SmartHomeProCard extends HTMLElement {
     return this._backgroundStyle(group === "overview" ? "--overview-tile-background" : "--summary-tile-background", custom || fallback);
   }
 
-  async _readTileBackgroundFile(file) {
+  async _prepareBackgroundUpload(file) {
     const supportedType = /^image\/(jpeg|png|webp)$/i.test(file?.type || "") || /\.(jpe?g|png|webp)$/i.test(file?.name || "");
     if (!file || !supportedType || file.size > 12 * 1024 * 1024) {
       throw new Error("Bitte eine JPG-, PNG- oder WebP-Datei bis maximal 12 MB auswählen.");
@@ -1034,31 +1076,62 @@ class SmartHomeProCard extends HTMLElement {
     const source = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
+      reader.onerror = () => reject(new Error("Die Bilddatei konnte nicht gelesen werden."));
       reader.readAsDataURL(file);
     });
     const image = await new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = reject;
+      img.onerror = () => reject(new Error("Die ausgewählte Datei ist kein lesbares Bild."));
       img.src = source;
     });
     if (!image.width || !image.height) throw new Error("Das ausgewählte Bild konnte nicht gelesen werden.");
-    let scale = Math.min(1, 1400 / Math.max(image.width, image.height));
-    for (let resizeAttempt = 0; resizeAttempt < 6; resizeAttempt += 1) {
+    let scale = Math.min(1, 1800 / Math.max(image.width, image.height));
+    for (let attempt = 0; attempt < 7; attempt += 1) {
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.width * scale));
       canvas.height = Math.max(1, Math.round(image.height * scale));
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Der Browser konnte die Bildverarbeitung nicht starten.");
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      for (const quality of [0.78, 0.66, 0.54, 0.42, 0.3]) {
-        const data = canvas.toDataURL("image/jpeg", quality);
-        if (data.length <= 145000) return data;
-      }
-      scale *= 0.75;
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.84));
+      if (blob && blob.size <= 5 * 1024 * 1024) return blob;
+      scale *= 0.78;
     }
-    throw new Error("Bild konnte nicht auf die erlaubte Größe verkleinert werden. Bitte ein anderes Bild verwenden.");
+    throw new Error("Das Bild konnte nicht ausreichend verkleinert werden. Bitte ein kleineres Bild verwenden.");
+  }
+
+  async _uploadBackgroundImage(file, slot) {
+    if (!this._hass) throw new Error("Keine Verbindung zu Home Assistant.");
+    const blob = await this._prepareBackgroundUpload(file);
+    const safeSlot = String(slot || "bild").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 80) || "bild";
+    const form = new FormData();
+    form.append("media_content_id", "media-source://media_source/local/smart-home-pro");
+    form.append("file", blob, `smart-home-pro-${safeSlot}.jpg`);
+    const endpoint = new URL("/api/media_source/local_source/upload", window.location.origin).href;
+    let response;
+    if (typeof this._hass.fetchWithAuth === "function") {
+      response = await this._hass.fetchWithAuth(endpoint, { method: "POST", body: form });
+    } else {
+      response = await fetch(endpoint, { method: "POST", body: form, credentials: "same-origin" });
+    }
+    if (!response?.ok) {
+      let detail = "";
+      try { const body = await response.json(); detail = body?.message || body?.error || ""; } catch (_) {}
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("Home Assistant hat den Upload abgelehnt. Dafür werden Administratorrechte benötigt.");
+      }
+      throw new Error(`Upload fehlgeschlagen (HTTP ${response?.status || "unbekannt"})${detail ? `: ${detail}` : "."}`);
+    }
+    const result = await response.json();
+    const mediaId = result?.media_content_id;
+    if (typeof mediaId !== "string" || !mediaId.startsWith("media-source://media_source/local/")) {
+      throw new Error("Home Assistant hat keine gültige Medienreferenz zurückgegeben.");
+    }
+    const resolved = await this._hass.callWS({ type: "media_source/resolve", media_content_id: mediaId });
+    const reference = this._normalizeBackgroundReference(resolved?.url || "");
+    if (!reference) throw new Error("Das Bild wurde gespeichert, aber Home Assistant konnte keine Bild-URL bereitstellen.");
+    return `${reference}${reference.includes("?") ? "&" : "?"}v=${Date.now()}`;
   }
 
   _iconFor(entity) {
@@ -2234,7 +2307,7 @@ class SmartHomeProCard extends HTMLElement {
       const valueY = top ? 29 : 155;
       if (width > 0) barRects.push(`<rect x="${x.toFixed(2)}" y="57" width="${width.toFixed(2)}" height="24" fill="${item.color}"/>`);
       const title = item.popupText || `${item.label} (${item.valueText})`;
-      return `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.6" stroke-linecap="round"/><circle cx="${center.toFixed(2)}" cy="69" r="3" fill="${item.color}"/><circle cx="${labelX.toFixed(2)}" cy="${top ? 34 : 119}" r="2" fill="${item.color}"/><text x="${labelX.toFixed(2)}" y="${labelY}" text-anchor="middle" fill="${item.color}" class="distribution-label"><title>${this._esc(title)}</title>${this._esc(shortLabel)}</text><text x="${labelX.toFixed(2)}" y="${valueY}" text-anchor="middle" fill="${item.color}" class="distribution-value">${this._esc(item.valueText)}</text>`;
+      return `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.6" stroke-linecap="round"/><circle cx="${center.toFixed(2)}" cy="69" r="3" fill="${item.color}"/><circle cx="${labelX.toFixed(2)}" cy="${top ? 34 : 119}" r="2" fill="${item.color}"/><text x="${labelX.toFixed(2)}" y="${labelY}" text-anchor="middle" class="distribution-label"><title>${this._esc(title)}</title>${this._esc(shortLabel)}</text><text x="${labelX.toFixed(2)}" y="${valueY}" text-anchor="middle" class="distribution-value">${this._esc(item.valueText)}</text>`;
     }).join("");
     const houseText = Number.isFinite(houseWatts) ? `${houseWatts.toLocaleString("de-DE", { maximumFractionDigits: 0 })} W` : "nicht verfügbar";
     const note = overHouse ? "Die Sensorwerte überschreiten den Hausverbrauch; Anteile wurden auf 100 % normiert." : Number.isFinite(houseWatts) && houseWatts > 0 ? "Nicht einzeln erfasster Verbrauch ist grau dargestellt." : "Hausverbrauch ist 0 W oder nicht verfügbar; Sensoranteile sind auf 100 % normiert.";
@@ -2448,11 +2521,13 @@ class SmartHomeProCard extends HTMLElement {
       const hidden = this._hiddenRooms.has(area.area_id);
       const hasCustomBackground = Boolean(this._settings.roomCustomBackgrounds?.[area.area_id]);
       return `<div class="room-tile-settings-row">
-        <div class="room-tile-settings-heading"><strong>${this._esc(area.name)}</strong><small>Raumkachel konfigurieren · Bild bis 12 MB</small></div>
+        <div class="room-tile-settings-heading"><strong>${this._esc(area.name)}</strong><small>Raumkachel konfigurieren · Bild bis 12 MB · Upload nach Home Assistant</small></div>
         <div class="room-tile-settings-controls">
           <label class="room-tile-control room-tile-title-control"><span>Titel</span><input class="room-title-input" type="text" data-room-title="${this._esc(area.area_id)}" value="${this._esc(this._settings.roomTitles?.[area.area_id] || "")}" placeholder="${this._esc(area.name)}" aria-label="Titel für ${this._esc(area.name)}"></label>
           <label class="room-tile-control room-tile-hide-control"><input type="checkbox" data-hide-room="${this._esc(area.area_id)}" ${hidden ? "checked" : ""} aria-label="Raumkachel ausblenden: ${this._esc(area.name)}"><span>Ausblenden</span></label>
           <label class="room-tile-control tile-background-upload"><span>Hintergrundbild hochladen</span><input type="file" accept="image/jpeg,image/png,image/webp" data-room-background-upload="${this._esc(area.area_id)}" aria-label="Eigenes Hintergrundbild für ${this._esc(area.name)} hochladen"></label>
+          <label class="room-tile-control tile-background-path"><span>Oder HA-Pfad / URL</span><input type="text" data-room-background-path="${this._esc(area.area_id)}" placeholder="/media/bilder/raum.jpg" value="${this._esc(this._settings.roomCustomBackgrounds?.[area.area_id] || "")}"></label>
+          <button class="tile-background-reset" type="button" data-room-background-apply="${this._esc(area.area_id)}">Pfad übernehmen</button>
           ${hasCustomBackground ? `<button class="tile-background-reset" type="button" data-room-background-reset="${this._esc(area.area_id)}">Standardbild verwenden</button>` : ""}
         </div>
       </div>`;
@@ -2460,7 +2535,7 @@ class SmartHomeProCard extends HTMLElement {
     const hiddenRoomCount = this._areas.filter(area => this._hiddenRooms.has(area.area_id)).length;
     const tileBackgroundRows = TILE_BACKGROUND_OPTIONS.map(option => {
       const hasCustomBackground = Boolean(this._settings.tileBackgrounds?.[option.key]);
-      return `<div class="room-tile-settings-row tile-background-settings-row"><div class="room-tile-settings-heading"><strong>${option.label}</strong><small>JPG, PNG oder WebP · maximal 12 MB</small></div><div class="room-tile-settings-controls"><label class="room-tile-control tile-background-upload"><span>Bilddatei hochladen</span><input type="file" accept="image/jpeg,image/png,image/webp" data-tile-background-upload="${option.key}" aria-label="Hintergrundbild für ${option.label} hochladen"></label>${hasCustomBackground ? `<button class="tile-background-reset" type="button" data-tile-background-reset="${option.key}">Standardbild verwenden</button>` : ""}</div></div>`;
+      return `<div class="room-tile-settings-row tile-background-settings-row"><div class="room-tile-settings-heading"><strong>${option.label}</strong><small>JPG, PNG oder WebP · maximal 12 MB</small></div><div class="room-tile-settings-controls"><label class="room-tile-control tile-background-upload"><span>Bilddatei hochladen</span><input type="file" accept="image/jpeg,image/png,image/webp" data-tile-background-upload="${option.key}" aria-label="Hintergrundbild für ${option.label} hochladen"></label><label class="room-tile-control tile-background-path"><span>Oder HA-Pfad / URL</span><input type="text" data-tile-background-path="${option.key}" placeholder="/media/bilder/kachel.jpg" value="${this._esc(this._settings.tileBackgrounds?.[option.key] || "")}"></label><button class="tile-background-reset" type="button" data-tile-background-apply="${option.key}">Pfad übernehmen</button>${hasCustomBackground ? `<button class="tile-background-reset" type="button" data-tile-background-reset="${option.key}">Standardbild verwenden</button>` : ""}</div></div>`;
     }).join("");
     let body = "";
     if (this._settingsTab === "visibility") body = this._visibilitySettingsView();
@@ -2475,7 +2550,7 @@ class SmartHomeProCard extends HTMLElement {
         <small>${this._powerButtonEntities().length} Geräte ausgewählt</small>
       </div>
       <div class="settings-card room-tile-settings-card"><h2>Raumkacheln</h2><p>Titel und Sichtbarkeit jeder Raumkachel an einer Stelle einstellen. Ein leerer Titel verwendet den ursprünglichen Raumnamen.</p><p><strong>${hiddenRoomCount}</strong> von ${this._areas.length} Raumkacheln ausgeblendet.</p><div class="room-tile-settings-list">${roomTileSettingsRows || `<p>Keine Räume gefunden.</p>`}</div></div>
-      <div class="settings-card room-tile-settings-card"><h2>Übersichts- und Zusammenfassungskacheln</h2><p>Lade für jede Kachel ein eigenes Hintergrundbild hoch. Die Bilder werden verkleinert und im Home-Assistant-Benutzerkonto gespeichert.</p><div class="room-tile-settings-list">${tileBackgroundRows}</div></div>
+      <div class="settings-card room-tile-settings-card"><h2>Übersichts- und Zusammenfassungskacheln</h2><p>Lade für jede Kachel ein eigenes Hintergrundbild von deinem Gerät hoch. Die Bilder werden verkleinert und dauerhaft im Home-Assistant-Medienordner <code>/media/smart-home-pro/</code> gespeichert. Sie stehen damit auch auf anderen Geräten zur Verfügung. Für den Upload sind Administratorrechte erforderlich.</p><div class="room-tile-settings-list">${tileBackgroundRows}</div></div>
       <div class="settings-card"><h2>Automatische Erkennung</h2><p>Bereiche, Geräte und Entitätszuordnungen werden direkt aus den Home-Assistant-Registern gelesen. Neue Zuordnungen können hier in den Einstellungen eingelesen werden.</p><p><strong>Zuletzt geladen:</strong> ${this._lastRegistryLoad ? new Date(this._lastRegistryLoad).toLocaleString("de-DE") : "Noch nicht geladen"}</p><button class="primary" data-refresh>${this._icon("mdi:refresh",17)} Register neu laden</button></div>
       <div class="settings-card"><h2>Wetter und Warnungen</h2><p>Wähle die Wetter-Integration für Kopfzeile und Vorhersage sowie den von der NINA-Integration bereitgestellten Warnsensor.</p>
         <div class="setting-row choice-setting-row"><span><strong>Internetgeschwindigkeit</strong><small>Sensor für die aktuelle Download-Geschwindigkeit (z. B. Speedtest-Integration). Die Anzeige in der Kopfzeile wird automatisch mit jedem Sensor-Update aktualisiert.</small></span>${this._choiceControl("internet-speed", "Download-Geschwindigkeit", this._internetSpeedEntity, [{value:"",label:"Nicht ausgewählt"}, ...Object.values(this._hass.states).filter(x=>x.entity_id.startsWith("sensor.")).sort((a,b)=>(a.attributes.friendly_name||a.entity_id).localeCompare(b.attributes.friendly_name||b.entity_id,"de")).map(x=>({value:x.entity_id,label:x.attributes.friendly_name||x.entity_id,detail:`${x.entity_id}${x.attributes.unit_of_measurement ? " · "+x.attributes.unit_of_measurement : ""}`}))], "Nicht ausgewählt")}</div>
@@ -2878,12 +2953,15 @@ class SmartHomeProCard extends HTMLElement {
       const file = el.files?.[0];
       if (!file || !TILE_BACKGROUND_KEYS.has(key)) return;
       try {
-        const data = await this._readTileBackgroundFile(file);
+        el.disabled = true;
+        const data = await this._uploadBackgroundImage(file, `tile-${key}`);
         this._settings.tileBackgrounds = { ...(this._settings.tileBackgrounds || {}), [key]: data };
         this._persistSettings();
         this._render();
+        window.alert("Hintergrundbild wurde dauerhaft in Home Assistant gespeichert.");
       } catch (err) {
-        this._logHomeAssistant("warning", `Hintergrundbild für ${key} konnte nicht verarbeitet werden`, err);
+        this._logHomeAssistant("warning", `Hintergrundbild für ${key} konnte nicht hochgeladen werden`, err);
+        window.alert(err?.message || "Das Hintergrundbild konnte nicht hochgeladen werden.");
       } finally { el.value = ""; }
     }));
     this.shadowRoot.querySelectorAll("[data-room-background-upload]").forEach(el => el.addEventListener("change", async () => {
@@ -2891,13 +2969,36 @@ class SmartHomeProCard extends HTMLElement {
       const file = el.files?.[0];
       if (!file || !this._areas.some(area => area.area_id === areaId)) return;
       try {
-        const data = await this._readTileBackgroundFile(file);
+        el.disabled = true;
+        const data = await this._uploadBackgroundImage(file, `room-${areaId}`);
         this._settings.roomCustomBackgrounds = { ...(this._settings.roomCustomBackgrounds || {}), [areaId]: data };
         this._persistSettings();
         this._render();
+        window.alert("Raum-Hintergrundbild wurde dauerhaft in Home Assistant gespeichert.");
       } catch (err) {
-        this._logHomeAssistant("warning", `Hintergrundbild für Raum ${areaId} konnte nicht verarbeitet werden`, err);
+        this._logHomeAssistant("warning", `Hintergrundbild für Raum ${areaId} konnte nicht hochgeladen werden`, err);
+        window.alert(err?.message || "Das Raum-Hintergrundbild konnte nicht hochgeladen werden.");
       } finally { el.value = ""; }
+    }));
+    this.shadowRoot.querySelectorAll("[data-tile-background-apply]").forEach(el => el.addEventListener("click", async () => {
+      const key = el.dataset.tileBackgroundApply;
+      const roomInput = [...this.shadowRoot.querySelectorAll("[data-room-background-path]")].find(input => input.dataset.roomBackgroundPath === key);
+      const tileInput = [...this.shadowRoot.querySelectorAll("[data-tile-background-path]")].find(input => input.dataset.tileBackgroundPath === key);
+      const input = roomInput || tileInput;
+      if (!input) return;
+      try {
+        const reference = await this._verifyBackgroundImage(await this._resolveBackgroundReference(input.value));
+        if (roomInput && this._areas.some(area => area.area_id === key)) {
+          this._settings.roomCustomBackgrounds = { ...(this._settings.roomCustomBackgrounds || {}), [key]: reference };
+        } else if (tileInput && TILE_BACKGROUND_KEYS.has(key)) {
+          this._settings.tileBackgrounds = { ...(this._settings.tileBackgrounds || {}), [key]: reference };
+        } else return;
+        this._persistSettings();
+        this._render();
+      } catch (err) {
+        this._logHomeAssistant("warning", `Hintergrundbild-Pfad konnte nicht übernommen werden: ${key}`, err);
+        window.alert(err?.message || "Der Bildpfad konnte nicht übernommen werden.");
+      }
     }));
     this.shadowRoot.querySelectorAll("[data-tile-background-reset]").forEach(el => el.addEventListener("click", () => {
       const key = el.dataset.tileBackgroundReset;
@@ -3161,7 +3262,7 @@ class SmartHomeProCard extends HTMLElement {
       .room-tile-control>span{white-space:nowrap}
       .room-tile-title-control{flex:1 1 180px}
       .room-tile-title-control .room-title-input{box-sizing:border-box;width:100%!important;max-width:none;height:36px!important}
-      .tile-background-upload{flex:1 1 220px}.tile-background-upload input{box-sizing:border-box;width:100%;max-width:100%;font-size:11px;color:var(--primary-text-color)}
+      .tile-background-upload{flex:1 1 220px}.tile-background-upload input{box-sizing:border-box;width:100%;max-width:100%;font-size:11px;color:var(--primary-text-color)}.tile-background-path{flex:1 1 220px}.tile-background-path input{box-sizing:border-box;width:100%;max-width:100%;padding:8px;border:1px solid var(--divider-color);border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:11px}
       .tile-background-reset{flex:none;padding:8px 10px;border:1px solid var(--divider-color);border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:11px;cursor:pointer}
       .room-tile-hide-control{flex:0 0 auto;flex-direction:row;align-items:center;gap:7px;padding:0 4px 9px;color:var(--primary-text-color);white-space:nowrap}
       .room-tile-hide-control input{width:18px;height:18px;accent-color:var(--primary-color)}
@@ -3298,7 +3399,8 @@ class SmartHomeProCard extends HTMLElement {
       .energy-distribution-chart-scroll{width:100%;overflow:auto hidden;overscroll-behavior-x:contain}
       .energy-distribution-chart{display:block;width:max(100%,960px);max-width:none;height:170px}
       .energy-distribution-chart text{font-family:var(--paper-font-body1_-_font-family,Roboto,Arial,sans-serif);font-size:12px;font-weight:650}
-      .energy-distribution-chart .distribution-value{font-size:11px;font-weight:550}
+      .energy-distribution-chart .distribution-label,.energy-distribution-chart .distribution-value{fill:#f1f1f2}
+      .energy-distribution-chart .distribution-value{font-size:12px;font-weight:650}
       .energy-distribution-chart .distribution-remainder-label{font-size:11px}
       .energy-distribution-empty{margin:0;color:#aab8ca;font-size:12px}
       .energy-distribution-note{margin-top:0}
