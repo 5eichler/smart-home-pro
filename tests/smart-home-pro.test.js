@@ -62,38 +62,29 @@ test("Hintergrund-URLs erlauben nur sichere Quellen", () => {
   assert.match(card._backgroundStyle("--room-widget-background", "data:image/jpeg;base64,ZmFrZQ=="), /data:image\/jpeg;base64/);
 });
 
-test("Bildverarbeitung akzeptiert leeren MIME-Typ mit JPG-Endung und verkleinert bis zum Limit", async () => {
-  const canvasWidths = [];
-  sandbox.FileReader = class FileReaderStub {
-    readAsDataURL() {
-      this.result = "data:image/jpeg;base64,ZmFrZQ==";
-      queueMicrotask(() => this.onload());
-    }
-  };
-  sandbox.Image = class ImageStub {
-    set src(value) {
-      this.width = 2000;
-      this.height = 1000;
-      queueMicrotask(() => this.onload());
-    }
-  };
-  sandbox.document.createElement = tag => {
-    assert.equal(tag, "canvas");
-    return {
-      width: 0,
-      height: 0,
-      getContext: () => ({ drawImage() {} }),
-      toDataURL() {
-        canvasWidths.push(this.width);
-        return `data:image/jpeg;base64,${"A".repeat(this.width > 1100 ? 145000 : 128)}`;
-      },
-    };
+test("Hintergrundbilder werden als Home-Assistant-Medien referenziert und sicher aufgelöst", async () => {
+  const card = makeCard();
+  card._resolvedBackgroundMediaUrls = new Map();
+  card._pendingBackgroundMediaResolutions = new Map();
+  const calls = [];
+  card._hass = {
+    callWS: async message => {
+      calls.push(message);
+      return { url: "/media/local/wohnzimmer.jpg", mime_type: "image/jpeg" };
+    },
   };
 
-  const card = makeCard();
-  const result = await card._readTileBackgroundFile({ name: "background.jpg", type: "", size: 1024 });
-  assert.match(result, /^data:image\/jpeg;base64,/);
-  assert.ok(result.length <= 145000);
-  assert.deepEqual(canvasWidths, [1400, 1400, 1400, 1400, 1400, 1050]);
-  await assert.rejects(card._readTileBackgroundFile({ name: "background.svg", type: "image/svg+xml", size: 1024 }), /JPG-, PNG- oder WebP/);
+  const mediaId = "media-source://media_source/local/wohnzimmer.jpg";
+  assert.equal(card._isBackgroundMediaId(mediaId), true);
+  assert.equal(card._isBackgroundMediaId("media-source://media_source/remote/wohnzimmer.jpg"), false);
+  assert.equal(card._isBackgroundImageMedia({ title: "wohnzimmer.jpg" }), true);
+  assert.equal(card._isBackgroundImageMedia({ title: "film.mp4", mime_type: "video/mp4" }), false);
+
+  const url = await card._resolveBackgroundMediaUrl(mediaId);
+  assert.equal(url, "http://home-assistant.local/media/local/wohnzimmer.jpg");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].type, "media_source/resolve_media");
+  assert.equal(calls[0].media_content_id, mediaId);
+  assert.match(card._backgroundStyle("--room-widget-background", mediaId), /\/media\/local\/wohnzimmer.jpg/);
+  await assert.rejects(card._resolveBackgroundMediaUrl("media-source://media_source/remote/secret.jpg"), /Ungültige Media-Quelle/);
 });

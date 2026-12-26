@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.21**
+**Version 3.0.22**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -753,11 +753,12 @@ Systemprotokoll schreiben.
 - Auch die Kacheln der Energie-Zusammenfassung (**Solar**, **Netz**,
   **Hausverbrauch**, **Batterie**, **Wallbox** und **Autarkie**) unterstützen
   eigene Hintergründe.
-- Hintergrundbilder können über die Einstellungen hochgeladen werden.
-  Unterstützt werden JPG, PNG und WebP; die Bilder werden für die
-  Speicherung automatisch verkleinert und komprimiert.
-- Die eigenen Kachel-Hintergründe werden in den Karteneinstellungen
-  gespeichert und bleiben damit bei regulären Aktualisierungen erhalten.
+- Hintergrundbilder für Raum-, Übersichts- und Zusammenfassungskacheln
+  lassen sich in den Einstellungen über einen Medienbrowser aus vorhandenen
+  Bilddateien im Home-Assistant-Medienordner auswählen.
+- Der Dialog unterstützt die Navigation durch Unterordner. Die Auswahl wird
+  als Home-Assistant-Medienreferenz in den Karteneinstellungen gespeichert;
+  Datei-Uploads und manuelle Bildpfade sind nicht mehr nötig.
 - Die Listen in den Einstellungen verfügen über Suchfelder.
 - Geräte und Entitäten lassen sich beim Ausblenden gezielt durchsuchen.
 - Auch die Listen für Bedienungsfreigaben, zusätzliche Leistungssensoren,
