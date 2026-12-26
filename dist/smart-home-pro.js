@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.27";
+const CARD_VERSION = "3.0.28";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2409,18 +2409,18 @@ class SmartHomeProCard extends HTMLElement {
       const shortLabel = item.label.length > limit ? `${item.label.slice(0, Math.max(1, limit - 1))}…` : item.label;
       const top = index % 2 === 0;
       const path = top
-        ? `M ${center.toFixed(2)} 57 C ${center.toFixed(2)} 43 ${labelX.toFixed(2)} 42 ${labelX.toFixed(2)} 34`
-        : `M ${center.toFixed(2)} 81 C ${center.toFixed(2)} 96 ${labelX.toFixed(2)} 100 ${labelX.toFixed(2)} 119`;
+        ? `M ${center.toFixed(2)} 59 C ${center.toFixed(2)} 44 ${labelX.toFixed(2)} 42 ${labelX.toFixed(2)} 34`
+        : `M ${center.toFixed(2)} 79 C ${center.toFixed(2)} 94 ${labelX.toFixed(2)} 100 ${labelX.toFixed(2)} 119`;
       const labelY = top ? 13 : 139;
       const valueY = top ? 29 : 155;
-      if (width > 0) barRects.push(`<rect x="${x.toFixed(2)}" y="57" width="${width.toFixed(2)}" height="24" fill="${item.color}"/>`);
+      if (width > 0) barRects.push(`<rect x="${x.toFixed(2)}" y="59" width="${width.toFixed(2)}" height="20" fill="${item.color}"/>`);
       const title = item.popupText || `${item.label} (${item.valueText})`;
       return `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.6" stroke-linecap="round"/><circle cx="${center.toFixed(2)}" cy="69" r="3" fill="${item.color}"/><circle cx="${labelX.toFixed(2)}" cy="${top ? 34 : 119}" r="2" fill="${item.color}"/><text x="${labelX.toFixed(2)}" y="${labelY}" text-anchor="middle" class="distribution-label"><title>${this._esc(title)}</title>${this._esc(shortLabel)}</text><text x="${labelX.toFixed(2)}" y="${valueY}" text-anchor="middle" class="distribution-value">${this._esc(item.valueText)}</text>`;
     }).join("");
     const houseText = Number.isFinite(houseWatts) ? `${houseWatts.toLocaleString("de-DE", { maximumFractionDigits: 0 })} W` : "nicht verfügbar";
     const note = overHouse ? "Die Sensorwerte überschreiten den Hausverbrauch; Anteile wurden auf 100 % normiert." : Number.isFinite(houseWatts) && houseWatts > 0 ? "Nicht einzeln erfasster Verbrauch ist grau dargestellt." : "Hausverbrauch ist 0 W oder nicht verfügbar; Sensoranteile sind auf 100 % normiert.";
     const barClipId = "energy-distribution-bar-clip";
-    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Aktuelle Leistungsverteilung</h2><p>Hausverbrauch: ${houseText} · 100 %</p></div><small>${sensors.length} aktive Leistungssensor${sensors.length === 1 ? "" : "en"}</small></header><div class="energy-distribution-chart-scroll"><svg class="energy-distribution-chart" viewBox="0 0 ${chartWidth} 170" width="${chartWidth}" height="170" preserveAspectRatio="none" style="width:max(100%,${chartWidth}px);height:170px" role="img" aria-label="Aktuelle Leistungsverteilung für ${sensors.length} aktive Leistungssensoren"><defs><clipPath id="${barClipId}"><rect x="1" y="57" width="${chartWidth - 2}" height="24" rx="12"/></clipPath></defs><rect x="0.75" y="56.25" width="${chartWidth - 1.5}" height="25.5" rx="12.75" fill="#101b2a"/><g clip-path="url(#${barClipId})">${barRects.join("")}</g><rect x="0.75" y="56.25" width="${chartWidth - 1.5}" height="25.5" rx="12.75" fill="none" stroke="rgba(180,218,248,.4)" stroke-width="1.5"/>${annotations}</svg></div><p class="energy-distribution-note">${note}</p></section>`;
+    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Aktuelle Leistungsverteilung</h2><p>Hausverbrauch: ${houseText} · 100 %</p></div><small>${sensors.length} aktive Leistungssensor${sensors.length === 1 ? "" : "en"}</small></header><div class="energy-distribution-chart-scroll"><svg class="energy-distribution-chart" viewBox="0 0 ${chartWidth} 170" width="${chartWidth}" height="170" preserveAspectRatio="none" style="width:max(100%,${chartWidth}px);height:170px" role="img" aria-label="Aktuelle Leistungsverteilung für ${sensors.length} aktive Leistungssensoren"><defs><clipPath id="${barClipId}"><rect x="1" y="59" width="${chartWidth - 2}" height="20" rx="10"/></clipPath></defs><rect x="0.75" y="58.25" width="${chartWidth - 1.5}" height="21.5" rx="10.75" fill="#101b2a"/><g clip-path="url(#${barClipId})">${barRects.join("")}</g><rect x="0.75" y="58.25" width="${chartWidth - 1.5}" height="21.5" rx="10.75" fill="none" stroke="rgba(180,218,248,.4)" stroke-width="1.5"/>${annotations}</svg></div><p class="energy-distribution-note">${note}</p></section>`;
   }
 
   _updatePowerDistributionWidget() {
@@ -3905,6 +3905,9 @@ class SmartHomeProCard extends HTMLElement {
       /* Keep room and overview labels legible over user-selected photos. */
       .app .overview-mini{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.9)}
       .app .overview-mini small,.app .overview-mini strong,.app .overview-mini em{color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.85)}
+      .app .overview-mini>span:not(.mini-icon):not(.mini-chevron){position:relative;z-index:1;min-width:0;padding:6px 9px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(3,8,15,.76);box-shadow:0 3px 10px rgba(0,0,0,.32);backdrop-filter:blur(8px) saturate(115%)}
+      .app .overview-mini small,.app .overview-mini em{font-weight:600!important;letter-spacing:.01em}
+      .app .overview-mini strong{font-weight:760!important;line-height:1.25}
       .app .overview-mini .mini-icon,.app .overview-mini .mini-chevron{color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.95))}
       .app .overview-mini .mini-icon{border:1px solid rgba(255,255,255,.32)!important;background:rgba(4,10,18,.76)!important;box-shadow:0 2px 8px rgba(0,0,0,.35)!important}
       .app .area-card-content{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.9)}
