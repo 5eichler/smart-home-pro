@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.23";
+const CARD_VERSION = "3.0.24";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3336,7 +3336,7 @@ class SmartHomeProCard extends HTMLElement {
       .room-tile-title-control{flex:1 1 180px}
       .room-tile-title-control .room-title-input{box-sizing:border-box;width:100%!important;max-width:none;height:36px!important}
 
-      .background-media-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:#0009}
+      .background-media-backdrop{position:fixed;inset:0;z-index:1000;display:grid;align-items:start;justify-items:center;overflow-y:auto;padding:24px 20px;background:#0009}
       .background-media-dialog{display:flex;flex-direction:column;width:min(620px,96vw);max-height:min(760px,88vh);overflow:hidden;border:1px solid var(--divider-color);border-radius:16px;background:var(--card-background-color);color:var(--primary-text-color);box-shadow:0 24px 70px #0005}
       .background-media-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:18px 20px;border-bottom:1px solid var(--divider-color)}
       .background-media-header h2{margin:0;font-size:18px}.background-media-header p{margin:5px 0 0;color:var(--secondary-text-color);font-size:12px}
@@ -3780,15 +3780,15 @@ class SmartHomeProCard extends HTMLElement {
         }
       }
       .app .overview-mini{
-        background-image:linear-gradient(90deg,rgba(7,15,27,.88),rgba(7,15,27,.48)),var(--overview-tile-background)!important;
+        background-image:linear-gradient(90deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--overview-tile-background)!important;
         background-size:cover!important;background-position:center!important;
       }
       .app .area-card{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.62),rgba(7,15,27,.80)),var(--room-overview-background)!important;
+        background-image:linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--room-overview-background)!important;
         background-size:cover!important;background-position:center!important;
       }
       .app .main[data-room-view]{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.68),rgba(7,15,27,.82)),var(--room-widget-background)!important;
+        background-image:linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--room-widget-background)!important;
         background-size:cover!important;background-position:center!important;
       }
       .app .main[data-room-view] .entity-card,.app .main[data-room-view] .energy-stat,
@@ -3796,15 +3796,15 @@ class SmartHomeProCard extends HTMLElement {
       .app .room-modal[data-room-area] .popup-device,.app .room-modal[data-room-area] .energy-stat,
       .app .room-modal[data-room-area] .contact-device,.app .room-modal[data-room-area] .room-camera-card,
       .app .room-modal[data-room-area] .room-pv-flow{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.76),rgba(7,15,27,.88)),var(--room-widget-background)!important;
+        background-image:linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--room-widget-background)!important;
         background-size:cover!important;background-position:center!important;
       }
       .app .room-modal[data-room-area]{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.78),rgba(7,15,27,.88)),var(--room-widget-background)!important;
+        background-image:linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--room-widget-background)!important;
         background-size:cover!important;background-position:center!important;
       }
       .app .summary-tile{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.70),rgba(7,15,27,.84)),var(--summary-tile-background)!important;
+        background-image:linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--summary-tile-background)!important;
         background-size:cover!important;background-position:center!important;
       }
       .app .energy-canvas-v2 .solar-source{
