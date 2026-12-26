@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.16";
+const CARD_VERSION = "3.0.17";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2205,12 +2205,15 @@ class SmartHomeProCard extends HTMLElement {
       const labelX = Math.min(Math.max(center, slotStart + slotWidth * 0.12), slotStart + slotWidth * 0.88);
       const limit = Math.max(5, Math.floor(slotWidth / 7));
       const shortLabel = item.label.length > limit ? `${item.label.slice(0, Math.max(1, limit - 1))}…` : item.label;
-      const path = `M ${center.toFixed(2)} 81 C ${center.toFixed(2)} 96 ${labelX.toFixed(2)} 100 ${labelX.toFixed(2)} 119`;
-      const labelY = 139;
-      const valueY = 155;
+      const top = index % 2 === 0;
+      const path = top
+        ? `M ${center.toFixed(2)} 57 C ${center.toFixed(2)} 43 ${labelX.toFixed(2)} 42 ${labelX.toFixed(2)} 34`
+        : `M ${center.toFixed(2)} 81 C ${center.toFixed(2)} 96 ${labelX.toFixed(2)} 100 ${labelX.toFixed(2)} 119`;
+      const labelY = top ? 13 : 139;
+      const valueY = top ? 29 : 155;
       if (width > 0) barRects.push(`<rect x="${x.toFixed(2)}" y="57" width="${width.toFixed(2)}" height="24" fill="${item.color}"/>`);
       const title = item.popupText || `${item.label} (${item.valueText})`;
-      return `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.6" stroke-linecap="round"/><circle cx="${center.toFixed(2)}" cy="69" r="3" fill="${item.color}"/><circle cx="${labelX.toFixed(2)}" cy="119" r="2" fill="${item.color}"/><text x="${labelX.toFixed(2)}" y="${labelY}" text-anchor="middle" fill="${item.color}" class="distribution-label"><title>${this._esc(title)}</title>${this._esc(shortLabel)}</text><text x="${labelX.toFixed(2)}" y="${valueY}" text-anchor="middle" fill="${item.color}" class="distribution-value">${this._esc(item.valueText)}</text>`;
+      return `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.6" stroke-linecap="round"/><circle cx="${center.toFixed(2)}" cy="69" r="3" fill="${item.color}"/><circle cx="${labelX.toFixed(2)}" cy="${top ? 34 : 119}" r="2" fill="${item.color}"/><text x="${labelX.toFixed(2)}" y="${labelY}" text-anchor="middle" fill="${item.color}" class="distribution-label"><title>${this._esc(title)}</title>${this._esc(shortLabel)}</text><text x="${labelX.toFixed(2)}" y="${valueY}" text-anchor="middle" fill="${item.color}" class="distribution-value">${this._esc(item.valueText)}</text>`;
     }).join("");
     const houseText = Number.isFinite(houseWatts) ? `${houseWatts.toLocaleString("de-DE", { maximumFractionDigits: 0 })} W` : "nicht verfügbar";
     const note = overHouse ? "Die Sensorwerte überschreiten den Hausverbrauch; Anteile wurden auf 100 % normiert." : Number.isFinite(houseWatts) && houseWatts > 0 ? "Nicht einzeln erfasster Verbrauch ist grau dargestellt." : "Hausverbrauch ist 0 W oder nicht verfügbar; Sensoranteile sind auf 100 % normiert.";
