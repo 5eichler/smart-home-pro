@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.17";
+const CARD_VERSION = "3.0.18";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2425,11 +2425,14 @@ class SmartHomeProCard extends HTMLElement {
     const tabButtons = tabs.map(t => `<button class="settings-tab ${this._settingsTab===t.id?"active":""}" data-settings-tab="${t.id}"><ha-icon icon="${t.icon}"></ha-icon>${t.label}</button>`).join("");
     const roomTileSettingsRows = this._roomOrderedAreas(this._areas).map(area => {
       const hidden = this._hiddenRooms.has(area.area_id);
+      const hasCustomBackground = Boolean(this._settings.roomCustomBackgrounds?.[area.area_id]);
       return `<div class="room-tile-settings-row">
-        <div class="room-tile-settings-heading"><strong>${this._esc(area.name)}</strong><small>Raumkachel konfigurieren</small></div>
+        <div class="room-tile-settings-heading"><strong>${this._esc(area.name)}</strong><small>Raumkachel konfigurieren · Bild bis 12 MB</small></div>
         <div class="room-tile-settings-controls">
           <label class="room-tile-control room-tile-title-control"><span>Titel</span><input class="room-title-input" type="text" data-room-title="${this._esc(area.area_id)}" value="${this._esc(this._settings.roomTitles?.[area.area_id] || "")}" placeholder="${this._esc(area.name)}" aria-label="Titel für ${this._esc(area.name)}"></label>
           <label class="room-tile-control room-tile-hide-control"><input type="checkbox" data-hide-room="${this._esc(area.area_id)}" ${hidden ? "checked" : ""} aria-label="Raumkachel ausblenden: ${this._esc(area.name)}"><span>Ausblenden</span></label>
+          <label class="room-tile-control tile-background-upload"><span>Hintergrundbild hochladen</span><input type="file" accept="image/jpeg,image/png,image/webp" data-room-background-upload="${this._esc(area.area_id)}" aria-label="Eigenes Hintergrundbild für ${this._esc(area.name)} hochladen"></label>
+          ${hasCustomBackground ? `<button class="tile-background-reset" type="button" data-room-background-reset="${this._esc(area.area_id)}">Standardbild verwenden</button>` : ""}
         </div>
       </div>`;
     }).join("");
@@ -2862,12 +2865,34 @@ class SmartHomeProCard extends HTMLElement {
         this._logHomeAssistant("warning", `Hintergrundbild für ${key} konnte nicht verarbeitet werden`, err);
       } finally { el.value = ""; }
     }));
+    this.shadowRoot.querySelectorAll("[data-room-background-upload]").forEach(el => el.addEventListener("change", async () => {
+      const areaId = el.dataset.roomBackgroundUpload;
+      const file = el.files?.[0];
+      if (!file || !this._areas.some(area => area.area_id === areaId)) return;
+      try {
+        const data = await this._readTileBackgroundFile(file);
+        this._settings.roomCustomBackgrounds = { ...(this._settings.roomCustomBackgrounds || {}), [areaId]: data };
+        this._persistSettings();
+        this._render();
+      } catch (err) {
+        this._logHomeAssistant("warning", `Hintergrundbild für Raum ${areaId} konnte nicht verarbeitet werden`, err);
+      } finally { el.value = ""; }
+    }));
     this.shadowRoot.querySelectorAll("[data-tile-background-reset]").forEach(el => el.addEventListener("click", () => {
       const key = el.dataset.tileBackgroundReset;
       if (!TILE_BACKGROUND_KEYS.has(key)) return;
       const backgrounds = { ...(this._settings.tileBackgrounds || {}) };
       delete backgrounds[key];
       this._settings.tileBackgrounds = backgrounds;
+      this._persistSettings();
+      this._render();
+    }));
+    this.shadowRoot.querySelectorAll("[data-room-background-reset]").forEach(el => el.addEventListener("click", () => {
+      const areaId = el.dataset.roomBackgroundReset;
+      if (!this._areas.some(area => area.area_id === areaId)) return;
+      const backgrounds = { ...(this._settings.roomCustomBackgrounds || {}) };
+      delete backgrounds[areaId];
+      this._settings.roomCustomBackgrounds = backgrounds;
       this._persistSettings();
       this._render();
     }));
