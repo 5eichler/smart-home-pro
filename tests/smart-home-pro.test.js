@@ -89,21 +89,19 @@ test("Hintergrundbilder werden als Home-Assistant-Medien referenziert und sicher
   await assert.rejects(card._resolveBackgroundMediaUrl("media-source://media_source/remote/secret.jpg"), /Ungültige Media-Quelle/);
 });
 
-test("ausgewählte Hintergrundbilder werden für die passenden Dashboard-Kacheln verwendet", () => {
+test("Hintergrundbilder bleiben auf Energie-Zusammenfassungskacheln beschränkt", () => {
   const card = makeCard();
-  const roomMediaId = "media-source://media_source/local/wohnzimmer.jpg";
-  const tileMediaId = "media-source://media_source/local/klima.png";
+  const tileMediaId = "media-source://media_source/local/solar.png";
   card._settings = {
-    roomCustomBackgrounds: { living: roomMediaId },
-    tileBackgrounds: { "overview:climate": tileMediaId },
+    roomCustomBackgrounds: { living: "media-source://media_source/local/wohnzimmer.jpg" },
+    tileBackgrounds: { "summary:solar": tileMediaId, "overview:climate": "media-source://media_source/local/klima.png" },
   };
   card._resolvedBackgroundMediaUrls = new Map([
-    [roomMediaId, "http://home-assistant.local/media/local/wohnzimmer.jpg"],
-    [tileMediaId, "http://home-assistant.local/media/local/klima.png"],
+    [tileMediaId, "http://home-assistant.local/media/local/solar.png"],
   ]);
 
-  assert.equal(card._roomBackgroundAsset({ area_id: "living", name: "Wohnzimmer" }), roomMediaId);
-  assert.match(card._backgroundStyle("--room-overview-background", card._roomBackgroundAsset({ area_id: "living", name: "Wohnzimmer" })), /wohnzimmer\.jpg/);
-  assert.match(card._tileBackgroundStyle("overview", "climate", "overview-climate.svg"), /klima\.png/);
-  assert.match(card._backgroundForegroundImageMarkup(tileMediaId), /<img[^>]+src="http:\/\/home-assistant\.local\/media\/local\/klima\.png"/);
+  assert.doesNotMatch(card._tileBackgroundStyle("summary", "solar", "summary-solar.svg"), /wohnzimmer\.jpg|klima\.png/);
+  assert.match(card._tileBackgroundStyle("summary", "solar", "summary-solar.svg"), /solar\.png/);
+  assert.doesNotMatch(card._tileBackgroundStyle("overview", "climate", "overview-climate.svg"), /klima\.png/);
+  assert.match(card._backgroundForegroundImageMarkup(tileMediaId), /<img[^>]+src="http:\/\/home-assistant\.local\/media\/local\/solar\.png"/);
 });

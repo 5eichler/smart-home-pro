@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.29**
+**Version 3.0.30**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -192,9 +192,9 @@ Die obere Kachelreihe fasst wichtige Zustände zusammen:
   zur Gesamtzahl der berücksichtigten Kontakte.
 
 Klicke eine Statuskachel an, um die zugehörige Detailansicht bzw. das
-Popup mit den passenden Geräten oder Entitäten zu öffnen. Die Kacheln
-können eigene Hintergrundbilder erhalten; diese werden unter
-**Einstellungen → Allgemein** konfiguriert.
+Popup mit den passenden Geräten oder Entitäten zu öffnen. Status- und
+Raumkacheln sind transparent, damit der Dashboard-Hintergrund sichtbar
+bleibt. Bei eingeschalteten Geräten leuchtet das jeweilige Kachelicon gelb.
 
 **2. Raumkacheln**
 
@@ -541,13 +541,11 @@ ursprünglichen Bereichsnamen. Mit **Ausblenden** entfernst du eine
 Raumkachel aus der Übersicht; der Raum bleibt über die Seitenleiste
 erreichbar.
 
-Unter **Übersichts- und Zusammenfassungskacheln** kannst du für jede der
-vier Übersichtskacheln (Klima, Licht, Schalter, Türen & Fenster) und jede
-der sechs Energie-Zusammenfassungskacheln (Solarerzeugung, Hausverbrauch,
-Netzbezug, Batterie, Autarkie, Wallbox) ein eigenes Hintergrundbild
-hochladen. Unterstützt werden JPG, PNG und WebP bis 12 MB. Die Bilder
-werden verkleinert und im Home-Assistant-Benutzerkonto gespeichert; mit
-**Standardbild verwenden** stellst du das jeweilige Motiv zurück.
+Unter **Energie-Zusammenfassungskacheln** kannst du für jede der sechs
+Kacheln (Solarerzeugung, Hausverbrauch, Netzbezug, Batterie, Autarkie,
+Wallbox) ein vorhandenes Bild aus dem Home-Assistant-Medienordner als
+Hintergrund auswählen. Raum- und Übersichtskacheln zeigen den
+Dashboard-Hintergrund.
 
 ### Geräte ausblenden
 
@@ -750,14 +748,16 @@ Systemprotokoll schreiben.
   optisch vereinfacht: Rahmen, Hintergrundfläche und Schatten wurden
   entfernt. Symbol und Messwert bleiben erhalten.
 - Die Darstellung fügt sich dadurch dezenter in die Kopfzeile ein.
-- Für die Übersichtskacheln **Klima**, **Licht**, **Schalter** sowie
-  **Türen & Fenster** können eigene Hintergrundbilder festgelegt werden.
-- Auch die Kacheln der Energie-Zusammenfassung (**Solar**, **Netz**,
+- Raum- und Übersichtskacheln zeigen transparent den Dashboard-Hintergrund;
+  Rahmen und Hintergrundflächen an Icons und Titeln sind entfernt.
+- Icons der Übersichtskacheln und Raumkacheln leuchten gelb, sobald
+  mindestens ein zugehöriges Gerät eingeschaltet ist.
+- Für Kacheln der Energie-Zusammenfassung (**Solar**, **Netz**,
   **Hausverbrauch**, **Batterie**, **Wallbox** und **Autarkie**) unterstützen
-  eigene Hintergründe.
-- Hintergrundbilder für Raum-, Übersichts- und Zusammenfassungskacheln
-  lassen sich in den Einstellungen über einen Medienbrowser aus vorhandenen
-  Bilddateien im Home-Assistant-Medienordner auswählen.
+  weiterhin eigene Hintergründe.
+- Hintergründe für Energie-Zusammenfassungskacheln lassen sich in den
+  Einstellungen über einen Medienbrowser aus vorhandenen Bilddateien im
+  Home-Assistant-Medienordner auswählen.
 - Der Dialog unterstützt die Navigation durch Unterordner. Die Auswahl wird
   als Home-Assistant-Medienreferenz in den Karteneinstellungen gespeichert;
   Datei-Uploads und manuelle Bildpfade sind nicht mehr nötig.
