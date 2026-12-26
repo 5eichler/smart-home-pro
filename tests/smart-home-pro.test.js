@@ -105,4 +105,5 @@ test("ausgewählte Hintergrundbilder werden für die passenden Dashboard-Kacheln
   assert.equal(card._roomBackgroundAsset({ area_id: "living", name: "Wohnzimmer" }), roomMediaId);
   assert.match(card._backgroundStyle("--room-overview-background", card._roomBackgroundAsset({ area_id: "living", name: "Wohnzimmer" })), /wohnzimmer\.jpg/);
   assert.match(card._tileBackgroundStyle("overview", "climate", "overview-climate.svg"), /klima\.png/);
+  assert.match(card._backgroundForegroundImageMarkup(tileMediaId), /<img[^>]+src="http:\/\/home-assistant\.local\/media\/local\/klima\.png"/);
 });
