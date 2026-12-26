@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.26";
+const CARD_VERSION = "3.0.27";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3367,7 +3367,7 @@ class SmartHomeProCard extends HTMLElement {
       .background-media-list{min-height:100px;overflow:auto;padding:8px 12px}.background-media-entry{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:var(--primary-text-color);text-align:left;cursor:pointer}.background-media-entry:hover{background:var(--secondary-background-color)}
       .background-media-icon{display:grid;place-items:center;color:var(--primary-color);flex:none}.background-media-entry-name{min-width:0;flex:1;overflow-wrap:anywhere}.background-media-loading{font-size:11px;color:var(--secondary-text-color)}
       .background-media-message{padding:18px 10px;color:var(--secondary-text-color);font-size:13px}.background-media-message.is-error{color:var(--error-color,#c62828)}
-      .tile-background-foreground{position:absolute!important;inset:0!important;z-index:0!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;border-radius:inherit;pointer-events:none;filter:brightness(.92)}
+      .tile-background-foreground{position:absolute!important;inset:0!important;z-index:0!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;border-radius:inherit;pointer-events:none;filter:brightness(.64) saturate(.9)}
       .app .main[data-room-view]{position:relative;isolation:isolate}.app .main[data-room-view]>*:not(.tile-background-foreground){position:relative;z-index:1}
       .app .room-modal[data-room-area]{position:relative;isolation:isolate}.app .room-modal[data-room-area]>*:not(.tile-background-foreground){position:relative;z-index:1}
       .app .summary-tile{position:relative;isolation:isolate;overflow:hidden}.app .summary-tile>*:not(.tile-background-foreground){position:relative;z-index:1}
@@ -3902,6 +3902,19 @@ class SmartHomeProCard extends HTMLElement {
       .top-info .internet-speed-indicator ha-icon{color:#35d7ed;--mdc-icon-size:20px}
       @media(max-width:850px){.top-info .internet-speed-indicator{font-size:11px;padding:6px 7px;gap:4px}}
       @media(max-width:520px){.top-info .internet-speed-indicator{font-size:10px;padding:5px 6px}.top-info .internet-speed-indicator ha-icon{--mdc-icon-size:17px}}
+      /* Keep room and overview labels legible over user-selected photos. */
+      .app .overview-mini{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.9)}
+      .app .overview-mini small,.app .overview-mini strong,.app .overview-mini em{color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.85)}
+      .app .overview-mini .mini-icon,.app .overview-mini .mini-chevron{color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.95))}
+      .app .overview-mini .mini-icon{border:1px solid rgba(255,255,255,.32)!important;background:rgba(4,10,18,.76)!important;box-shadow:0 2px 8px rgba(0,0,0,.35)!important}
+      .app .area-card-content{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.9)}
+      .app .area-card .area-heading{padding:7px 9px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(4,10,18,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);backdrop-filter:blur(8px)}
+      .app .area-card .area-icon{color:#fff!important;border:1px solid rgba(255,255,255,.3)!important;background:rgba(4,10,18,.78)!important;box-shadow:0 2px 8px rgba(0,0,0,.3)!important}
+      .app .area-card .area-title{color:#fff!important;text-shadow:0 1px 2px #000,0 2px 8px rgba(0,0,0,.95)!important}
+      .app .area-card .area-energy>span,.app .area-card .area-stats>span,.app .area-card .area-count{color:#fff!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:999px;background:rgba(4,10,18,.78)!important;box-shadow:0 2px 8px rgba(0,0,0,.32);backdrop-filter:blur(8px);text-shadow:0 1px 2px rgba(0,0,0,.95)}
+      .app .area-card .area-energy [data-room-daily-consumption]{border:0!important;border-radius:0;background:transparent!important;box-shadow:none;text-shadow:inherit}
+      .app .area-card .area-device-indicator{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;padding:5px;border:1px solid rgba(255,255,255,.3);border-radius:11px;background:rgba(4,10,18,.8);box-shadow:0 2px 9px rgba(0,0,0,.4);backdrop-filter:blur(8px)}
+      .app .area-card .area-device-indicator .entity-icon{color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.95))}
     `;
   }
 
