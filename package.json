@@ -1,0 +1,7 @@
+{
+  "name": "smart-home-pro",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

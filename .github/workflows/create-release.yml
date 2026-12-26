@@ -1,0 +1,103 @@
+name: Create release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - README.md
+      - dist/smart-home-pro.js
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release-Version im Format A.B.C (zum Beispiel 3.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Run unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Run unit tests
+        run: npm test
+
+  release:
+    name: Create Smart Home Pro release
+    needs: unit-tests
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate version and create release
+        shell: bash
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ -z "$EVENT_BEFORE" || "$EVENT_BEFORE" =~ ^0+$ ]]; then
+              echo "::notice::Kein vorheriger Commit zum Versionsvergleich vorhanden; Release wird übersprungen."
+              exit 0
+            fi
+
+            old_readme_version="$(git show "${EVENT_BEFORE}:README.md" | sed -nE 's/^\*\*Version ([0-9]+\.[0-9]+\.[0-9]+)\*\*$/\1/p' | head -n 1)"
+            old_js_version="$(git show "${EVENT_BEFORE}:dist/smart-home-pro.js" | sed -nE 's/^const CARD_VERSION = "([0-9]+\.[0-9]+\.[0-9]+)";$/\1/p' | head -n 1)"
+            readme_version="$(sed -nE 's/^\*\*Version ([0-9]+\.[0-9]+\.[0-9]+)\*\*$/\1/p' README.md | head -n 1)"
+            js_version="$(sed -nE 's/^const CARD_VERSION = "([0-9]+\.[0-9]+\.[0-9]+)";$/\1/p' dist/smart-home-pro.js | head -n 1)"
+
+            if [[ -z "$readme_version" || -z "$js_version" || "$readme_version" != "$js_version" ]]; then
+              echo "::error::README-Version und CARD_VERSION in dist/smart-home-pro.js müssen gültig und identisch sein."
+              exit 1
+            fi
+
+            if [[ "$readme_version" == "$old_readme_version" || "$js_version" == "$old_js_version" ]]; then
+              echo "::notice::Beide Versionsangaben wurden nicht geändert; Release wird übersprungen."
+              exit 0
+            fi
+
+            VERSION="$readme_version"
+          else
+            VERSION="$MANUAL_VERSION"
+          fi
+
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Version muss dem Format A.B.C entsprechen, zum Beispiel 3.1.0." >&2
+            exit 1
+          fi
+
+          tag="v${VERSION}"
+          if gh api "repos/${GH_REPO}/git/ref/tags/${tag}" >/dev/null 2>&1; then
+            echo "Das Tag ${tag} existiert bereits. Bitte eine neue Version angeben." >&2
+            exit 1
+          fi
+
+          gh release create "$tag" \
+            --target "$GITHUB_SHA" \
+            --title "Smart Home Pro ${VERSION}" \
+            --generate-notes

@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.19";
+const CARD_VERSION = "3.0.20";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1027,7 +1027,8 @@ class SmartHomeProCard extends HTMLElement {
   }
 
   async _readTileBackgroundFile(file) {
-    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 12 * 1024 * 1024) {
+    const supportedType = /^image\/(jpeg|png|webp)$/i.test(file?.type || "") || /\.(jpe?g|png|webp)$/i.test(file?.name || "");
+    if (!file || !supportedType || file.size > 12 * 1024 * 1024) {
       throw new Error("Bitte eine JPG-, PNG- oder WebP-Datei bis maximal 12 MB auswählen.");
     }
     const source = await new Promise((resolve, reject) => {
@@ -1042,18 +1043,22 @@ class SmartHomeProCard extends HTMLElement {
       img.onerror = reject;
       img.src = source;
     });
-    const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.width * scale));
-    canvas.height = Math.max(1, Math.round(image.height * scale));
-    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-    let data = "";
-    for (const quality of [0.78, 0.66, 0.54, 0.42]) {
-      data = canvas.toDataURL("image/jpeg", quality);
-      if (data.length <= 145000) break;
+    if (!image.width || !image.height) throw new Error("Das ausgewählte Bild konnte nicht gelesen werden.");
+    let scale = Math.min(1, 1400 / Math.max(image.width, image.height));
+    for (let resizeAttempt = 0; resizeAttempt < 6; resizeAttempt += 1) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Der Browser konnte die Bildverarbeitung nicht starten.");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.78, 0.66, 0.54, 0.42, 0.3]) {
+        const data = canvas.toDataURL("image/jpeg", quality);
+        if (data.length <= 145000) return data;
+      }
+      scale *= 0.75;
     }
-    if (data.length > 145000) throw new Error("Bild ist auch nach Verkleinerung zu groß. Bitte ein kleineres Bild verwenden.");
-    return data;
+    throw new Error("Bild konnte nicht auf die erlaubte Größe verkleinert werden. Bitte ein anderes Bild verwenden.");
   }
 
   _iconFor(entity) {
