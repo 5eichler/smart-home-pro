@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.28";
+const CARD_VERSION = "3.0.29";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -214,13 +214,17 @@ class SmartHomeProCard extends HTMLElement {
     this._distributionDeviceIds = new Set();
     this._distributionSelectionConfigured = false;
     this._energySummaryPeriodStorageKey = "smart-home-pro-energy-summary-periods-v1";
-    this._energySummaryPeriod = "current";
+    this._energySummaryPeriod = "day";
+    this._energyPowerPeriodStorageKey = "smart-home-pro-energy-power-period-v1";
+    this._energyPowerPeriod = "day";
     try {
       const savedPeriod = JSON.parse(this._readPersistentValue(this._energySummaryPeriodStorageKey) || "null");
-      const legacyPeriods = savedPeriod && typeof savedPeriod === "object" ? Object.values(savedPeriod).filter(value => ["current", "day", "month", "year"].includes(value)) : [];
-      if (["current", "day", "month", "year"].includes(savedPeriod)) this._energySummaryPeriod = savedPeriod;
+      const legacyPeriods = savedPeriod && typeof savedPeriod === "object" ? Object.values(savedPeriod).filter(value => ["day", "month", "year"].includes(value)) : [];
+      if (["day", "month", "year"].includes(savedPeriod)) this._energySummaryPeriod = savedPeriod;
       else if (legacyPeriods.length && legacyPeriods.every(value => value === legacyPeriods[0])) this._energySummaryPeriod = legacyPeriods[0];
-    } catch (err) { this._logHomeAssistant("warning", "Gespeicherter Zeitraum der Energiezusammenfassung konnte nicht gelesen werden", err); }
+      const savedPowerPeriod = JSON.parse(this._readPersistentValue(this._energyPowerPeriodStorageKey) || "null");
+      if (["day", "month", "year"].includes(savedPowerPeriod)) this._energyPowerPeriod = savedPowerPeriod;
+    } catch (err) { this._logHomeAssistant("warning", "Gespeicherter Zeitraum der Energieanzeige konnte nicht gelesen werden", err); }
     this._energySummaryStatsCache = new Map();
     this._energySummaryStatsLoading = new Set();
     this._energySummaryStatsErrors = new Map();
@@ -478,7 +482,9 @@ class SmartHomeProCard extends HTMLElement {
       this._distributionSelectionConfigured = Array.isArray(distributionIds);
       this._distributionDeviceIds = this._sanitizeEntityIdSet(distributionIds);
       const period = parse(this._energySummaryPeriodStorageKey, this._energySummaryPeriod);
-      if (["current", "day", "month", "year"].includes(period)) this._energySummaryPeriod = period;
+      if (["day", "month", "year"].includes(period)) this._energySummaryPeriod = period;
+      const powerPeriod = parse(this._energyPowerPeriodStorageKey, this._energyPowerPeriod);
+      if (["day", "month", "year"].includes(powerPeriod)) this._energyPowerPeriod = powerPeriod;
       this._roomOrder = this._roomOrder || {};
       return true;
     } catch (err) {
@@ -553,6 +559,7 @@ class SmartHomeProCard extends HTMLElement {
       this._energyDeviceStorageKey,
       this._distributionDeviceStorageKey,
       this._energySummaryPeriodStorageKey,
+      this._energyPowerPeriodStorageKey,
     ];
     try {
       const values = {};
@@ -960,9 +967,15 @@ class SmartHomeProCard extends HTMLElement {
         this._render();
       }
     } else if (action === "energy-summary-period") {
-      if (["current", "day", "month", "year"].includes(value)) {
+      if (["day", "month", "year"].includes(value)) {
         this._energySummaryPeriod = value;
         this._writePersistentValue(this._energySummaryPeriodStorageKey, JSON.stringify(value));
+        this._render();
+      }
+    } else if (action === "energy-power-period") {
+      if (["day", "month", "year"].includes(value)) {
+        this._energyPowerPeriod = value;
+        this._writePersistentValue(this._energyPowerPeriodStorageKey, JSON.stringify(value));
         this._render();
       }
     } else if (action.startsWith("climate:")) {
@@ -2453,7 +2466,6 @@ class SmartHomeProCard extends HTMLElement {
     const wallboxCharging = Number.isFinite(evPowerValue) && evPowerValue > 0.01;
     const summaryEntities = { solar: solarPower, home: homePower, grid: gridPower, battery: batteryPower, wallbox: evPower };
     const summaryPeriodOptions = [
-      { value: "current", label: "Aktuell" },
       { value: "day", label: "Tag" },
       { value: "month", label: "Monat" },
       { value: "year", label: "Jahr" },
@@ -2462,7 +2474,7 @@ class SmartHomeProCard extends HTMLElement {
     const powerSensors = this._energyDeviceEntities().filter(entity => this._isPowerEntity(entity));
     const deviceItems = this._selectedEnergyDevices(powerSensors);
     const additionalPowerSources = Object.fromEntries(deviceItems.map(entity => [entity.entity_id, { id: entity.entity_id, state: entity.stateObj }]));
-    const additionalPowerStatsKey = this._ensureEnergySummaryStatistics("day", additionalPowerSources);
+    const additionalPowerStatsKey = this._ensureEnergySummaryStatistics(this._energyPowerPeriod, additionalPowerSources);
     const additionalPowerStats = additionalPowerStatsKey ? this._energySummaryStatsCache.get(additionalPowerStatsKey) : null;
     const powerSensorDailyText = entity => {
       const value = additionalPowerStats?.values.get(entity.entity_id);
@@ -2496,8 +2508,8 @@ class SmartHomeProCard extends HTMLElement {
         </div>
       </div>
       ${this._powerDistributionMarkup(homePower)}
-      <section class="energy-device-panel"><header class="energy-device-panel-head"><div><h2>Leistungssensoren</h2></div></header>
-        <div class="energy-added-devices">${deviceItems.map(entity=>{const reading={id:entity.entity_id,state:entity.stateObj};const label=powerSensorName(entity);const associatedSwitch=this._associatedPowerSwitch(entity);const active=this._isAssociatedPowerSwitchOn(entity);return `<article class="energy-added-device" data-entity="${this._esc(entity.entity_id)}"><span class="energy-added-icon ${active?"is-active":""}" data-energy-power-badge="${this._esc(entity.entity_id)}" data-energy-power-switch="${this._esc(associatedSwitch?.entity_id || "")}" aria-label="${active?"Zugehöriger Schalter eingeschaltet":"Zugehöriger Schalter ausgeschaltet oder nicht eindeutig zugeordnet"}" title="${active?"Schalter eingeschaltet":"Schalter ausgeschaltet oder nicht zugeordnet"}">${this._icon(/wallbox|elli|ev|auto|laden|charging/i.test(label)?"mdi:ev-station":"mdi:flash",21)}</span><div class="energy-added-name"><strong>${this._esc(label)}</strong></div><div class="energy-added-values"><b>${this._energyFormat(reading,"W")}</b><span class="energy-daily-badge" title="Heutiger Energieverbrauch">${this._esc(powerSensorDailyText(entity))}</span></div></article>`;}).join("")||`<p class="energy-added-empty">Noch keine zusätzlichen Leistungssensoren ausgewählt.</p>`}</div>
+      <section class="energy-device-panel"><header class="energy-device-panel-head"><div><h2>Leistungssensoren</h2></div>${this._choiceControl("energy-power-period","Zeitraum",this._energyPowerPeriod,summaryPeriodOptions)}</header>
+        <div class="energy-added-devices">${deviceItems.map(entity=>{const reading={id:entity.entity_id,state:entity.stateObj};const label=powerSensorName(entity);const associatedSwitch=this._associatedPowerSwitch(entity);const active=this._isAssociatedPowerSwitchOn(entity);return `<article class="energy-added-device" data-entity="${this._esc(entity.entity_id)}"><span class="energy-added-icon ${active?"is-active":""}" data-energy-power-badge="${this._esc(entity.entity_id)}" data-energy-power-switch="${this._esc(associatedSwitch?.entity_id || "")}" aria-label="${active?"Zugehöriger Schalter eingeschaltet":"Zugehöriger Schalter ausgeschaltet oder nicht eindeutig zugeordnet"}" title="${active?"Schalter eingeschaltet":"Schalter ausgeschaltet oder nicht zugeordnet"}">${this._icon(/wallbox|elli|ev|auto|laden|charging/i.test(label)?"mdi:ev-station":"mdi:flash",21)}</span><div class="energy-added-name"><strong>${this._esc(label)}</strong></div><div class="energy-added-values"><b>${this._energyFormat(reading,"W")}</b><span class="energy-daily-badge" title="Verbrauch im Zeitraum: ${this._energyPowerPeriod === "day" ? "Tag" : this._energyPowerPeriod === "month" ? "Monat" : "Jahr"}">${this._esc(powerSensorDailyText(entity))}</span></div></article>`;}).join("")||`<p class="energy-added-empty">Noch keine zusätzlichen Leistungssensoren ausgewählt.</p>`}</div>
       </section>
       <section class="energy-summary"><header class="energy-summary-head"><h2>Zusammenfassung</h2>${this._choiceControl("energy-summary-period","Zeitraum",this._energySummaryPeriod,summaryPeriodOptions)}</header><div class="energy-summary-grid">
         ${this._summaryTile("solar","Solarerzeugung",summaryEntities,"mdi:solar-power")}

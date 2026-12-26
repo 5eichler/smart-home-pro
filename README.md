@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.28**
+**Version 3.0.29**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -737,13 +737,15 @@ Systemprotokoll schreiben.
 
 ### Version 3.0.x
 
-- Zusätzliche Leistungssensor-Kacheln zeigen neben der aktuellen Leistung
-  jetzt auch den bisherigen Tagesverbrauch als **Heute**-Badge in kWh.
-- Der Tagesverbrauch wird anhand der von Home Assistant bereitgestellten
+- Das Widget **Leistungssensoren** besitzt eine eigene Zeitraum-Auswahl
+  (**Tag**, **Monat** oder **Jahr**). Sie steuert den in kWh angezeigten
+  Verbrauch jeder Leistungssensor-Kachel unabhängig von der Zusammenfassung.
+- Die Verbrauchswerte werden anhand der von Home Assistant bereitgestellten
   Langzeitstatistiken des jeweiligen Leistungssensors berechnet.
-- Während die Statistik geladen wird, erscheint ein Ladehinweis; wenn
-  keine geeigneten Statistikdaten vorhanden sind, wird dies entsprechend
-  angezeigt.
+- Während Statistiken geladen werden, erscheint ein Ladehinweis; wenn keine
+  geeigneten Daten vorhanden sind, wird dies entsprechend angezeigt.
+- Die Energie-Zusammenfassung bietet ebenfalls die Zeiträume **Tag**,
+  **Monat** und **Jahr**. Die Auswahl **Aktuell** wurde entfernt.
 - Die Anzeige der Internetgeschwindigkeit in der Kopfzeile wurde
   optisch vereinfacht: Rahmen, Hintergrundfläche und Schatten wurden
   entfernt. Symbol und Messwert bleiben erhalten.
