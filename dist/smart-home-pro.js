@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.43";
+const CARD_VERSION = "3.0.44";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1478,21 +1478,41 @@ class SmartHomeProCard extends HTMLElement {
 
   _roomSections(allEntities, filteredEntities) {
     if (!allEntities.length) return `<div class="empty">Diesem Bereich sind aktuell keine verfügbaren Geräte oder Entitäten zugeordnet.</div>`;
-    const activeDefs = CATEGORY_DEFS.filter(c =>
-      allEntities.some(e => this._categoryFor(e) === c.id) &&
-      (this._category !== "all" ? c.id === this._category : true)
+    const visibleIds = new Set(filteredEntities.map(entity => entity.entity_id));
+    const groups = this._roomDeviceGroups(allEntities).filter(group =>
+      this._category === "all" || group.entities.some(entity => visibleIds.has(entity.entity_id))
     );
-    return activeDefs.map(c => {
-      const entities = filteredEntities.filter(e => this._categoryFor(e) === c.id);
-      if (!entities.length) return "";
-      return `<section class="room-section">
-        <div class="room-section-head">
-          <div class="room-section-icon">${this._icon(c.icon,22)}</div>
-          <div><h3>${c.label}</h3><small>${entities.length} ${entities.length === 1 ? "Eintrag" : "Einträge"}</small></div>
-        </div>
-        ${this._entityGrid(entities)}
-      </section>`;
-    }).join("") || `<div class="empty">In dieser Kategorie wurden keine Geräte gefunden.</div>`;
+    if (!groups.length) return `<div class="empty">In dieser Kategorie wurden keine Geräte gefunden.</div>`;
+    return `<section class="room-section"><div class="room-section-head"><div class="room-section-icon">${this._icon(this._category === "all" ? "mdi:devices" : CATEGORY_DEFS.find(category => category.id === this._category)?.icon || "mdi:devices",22)}</div><div><h3>${this._category === "all" ? "Geräte" : CATEGORY_DEFS.find(category => category.id === this._category)?.label || "Geräte"}</h3><small>${groups.length} ${groups.length === 1 ? "Gerät" : "Geräte"}</small></div></div><div class="entity-grid room-device-grid">${groups.map(group => this._roomDeviceCard(group)).join("")}</div></section>`;
+  }
+
+  _roomDeviceGroups(entities) {
+    const groups = new Map();
+    for (const entity of entities) {
+      const key = entity.device_id ? `device:${entity.device_id}` : `entity:${entity.entity_id}`;
+      if (!groups.has(key)) groups.set(key, { deviceId: entity.device_id || "", entities: [] });
+      groups.get(key).entities.push(entity);
+    }
+    return [...groups.values()].map(group => {
+      const device = group.deviceId ? this._deviceById.get(group.deviceId) || this._devices.find(item => item.id === group.deviceId) : null;
+      const name = device?.name_by_user || device?.name || group.entities[0]?.name || group.entities[0]?.original_name || this._friendly(group.entities[0]);
+      return { ...group, name, entities: group.entities.sort((a, b) => this._friendly(a).localeCompare(this._friendly(b), "de")) };
+    }).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  }
+
+  _roomDeviceCard(group) {
+    const entities = group.entities;
+    const active = entities.some(entity => ["on", "heat", "cool", "auto", "open", "playing"].includes(String(entity.stateObj?.state || "").toLowerCase()));
+    const rows = entities.map(entity => {
+      const domain = entity.entity_id.split(".")[0];
+      const toggleable = ["light", "switch", "input_boolean"].includes(domain);
+      const isOn = entity.stateObj?.state === "on";
+      const disabled = this._isToggleDisabled(entity.entity_id);
+      const unit = entity.stateObj?.attributes?.unit_of_measurement;
+      const rowDetail = unit ? `${this._stateText(entity)}` : this._stateText(entity);
+      return `<div class="room-device-entity"><button class="room-device-entity-details" data-entity="${this._esc(entity.entity_id)}" title="Details öffnen"><span class="entity-icon">${this._icon(this._iconFor(entity),18)}</span><span class="room-device-entity-name">${this._esc(this._friendly(entity))}</span><strong>${this._esc(rowDetail)}</strong></button>${toggleable ? `<button class="quick-action ${isOn ? "active" : ""}" data-toggle="${this._esc(entity.entity_id)}" ${disabled ? 'disabled title="Bedienung in den Einstellungen deaktiviert"' : ""}>${this._icon(isOn ? "mdi:power" : "mdi:power-standby",16)} ${isOn ? "Aus" : "Ein"}</button>` : ""}</div>`;
+    }).join("");
+    return `<article class="entity-card room-device-card ${active ? "is-on" : ""}" data-room-device="${this._esc(group.deviceId || entities[0]?.entity_id || "")}"><header class="room-device-card-head"><span class="entity-icon">${this._icon(this._iconFor(entities[0]),22)}</span><strong>${this._esc(group.name)}</strong><small>${entities.length} ${entities.length === 1 ? "Entität" : "Entitäten"}</small></header><div class="room-device-entities">${rows}</div></article>`;
   }
 
   _roomContactSummary(entities) {
@@ -1682,6 +1702,15 @@ class SmartHomeProCard extends HTMLElement {
     return { start, end: now, bucket: period === "day" ? "hour" : "day" };
   }
 
+  _previousEnergyStatisticsWindow(period, currentStart) {
+    const end = new Date(currentStart);
+    const start = new Date(currentStart);
+    if (period === "day") start.setDate(start.getDate() - 1);
+    else if (period === "month") start.setMonth(start.getMonth() - 1);
+    else start.setFullYear(start.getFullYear() - 1);
+    return { start, end };
+  }
+
   _roomDailyEnergyStatisticsWindow(now = new Date()) {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const queryStart = new Date(start);
@@ -1836,6 +1865,7 @@ class SmartHomeProCard extends HTMLElement {
   _ensureEnergySummaryStatistics(period, entities) {
     if (!this._hass?.callWS) return null;
     const window = this._energyStatisticsWindow(period);
+    const previousWindow = this._previousEnergyStatisticsWindow(period, window.start);
     const ids = [...new Set(Object.values(entities).filter(Boolean).map(entity => entity.id).filter(Boolean))].sort();
     const key = this._energySummaryStatisticsKey(period, entities, window);
     const cached = this._energySummaryStatsCache.get(key);
@@ -1852,21 +1882,20 @@ class SmartHomeProCard extends HTMLElement {
     this._energySummaryStatsLoading.add(key);
     Promise.resolve().then(() => this._hass.callWS({
       type: "recorder/statistics_during_period",
-      start_time: window.start.toISOString(),
+      start_time: previousWindow.start.toISOString(),
       end_time: window.end.toISOString(),
       statistic_ids: ids,
       period: window.bucket,
       types: ["mean"],
     })).then(result => {
       const values = new Map();
+      const previousValues = new Map();
       for (const id of ids) {
         const unit = String(this._hass.states[id]?.attributes?.unit_of_measurement || "W").toLowerCase();
         const multiplier = unit === "kw" ? 1000 : unit === "w" ? 1 : null;
         if (multiplier === null) throw new Error(`Nicht unterstützte Leistungseinheit für ${id}: ${unit}`);
         const stats = result?.[id] || result?.statistics?.[id] || [];
-        let positiveWh = 0;
-        let negativeWh = 0;
-        let hasData = false;
+        const totals = { current: { positiveWh: 0, negativeWh: 0, hasData: false }, previous: { positiveWh: 0, negativeWh: 0, hasData: false } };
         for (const stat of stats) {
           if (stat.mean == null || stat.mean === "") continue;
           const mean = Number(stat.mean);
@@ -1879,17 +1908,20 @@ class SmartHomeProCard extends HTMLElement {
             else bucketEnd.setDate(bucketEnd.getDate() + 1);
             bucketEndMs = bucketEnd.getTime();
           }
-          const overlapMs = Math.max(0, Math.min(bucketEndMs, window.end.getTime()) - Math.max(startMs, window.start.getTime()));
-          if (!overlapMs) continue;
           const watts = mean * multiplier * (this._energyConfig.invert?.[id] ? -1 : 1);
-          const wattHours = watts * overlapMs / 3600000;
-          positiveWh += Math.max(0, wattHours);
-          negativeWh += Math.max(0, -wattHours);
-          hasData = true;
+          for (const [rangeName, range] of [["current", window], ["previous", previousWindow]]) {
+            const overlapMs = Math.max(0, Math.min(bucketEndMs, range.end.getTime()) - Math.max(startMs, range.start.getTime()));
+            if (!overlapMs) continue;
+            const wattHours = watts * overlapMs / 3600000;
+            totals[rangeName].positiveWh += Math.max(0, wattHours);
+            totals[rangeName].negativeWh += Math.max(0, -wattHours);
+            totals[rangeName].hasData = true;
+          }
         }
-        if (hasData) values.set(id, { positiveWh, negativeWh });
+        if (totals.current.hasData) values.set(id, totals.current);
+        if (totals.previous.hasData) previousValues.set(id, totals.previous);
       }
-      this._energySummaryStatsCache.set(key, { values, expiresAt: Date.now() + 600000 });
+      this._energySummaryStatsCache.set(key, { values, previousValues, expiresAt: Date.now() + 600000 });
       this._energySummaryStatsErrors.delete(key);
     }).catch(err => {
       this._energySummaryStatsErrors.set(key, { error: err, expiresAt: Date.now() + 300000 });
@@ -1912,22 +1944,40 @@ class SmartHomeProCard extends HTMLElement {
 
     const cached = this._energySummaryStatsCache.get(statsKey);
     if (!cached) return this._energySummaryStatsErrors.has(statsKey) ? "Statistik nicht verfügbar" : "Lade …";
+    return this._formatSummaryNumericValue(this._summaryTileNumericValue(key, entities, cached.values), key);
+  }
+
+  _summaryTileNumericValue(key, entities, values) {
     const energyFor = (role, positiveOnly = false) => {
       const entity = entities[role];
-      const value = entity && cached.values.get(entity.id);
+      const value = entity && values.get(entity.id);
       if (!value) return null;
       return positiveOnly ? value.positiveWh / 1000 : (value.positiveWh + value.negativeWh) / 1000;
     };
     if (key === "autarky") {
       const solar = energyFor("solar");
       const grid = energyFor("grid", true);
-      return solar === null || grid === null ? "Keine Statistik" : solar + grid === 0 ? "–" : `${Math.round(solar / (solar + grid) * 100)} %`;
+      return solar === null || grid === null || solar + grid === 0 ? null : solar / (solar + grid) * 100;
     }
-    const value = key === "battery"
-      ? (() => { const entity = entities.battery; const stats = entity && cached.values.get(entity.id); return stats ? (stats.positiveWh - stats.negativeWh) / 1000 : null; })()
-      : energyFor(key, key === "grid");
-    if (value === null) return "Keine Statistik";
+    return energyFor(key, key === "grid");
+  }
+
+  _formatSummaryNumericValue(value, key = "") {
+    if (value === null || !Number.isFinite(value)) return "Keine Statistik";
+    if (key === "autarky") return `${Math.round(value)} %`;
     return this._energyFormat({ state: { state: String(value), attributes: { unit_of_measurement: "kWh" } } });
+  }
+
+  _summaryTileComparison(key, entities, period, statsKey) {
+    const cached = this._energySummaryStatsCache.get(statsKey);
+    if (!cached) return this._energySummaryStatsErrors.has(statsKey) ? "Vergleich nicht verfügbar" : "Vergleich lädt …";
+    const previous = this._summaryTileNumericValue(key, entities, cached.previousValues || new Map());
+    const current = this._summaryTileNumericValue(key, entities, cached.values);
+    if (!Number.isFinite(previous) || !Number.isFinite(current)) return "Keine Vergleichsdaten";
+    const delta = previous === 0 ? null : (current - previous) / Math.abs(previous) * 100;
+    const periodLabel = period === "day" ? "Vortag" : period === "month" ? "Vormonat" : "Vorjahr";
+    const previousText = key === "autarky" ? `${Math.round(previous)} %` : this._energyFormat({ state: { state: String(previous), attributes: { unit_of_measurement: "kWh" } } });
+    return `${periodLabel}: ${previousText} · ${delta === null ? "–" : `${delta > 0 ? "+" : ""}${delta.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`}`;
   }
 
   _summaryTile(key, label, entities, icon) {
@@ -1935,7 +1985,8 @@ class SmartHomeProCard extends HTMLElement {
     const statsKey = period === "current" ? null : this._ensureEnergySummaryStatistics(period, entities);
     const value = statsKey ? this._summaryTileValue(key, entities, period, statsKey) : period === "current" ? this._summaryTileValue(key, entities, period, statsKey) : "Statistik nicht verfügbar";
     const entityId = key === "autarky" ? "" : entities[key]?.id || "";
-    return `<article class="summary-tile" ${entityId ? `data-entity="${this._esc(entityId)}"` : ""}><span>${this._icon(icon,22)}</span><small>${label}</small><strong data-energy-summary-value="${key}">${value}</strong></article>`;
+    const comparison = statsKey ? this._summaryTileComparison(key, entities, period, statsKey) : "";
+    return `<article class="summary-tile" ${entityId ? `data-entity="${this._esc(entityId)}"` : ""}><span>${this._icon(icon,22)}</span><small>${label}</small><strong data-energy-summary-value="${key}">${value}</strong>${comparison ? `<small class="summary-period-comparison">${comparison}</small>` : ""}</article>`;
   }
   _energyFlowLineState(entity, reverseOnPositive = false) {
     const value = Number(entity?.state?.state);
@@ -2250,7 +2301,6 @@ class SmartHomeProCard extends HTMLElement {
         ${this._summaryTile("solar","Solarerzeugung",summaryEntities,"mdi:solar-power")}
         ${this._summaryTile("home","Hausverbrauch",summaryEntities,"mdi:home-lightning-bolt")}
         ${this._summaryTile("grid","Netzbezug",summaryEntities,"mdi:transmission-tower-import")}
-        ${this._summaryTile("battery","Batterie",summaryEntities,"mdi:battery-charging")}
         ${this._summaryTile("autarky","Autarkie",summaryEntities,"mdi:home-percent")}
         ${this._summaryTile("wallbox","Wallbox",summaryEntities,"mdi:ev-station")}
       </div></section>
@@ -3603,6 +3653,8 @@ class SmartHomeProCard extends HTMLElement {
       .app .energy-distribution-panel{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .energy-added-device{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .energy-summary-grid .summary-tile{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
+      .app .summary-period-comparison{position:absolute;right:10px;bottom:8px;max-width:90%;margin:0;color:rgba(235,243,250,.72)!important;font-size:10px!important;font-weight:550;line-height:1.2;text-align:right;font-variant-numeric:tabular-nums}
+      .app .energy-summary-grid .summary-tile{padding-bottom:29px!important}
       .app .overview-mini{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .area-card,.app .main[data-room-view] .entity-card,.app .main[data-room-view] .energy-stat,.app .main[data-room-view] .contact-device,.app .main[data-room-view] .room-camera-card{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .main[data-room-view] .stat,.app .main[data-room-view] .room-pv-flow,.app .main[data-room-view] .energy-room-group .energy-stat{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
@@ -3613,6 +3665,19 @@ class SmartHomeProCard extends HTMLElement {
       .app .area-card .area-icon{position:static!important;flex:none!important;width:44px!important;height:44px!important}
       .app .area-card .area-title{position:static!important;transform:none!important;min-width:0;text-align:left!important}
       .app .area-card .area-energy{justify-content:flex-start!important}
+      .app .room-device-card{padding:12px!important;display:flex;flex-direction:column;gap:10px;background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
+      .app .room-device-card-head{display:flex;align-items:center;gap:9px;min-width:0}
+      .app .room-device-card-head>.entity-icon{flex:none;color:#b9eaf2}
+      .app .room-device-card-head>strong{min-width:0;flex:1;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+      .app .room-device-card-head>small{flex:none;color:rgba(235,243,250,.62);font-size:10px}
+      .app .room-device-entities{display:grid;gap:5px}
+      .app .room-device-entity{display:flex;align-items:center;gap:7px;min-width:0;padding-top:6px;border-top:1px solid rgba(255,255,255,.09)}
+      .app .room-device-entity-details{display:flex;align-items:center;gap:7px;flex:1;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+      .app .room-device-entity-name{min-width:0;flex:1;color:rgba(241,246,255,.76);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .app .room-device-entity-details>strong{flex:none;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
+      .app .room-device-entity .quick-action{flex:none;padding:5px 8px!important;font-size:10px!important}
+      .app .area-card .area-heading{gap:6px!important}
+      .app .area-card .area-energy>.area-temperature-badge{position:absolute!important;top:0!important;left:52px!important;right:auto!important;bottom:auto!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important}
       .app .area-grid .area-card{min-height:140px!important}
       .app .area-card .area-card-content{min-height:112px!important}
     `;
