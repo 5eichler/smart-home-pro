@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.32";
+const CARD_VERSION = "3.0.33";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1826,12 +1826,12 @@ class SmartHomeProCard extends HTMLElement {
     const activeLights=visibleLights.filter(e=>e.stateObj?.state==="on").length, activeSwitches=visibleSwitches.filter(e=>e.stateObj?.state==="on").length;
     const climates=all.filter(e=>e.entity_id.startsWith("climate.") && Number.isFinite(Number(e.stateObj?.attributes?.current_temperature)));
     const climateTemps=climates.map(e=>Number(e.stateObj.attributes.current_temperature));
-    const heating=all.some(e=>e.entity_id.startsWith("climate.") && String(e.stateObj?.attributes?.hvac_action||"").toLowerCase()==="heating");
+    const climateActive=all.some(e=>e.entity_id.startsWith("climate.") && String(e.stateObj?.state||"").toLowerCase()!=="off");
     const climateMin=climateTemps.length?Math.min(...climateTemps):null, climateMax=climateTemps.length?Math.max(...climateTemps):null;
     return `<section class="overview-main-widget">
       <header class="overview-main-head"><h2>Übersicht</h2></header>
       <div class="overview-mini-grid">
-      <button class="overview-mini mini-climate ${heating?"is-on":""}" style="${this._tileBackgroundStyle("overview","climate","overview-climate.svg")}" data-overview-popup="climate">${this._backgroundForegroundImageMarkup(this._settings.tileBackgrounds?.["overview:climate"])}<span class="mini-icon">${this._icon("mdi:thermostat",23)}</span><span><small>Klima</small><strong>${climateMin===null?"–":climateMin.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"} <em>bis</em> ${climateMax===null?"–":climateMax.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"}</strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
+      <button class="overview-mini mini-climate ${climateActive?"is-on":""}" style="${this._tileBackgroundStyle("overview","climate","overview-climate.svg")}" data-overview-popup="climate">${this._backgroundForegroundImageMarkup(this._settings.tileBackgrounds?.["overview:climate"])}<span class="mini-icon">${this._icon("mdi:thermostat",23)}</span><span><small>Klima</small><strong>${climateMin===null?"–":climateMin.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"} <em>bis</em> ${climateMax===null?"–":climateMax.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"}</strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
       <button class="overview-mini mini-light ${activeLights?"is-on":""}" style="${this._tileBackgroundStyle("overview","light","overview-light.svg")}" data-overview-popup="light">${this._backgroundForegroundImageMarkup(this._settings.tileBackgrounds?.["overview:light"])}<span class="mini-icon">${this._icon(activeLights?"mdi:lightbulb-on":"mdi:lightbulb",23)}</span><span><small>Licht</small><strong><span data-overview-active-count="light">${activeLights}</span> <em>/ ${visibleLights.length} eingeschaltet</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
       <button class="overview-mini mini-switch ${activeSwitches?"is-on":""}" style="${this._tileBackgroundStyle("overview","switch","overview-switch.svg")}" data-overview-popup="switch">${this._backgroundForegroundImageMarkup(this._settings.tileBackgrounds?.["overview:switch"])}<span class="mini-icon">${this._icon("mdi:power",23)}</span><span><small>Schalter</small><strong><span data-overview-active-count="switch">${activeSwitches}</span> <em>/ ${visibleSwitches.length} eingeschaltet</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
       <button class="overview-mini mini-contact ${open ? "is-warning" : ""}" style="${this._tileBackgroundStyle("overview","contact","overview-contacts.svg")}" data-overview-popup="contact">${this._backgroundForegroundImageMarkup(this._settings.tileBackgrounds?.["overview:contact"])}<span class="mini-icon">${this._icon(open ? "mdi:door-open" : "mdi:door-closed",23)}</span><span><small>Türen & Fenster</small><strong><span data-overview-open-count>${open}</span> <em>offen / ${contacts.length} gesamt</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
@@ -3220,7 +3220,7 @@ class SmartHomeProCard extends HTMLElement {
     const entities = this._allAssignedEntities();
     const activeLights = entities.filter(entity => this._categoryFor(entity) === "light" && entity.stateObj?.state === "on").length;
     const activeSwitches = entities.filter(entity => this._categoryFor(entity) === "switch" && entity.stateObj?.state === "on").length;
-    const heating = entities.some(entity => entity.entity_id.startsWith("climate.") && String(entity.stateObj?.attributes?.hvac_action || "").toLowerCase() === "heating");
+    const climateActive = entities.some(entity => entity.entity_id.startsWith("climate.") && String(entity.stateObj?.state || "").toLowerCase() !== "off");
     const updateTile = (kind, isActive, iconName, activeCount) => {
       const tile = this.shadowRoot.querySelector(`.mini-${kind}`);
       if (!tile) return;
@@ -3234,7 +3234,7 @@ class SmartHomeProCard extends HTMLElement {
     };
     updateTile("light", activeLights > 0, activeLights > 0 ? "mdi:lightbulb-on" : "mdi:lightbulb", activeLights);
     updateTile("switch", activeSwitches > 0, "mdi:power", activeSwitches);
-    updateTile("climate", heating, "mdi:thermostat", null);
+    updateTile("climate", climateActive, "mdi:thermostat", null);
     this.shadowRoot.querySelectorAll(".area-card[data-area-card]").forEach(card => {
       const roomEntities = this._areaEntities(card.dataset.areaCard);
       const categoryValues = {
@@ -3930,6 +3930,9 @@ class SmartHomeProCard extends HTMLElement {
       .app .area-card .area-energy [data-room-daily-consumption]{border:0!important;border-radius:0;background:transparent!important;box-shadow:none;text-shadow:inherit}
       .app .area-card .area-device-indicator{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;padding:5px;border:1px solid rgba(255,255,255,.3);border-radius:11px;background:rgba(4,10,18,.8);box-shadow:0 2px 9px rgba(0,0,0,.4);backdrop-filter:blur(8px)}
       .app .area-card .area-device-indicator .entity-icon{color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.95))}
+      .app .overview-mini>span:not(.mini-icon):not(.mini-chevron){padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+      .app .overview-mini .mini-icon{border:0!important;background:transparent!important;box-shadow:none!important}
+      .app .overview-mini.is-on .mini-icon,.app .overview-mini.is-warning .mini-icon{color:#ffd54a!important;filter:drop-shadow(0 0 7px rgba(255,213,74,.8))}
     `;
   }
 
