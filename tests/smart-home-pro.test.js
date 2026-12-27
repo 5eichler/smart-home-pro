@@ -105,3 +105,16 @@ test("Hintergrundbilder bleiben auf Energie-Zusammenfassungskacheln beschränkt"
   assert.doesNotMatch(card._tileBackgroundStyle("overview", "climate", "overview-climate.svg"), /klima\.png/);
   assert.match(card._backgroundForegroundImageMarkup(tileMediaId), /<img[^>]+src="http:\/\/home-assistant\.local\/media\/local\/solar\.png"/);
 });
+
+test("Raumübersicht zeigt alle nicht ausgeblendeten Raumkacheln", () => {
+  const card = makeCard();
+  card._hiddenRooms = new Set(["garage"]);
+  card._roomOrder = { order: ["kitchen", "living"] };
+  const visible = card._visibleRoomAreas([
+    { area_id: "living", name: "Wohnzimmer" },
+    { area_id: "garage", name: "Garage" },
+    { area_id: "kitchen", name: "Küche" },
+  ]);
+
+  assert.equal(Array.from(visible, area => area.area_id).join(","), "kitchen,living");
+});

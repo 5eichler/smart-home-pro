@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.30";
+const CARD_VERSION = "3.0.31";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1774,9 +1774,9 @@ class SmartHomeProCard extends HTMLElement {
   }
 
   _overviewView(areas, all, unassigned) {
-    const orderedAreas = this._roomOrderedAreas(areas).filter(a => !this._hiddenRooms.has(a.area_id));
+    const visibleAreas = this._visibleRoomAreas(areas);
     this._prepareRoomDailyStatistics();
-    const cards = orderedAreas.map(a => {
+    const cards = visibleAreas.map(a => {
       const es = this._areaEntities(a.area_id);
       const scene = this._roomScene(a);
       const lightOn=es.some(e=>this._categoryFor(e)==="light"&&e.stateObj?.state==="on"), switchOn=es.some(e=>this._categoryFor(e)==="switch"&&e.stateObj?.state==="on");
@@ -1809,8 +1809,16 @@ class SmartHomeProCard extends HTMLElement {
     </section>
     <section class="overview-main-widget overview-rooms-widget">
       <header class="overview-main-head"><h2>Räume</h2></header>
-      ${areas.length ? `<div class="area-grid">${cards}</div>` : `<div class="empty">Es wurden noch keine Bereiche in Home Assistant gefunden.</div>`}
+      ${visibleAreas.length ? `<div class="area-grid">${cards}</div>` : `<div class="empty">${areas.length ? "Alle Raumkacheln sind ausgeblendet." : "Es wurden noch keine Bereiche in Home Assistant gefunden."}</div>`}
     </section>`;
+  }
+
+  _visibleRoomAreas(areas) {
+    const hiddenRooms = this._hiddenRooms && typeof this._hiddenRooms.has === "function"
+      ? this._hiddenRooms
+      : new Set();
+    return this._roomOrderedAreas(Array.isArray(areas) ? areas : [])
+      .filter(area => area && typeof area.area_id === "string" && area.area_id && !hiddenRooms.has(area.area_id));
   }
 
   _overviewPopup(kind) {
