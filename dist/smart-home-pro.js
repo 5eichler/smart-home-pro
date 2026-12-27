@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.45";
+const CARD_VERSION = "3.0.46";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3658,6 +3658,10 @@ class SmartHomeProCard extends HTMLElement {
       .app .summary-tile-heading>span{flex:none}
       .app .energy-summary-grid .summary-tile-heading>small{min-width:0;margin:0;color:#f1f6fc!important;font-size:14px!important;font-weight:700!important;line-height:1.2;overflow-wrap:anywhere}
       .app .energy-summary-grid .summary-tile{padding-bottom:29px!important}
+      .app .energy-summary-grid .summary-tile{min-height:0!important;padding:8px 9px 23px!important;gap:5px!important}
+      .app .energy-summary-grid .summary-tile>strong{font-size:19px!important;line-height:1.15!important}
+      .app .summary-period-comparison{left:9px;bottom:6px}
+      .app .energy-distribution-chart .distribution-label,.app .energy-distribution-chart .distribution-value{fill:#f1f1f2!important;font-family:var(--paper-font-body1_-_font-family,Roboto,Arial,sans-serif)!important;font-size:12px!important;font-weight:700!important}
       .app .overview-mini{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .area-card,.app .main[data-room-view] .entity-card,.app .main[data-room-view] .energy-stat,.app .main[data-room-view] .contact-device,.app .main[data-room-view] .room-camera-card{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .main[data-room-view] .stat,.app .main[data-room-view] .room-pv-flow,.app .main[data-room-view] .energy-room-group .energy-stat{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
@@ -3680,7 +3684,7 @@ class SmartHomeProCard extends HTMLElement {
       .app .room-device-entity-details>strong{flex:none;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
       .app .room-device-entity .quick-action{flex:none;padding:5px 8px!important;font-size:10px!important}
       .app .area-card .area-heading{gap:2px!important}
-      .app .area-card .area-card-content>.area-temperature-badge{position:absolute!important;top:0!important;left:52px!important;right:auto!important;bottom:auto!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important}
+      .app .area-card .area-card-content>.area-temperature-badge{position:absolute!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;display:inline-flex!important;align-items:center!important;gap:4px!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;white-space:nowrap!important}
       .app .area-grid .area-card{min-height:140px!important}
       .app .area-card .area-card-content{min-height:112px!important}
     `;
