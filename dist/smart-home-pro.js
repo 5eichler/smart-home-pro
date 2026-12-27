@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.35";
+const CARD_VERSION = "3.0.36";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3938,6 +3938,10 @@ class SmartHomeProCard extends HTMLElement {
       .app .area-card .area-energy>span,.app .area-card .area-stats>span,.app .area-card .area-count{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
       .app .area-card .area-device-indicator.is-on .entity-icon{color:#ffd54a!important;filter:drop-shadow(0 0 7px rgba(255,213,74,.8))}
       .app .area-card .area-temperature-badge{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+      .app .area-card .area-energy{align-items:center;gap:7px!important;font-size:11px!important;line-height:1.2!important}
+      .app .area-card .area-energy>span,.app .area-card .area-energy>span>span{display:inline-flex;align-items:center;gap:4px;font-size:11px!important;font-weight:600!important;line-height:1.2!important;white-space:nowrap}
+      .app .area-card .area-energy>span,.app .area-card .area-temperature-badge{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+      .app .area-card .area-energy ha-icon{--mdc-icon-size:13px;width:13px;height:13px;flex:none}
     `;
   }
 
