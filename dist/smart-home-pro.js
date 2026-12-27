@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.38";
+const CARD_VERSION = "3.0.39";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3950,6 +3950,14 @@ class SmartHomeProCard extends HTMLElement {
       .app .area-card .area-title{font-size:16px!important;font-weight:750!important;line-height:1.2!important;letter-spacing:.01em}
       .app .area-card .area-energy{display:flex!important;flex-wrap:wrap!important;align-content:flex-start!important;align-items:center!important;min-height:24px;margin:0!important;gap:6px!important}
       .app .area-card .area-energy>span{flex:0 1 auto;min-width:0}
+      .app .area-grid .area-card{min-height:158px!important}
+      .app .area-card .area-card-content{position:relative!important;display:block!important;min-height:130px!important;height:100%!important}
+      .app .area-card .area-heading{display:contents!important}
+      .app .area-card .area-icon{position:absolute!important;top:0;left:0;width:44px!important;height:44px!important;margin:0!important;font-size:30px!important}
+      .app .area-card .area-title{position:absolute!important;top:50%;left:0;right:0;transform:translateY(-50%);font-size:19px!important;font-weight:760!important;line-height:1.2!important;text-align:left!important}
+      .app .area-card .area-device-icons{position:absolute!important;top:0;right:0;left:auto;width:auto;min-height:0!important;margin:0!important;justify-content:flex-end;gap:10px!important}
+      .app .area-card .area-device-indicator .entity-icon ha-icon{--mdc-icon-size:24px;width:24px;height:24px}
+      .app .area-card .area-energy{position:absolute!important;right:0;bottom:0;left:0;min-height:24px!important}
     `;
   }
 
