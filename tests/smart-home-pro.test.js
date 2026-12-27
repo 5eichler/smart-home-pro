@@ -110,11 +110,29 @@ test("Raumübersicht zeigt alle nicht ausgeblendeten Raumkacheln", () => {
   const card = makeCard();
   card._hiddenRooms = new Set(["garage"]);
   card._roomOrder = { order: ["kitchen", "living"] };
-  const visible = card._visibleRoomAreas([
+  card._settings = { roomCustomBackgrounds: {} };
+  card._prepareRoomDailyStatistics = () => {};
+  card._areaEntities = () => [];
+  card._roomScene = () => "living";
+  card._roomContactSummary = () => ({ openCount: 0, label: "" });
+  card._isPowerEntity = () => false;
+  card._roomDailyConsumptionText = () => "";
+  card._roomWidgetTitle = area => area.name;
+  card._roomTemperatureBadgeMarkup = () => "";
+  card._categoryFor = () => "";
+  card._isContactEntity = () => false;
+  card._isContactOpen = () => false;
+  card._icon = () => "";
+  card._esc = value => String(value);
+  card._backgroundTileStyle = () => "";
+  card._backgroundForegroundImageMarkup = () => "";
+  const view = card._overviewView([
     { area_id: "living", name: "Wohnzimmer" },
     { area_id: "garage", name: "Garage" },
     { area_id: "kitchen", name: "Küche" },
-  ]);
+  ], [], []);
 
-  assert.equal(Array.from(visible, area => area.area_id).join(","), "kitchen,living");
+  assert.match(view, /data-area-card="kitchen"/);
+  assert.match(view, /data-area-card="living"/);
+  assert.doesNotMatch(view, /data-area-card="garage"/);
 });
