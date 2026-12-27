@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.42";
+const CARD_VERSION = "3.0.43";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2114,7 +2114,7 @@ class SmartHomeProCard extends HTMLElement {
     const sensors = activeSensors.map(item => item.entity);
     const sensorWatts = activeSensors.map(item => item.value);
     const totalWatts = sensorWatts.reduce((sum, value) => sum + (value || 0), 0);
-    const palette = ["#63d6e8", "#78b9e8", "#69c8c0", "#91c999", "#d9b866", "#d99668", "#d77f8f", "#b493d5", "#8f9ce0", "#67b1c9", "#8fc5ad", "#c5a77a"];
+    const palette = ["#347581", "#3d6480", "#39766f", "#4f7658", "#806c3b", "#80543d", "#804751", "#684f7a", "#4d5680", "#356476", "#4b705b", "#746044"];
     const overHouse = Number.isFinite(houseWatts) && houseWatts > 0 && totalWatts > houseWatts;
     const denominator = Number.isFinite(houseWatts) && houseWatts > 0 ? (overHouse ? totalWatts : houseWatts) : totalWatts;
     const wattsText = value => `${value.toLocaleString("de-DE", { maximumFractionDigits: 1 })} W`;
@@ -2123,7 +2123,7 @@ class SmartHomeProCard extends HTMLElement {
     const lowPowerSensors = activeSensors.filter(item => item.value <= 5);
     const sensorSegments = regularSensors.map(({ entity, value }, index) => {
       const share = denominator > 0 ? value / denominator * 100 : 0;
-      const color = palette[index] || `hsl(${Math.round((190 + index * 31.7) % 360)} 55% 64%)`;
+      const color = palette[index] || `hsl(${Math.round((190 + index * 31.7) % 360)} 42% 42%)`;
       const label = sensorLabel(entity);
       const valueText = wattsText(value);
       return { value, share, color, label, valueText, popupText: `${label} (${valueText})` };
@@ -2132,16 +2132,16 @@ class SmartHomeProCard extends HTMLElement {
       const value = lowPowerSensors.reduce((sum, item) => sum + item.value, 0);
       const share = denominator > 0 ? value / denominator * 100 : 0;
       const valueText = wattsText(value);
-      const color = palette[sensorSegments.length] || `hsl(${Math.round((190 + sensorSegments.length * 31.7) % 360)} 55% 64%)`;
+      const color = palette[sensorSegments.length] || `hsl(${Math.round((190 + sensorSegments.length * 31.7) % 360)} 42% 42%)`;
       const popupText = ["Niedrigverbraucher", ...lowPowerSensors.map(({ entity, value: sensorValue }) => `${sensorLabel(entity)} (${wattsText(sensorValue)})`)].join("\n");
       sensorSegments.push({ value, share, color, label: "Niedrigverbraucher", valueText, popupText });
     }
     const sensorShare = sensorSegments.reduce((sum, item) => sum + item.share, 0);
     const remainder = Math.max(0, 100 - sensorShare);
     const distributionSegments = remainder > 0.1
-      ? [...sensorSegments, { value: Number.isFinite(houseWatts) && houseWatts >= totalWatts ? Math.max(0, houseWatts - totalWatts) : null, share: remainder, color: "#718096", label: "Nicht erfasst", valueText: Number.isFinite(houseWatts) && houseWatts >= totalWatts ? wattsText(Math.max(0, houseWatts - totalWatts)) : "– W", isRemainder: true }]
+      ? [...sensorSegments, { value: Number.isFinite(houseWatts) && houseWatts >= totalWatts ? Math.max(0, houseWatts - totalWatts) : null, share: remainder, color: "#3e4a59", label: "Nicht erfasst", valueText: Number.isFinite(houseWatts) && houseWatts >= totalWatts ? wattsText(Math.max(0, houseWatts - totalWatts)) : "– W", isRemainder: true }]
       : sensorSegments;
-    if (!distributionSegments.length) distributionSegments.push({ value: Number.isFinite(houseWatts) ? houseWatts : null, share: 100, color: "#718096", label: "Nicht erfasst", valueText: Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W", isRemainder: true });
+    if (!distributionSegments.length) distributionSegments.push({ value: Number.isFinite(houseWatts) ? houseWatts : null, share: 100, color: "#3e4a59", label: "Nicht erfasst", valueText: Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W", isRemainder: true });
     const chartWidth = Math.max(960, distributionSegments.length * 92);
     const slotWidth = chartWidth / distributionSegments.length;
     let cursor = 0;
@@ -3598,16 +3598,23 @@ class SmartHomeProCard extends HTMLElement {
       .app .area-card .area-energy{justify-content:center!important}
       .app .vehicle-card{background-image:none!important}
       .app .vehicle-card:before,.app .vehicle-card:after,.app .vehicle-card-shade{display:none!important;content:none!important;background-image:none!important}
-      .app .main[data-overview-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
-      .app .main[data-room-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
-      .app .main[data-energy-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
-      .app .main[data-vehicles-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.34),rgba(5,9,14,.56)),url('${assetDirectoryUrl}vehicle-page-night.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+      .app .main[data-overview-view],.app .main[data-room-view],.app .main[data-energy-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;background-attachment:fixed!important;transform:translateZ(0);backface-visibility:hidden}
+      .app .main[data-vehicles-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.34),rgba(5,9,14,.56)),url('${assetDirectoryUrl}vehicle-page-night.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;background-attachment:fixed!important;transform:translateZ(0);backface-visibility:hidden}
       .app .energy-distribution-panel{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .energy-added-device{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .energy-summary-grid .summary-tile{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .overview-mini{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .area-card,.app .main[data-room-view] .entity-card,.app .main[data-room-view] .energy-stat,.app .main[data-room-view] .contact-device,.app .main[data-room-view] .room-camera-card{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .main[data-room-view] .stat,.app .main[data-room-view] .room-pv-flow,.app .main[data-room-view] .energy-room-group .energy-stat{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
+      .app .energy-summary-head .choice-control{width:auto!important;min-width:0!important;flex:none!important}
+      .app .energy-device-panel-head .choice-trigger{border-color:rgba(195,225,247,.2)!important;background:rgba(224,241,255,.07)!important;color:#eaf5ff!important}
+      .app .energy-device-panel-head .choice-trigger:hover,.app .energy-device-panel-head .choice-trigger:focus-visible{border-color:rgba(140,232,244,.55)!important;background:rgba(92,184,207,.14)!important}
+      .app .area-card .area-heading{position:absolute!important;top:50%!important;left:0!important;right:0!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;transform:translateY(-50%)!important}
+      .app .area-card .area-icon{position:static!important;flex:none!important;width:44px!important;height:44px!important}
+      .app .area-card .area-title{position:static!important;transform:none!important;min-width:0;text-align:left!important}
+      .app .area-card .area-energy{justify-content:flex-start!important}
+      .app .area-grid .area-card{min-height:140px!important}
+      .app .area-card .area-card-content{min-height:112px!important}
     `;
   }
 
