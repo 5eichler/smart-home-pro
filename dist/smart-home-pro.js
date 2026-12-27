@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.47";
+const CARD_VERSION = "3.0.48";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1479,11 +1479,19 @@ class SmartHomeProCard extends HTMLElement {
   _roomSections(allEntities, filteredEntities) {
     if (!allEntities.length) return `<div class="empty">Diesem Bereich sind aktuell keine verfügbaren Geräte oder Entitäten zugeordnet.</div>`;
     const visibleIds = new Set(filteredEntities.map(entity => entity.entity_id));
-    const groups = this._roomDeviceGroups(allEntities).filter(group =>
-      this._category === "all" || group.entities.some(entity => visibleIds.has(entity.entity_id))
-    );
-    if (!groups.length) return `<div class="empty">In dieser Kategorie wurden keine Geräte gefunden.</div>`;
-    return `<section class="room-section"><div class="room-section-head"><div class="room-section-icon">${this._icon(this._category === "all" ? "mdi:devices" : CATEGORY_DEFS.find(category => category.id === this._category)?.icon || "mdi:devices",22)}</div><div><h3>${this._category === "all" ? "Geräte" : CATEGORY_DEFS.find(category => category.id === this._category)?.label || "Geräte"}</h3><small>${groups.length} ${groups.length === 1 ? "Gerät" : "Geräte"}</small></div></div><div class="entity-grid room-device-grid">${groups.map(group => this._roomDeviceCard(group)).join("")}</div></section>`;
+    const entities = allEntities.filter(entity => this._category === "all" || visibleIds.has(entity.entity_id));
+    if (!entities.length) return `<div class="empty">In dieser Kategorie wurden keine Geräte gefunden.</div>`;
+    const controllable = entities.filter(entity => ["light", "switch", "input_boolean", "climate"].includes(entity.entity_id.split(".")[0]));
+    const cameras = entities.filter(entity => entity.entity_id.startsWith("camera."));
+    const contacts = entities.filter(entity => this._isContactEntity(entity));
+    const grouped = this._roomDeviceGroups(entities.filter(entity => !controllable.includes(entity) && !cameras.includes(entity) && !contacts.includes(entity)));
+    const section = (title, icon, count, content) => `<section class="room-section"><div class="room-section-head"><div class="room-section-icon">${this._icon(icon,22)}</div><div><h3>${title}</h3><small>${count} ${count === 1 ? "Gerät" : "Geräte"}</small></div></div>${content}</section>`;
+    const parts = [];
+    if (controllable.length) parts.push(section("Steuerung", "mdi:gesture-tap-button", this._roomDeviceGroups(controllable).length, `<div class="popup-device-grid">${controllable.map(entity => this._popupControl(entity)).join("")}</div>`));
+    if (cameras.length) parts.push(section("Kameras", "mdi:camera", cameras.length, `<div class="room-camera-grid">${cameras.map(camera => this._roomCameraCard(camera)).join("")}</div>`));
+    if (contacts.length) parts.push(section("Fenster und Türen", "mdi:door", contacts.length, `<div class="contact-device-grid">${contacts.map(entity => this._contactDeviceCard(entity)).join("")}</div>`));
+    if (grouped.length) parts.push(section("Weitere Geräte", "mdi:devices", grouped.length, `<div class="entity-grid room-device-grid">${grouped.map(group => this._roomDeviceCard(group)).join("")}</div>`));
+    return parts.join("");
   }
 
   _roomDeviceGroups(entities) {
