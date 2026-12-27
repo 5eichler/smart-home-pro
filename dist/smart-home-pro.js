@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.48";
+const CARD_VERSION = "3.0.49";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3674,6 +3674,14 @@ class SmartHomeProCard extends HTMLElement {
       .app .energy-summary-grid .summary-tile-heading>span{width:32px!important;height:32px!important;border-radius:10px!important}
       .app .energy-summary-grid .summary-tile>strong{font-size:18px!important}
       .app .area-card .area-card-content>.area-temperature-badge{top:3px!important}
+      .app .energy-summary-grid .summary-tile{position:relative!important;isolation:isolate;overflow:hidden;min-height:112px!important;padding:12px 13px 34px!important;gap:8px!important;border:1px solid rgba(148,205,224,.18)!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(26,48,66,.48),rgba(8,18,31,.58))!important;box-shadow:0 10px 24px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.07)!important;backdrop-filter:blur(12px) saturate(120%);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+      .app .energy-summary-grid .summary-tile:before{display:block!important;content:"";position:absolute;inset:0 0 auto;height:2px;border-radius:inherit;background:linear-gradient(90deg,transparent,rgba(100,211,228,.6),transparent);pointer-events:none}
+      .app .energy-summary-grid .summary-tile:hover{transform:translateY(-2px);border-color:rgba(124,220,236,.36)!important;box-shadow:0 14px 28px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.1)!important}
+      .app .summary-tile-heading{gap:9px!important}
+      .app .energy-summary-grid .summary-tile-heading>span{display:grid;place-items:center;width:34px!important;height:34px!important;border:1px solid rgba(130,218,232,.23)!important;border-radius:11px!important;background:linear-gradient(145deg,rgba(66,160,180,.2),rgba(24,68,88,.22))!important;color:#a9e7ee!important;box-shadow:inset 0 1px rgba(255,255,255,.1)!important}
+      .app .energy-summary-grid .summary-tile-heading>small{font-size:13px!important;font-weight:680!important;letter-spacing:.01em;color:#e8f2f7!important}
+      .app .energy-summary-grid .summary-tile>strong{font-size:21px!important;font-weight:760!important;line-height:1.12!important;letter-spacing:-.02em;color:#f1fbff!important;font-variant-numeric:tabular-nums}
+      .app .summary-period-comparison{left:13px!important;right:13px!important;bottom:9px!important;max-width:none!important;width:max-content;max-width:calc(100% - 26px)!important;padding:4px 7px;border:1px solid rgba(184,216,229,.1);border-radius:8px;background:rgba(3,10,18,.28);color:rgba(221,235,242,.72)!important;font-size:10px!important;font-weight:600!important;line-height:1.2;text-align:left!important}
       .app .area-grid .area-card{min-height:132px!important}
       .app .area-card .area-card-content{min-height:104px!important}
       .app .overview-mini{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
@@ -3701,6 +3709,16 @@ class SmartHomeProCard extends HTMLElement {
       .app .area-card .area-card-content>.area-temperature-badge{position:absolute!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;display:inline-flex!important;align-items:center!important;gap:4px!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;white-space:nowrap!important}
       .app .area-grid .area-card{min-height:140px!important}
       .app .area-card .area-card-content{min-height:112px!important}
+      .app .area-grid .area-card{border:1px solid rgba(164,211,228,.2)!important;border-radius:18px!important;background:linear-gradient(145deg,rgba(27,48,66,.52),rgba(8,18,31,.62))!important;box-shadow:0 12px 26px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.07)!important;backdrop-filter:blur(14px) saturate(120%);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+      .app .area-grid .area-card:before{content:"";position:absolute;inset:0 12% auto;height:2px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,transparent,rgba(111,216,233,.55),transparent);pointer-events:none}
+      .app .area-grid .area-card:hover{transform:translateY(-2px);border-color:rgba(137,222,238,.4)!important;box-shadow:0 16px 30px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.1)!important}
+      .app .area-card .area-icon{color:#a9e7ee!important;filter:drop-shadow(0 2px 6px rgba(72,187,207,.18))}
+      .app .area-card .area-title{font-size:18px!important;font-weight:720!important;letter-spacing:-.015em;color:#f2f8fb!important;text-shadow:0 2px 10px rgba(0,0,0,.28)!important}
+      .app .area-card .area-temperature-badge{padding:4px 7px!important;border-radius:9px!important;background:rgba(4,12,21,.36)!important;color:#f2f6f7!important;font-size:11px!important;font-weight:650!important;font-variant-numeric:tabular-nums;backdrop-filter:blur(8px)!important}
+      .app .area-card .area-temperature-badge ha-icon{color:#ffd36b!important;filter:drop-shadow(0 0 5px rgba(255,211,107,.28))}
+      .app .area-card .area-device-indicator.is-on .entity-icon{color:#ffd36b!important;filter:drop-shadow(0 0 8px rgba(255,211,107,.72))}
+      .app .area-card .area-energy>span{padding:5px 8px!important;border:1px solid rgba(184,216,229,.13)!important;border-radius:10px!important;background:rgba(3,10,18,.34)!important;color:rgba(238,246,250,.88)!important;box-shadow:inset 0 1px rgba(255,255,255,.04)!important;backdrop-filter:blur(8px)!important;font-size:11px!important;font-weight:620!important;font-variant-numeric:tabular-nums}
+      .app .area-card .area-energy>span ha-icon{color:#9edce7!important}
     `;
   }
 
