@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.44**
+**Version 3.0.45**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -375,16 +375,17 @@ Verbrauchswerte als Kacheln zusammengefasst. Dazu gehören:
 - **Solarerzeugung:** erzeugte elektrische Energie.
 - **Hausverbrauch:** insgesamt verbrauchte Energie.
 - **Netzbezug:** aus dem öffentlichen Netz bezogene Energie.
-- **Batterie:** je nach verfügbaren Statistiken erfasste Energie.
 - **Autarkie:** angezeigter Autarkiewert in Prozent.
 - **Wallbox:** Energie- bzw. Ladeverbrauch, sofern dafür geeignete
   Statistikdaten vorliegen.
 
 Über das Auswahlfeld rechts oberhalb der Kacheln wird der Zeitraum
-festgelegt: **Aktuell**, **Tag**, **Monat** oder **Jahr**. Die Kacheln
-werden passend zum gewählten Zeitraum aktualisiert. Wenn für eine
-Kennzahl keine geeignete Statistik verfügbar ist, kann statt eines
-Wertes ein Hinweis wie **Keine Statistik** erscheinen.
+festgelegt: **Tag**, **Monat** oder **Jahr**. Die Kacheln werden passend
+zum gewählten Zeitraum aktualisiert. Rechts unten in jeder Kachel stehen
+zusätzlich der Wert des vorherigen Zeitraums (**Vortag**, **Vormonat**
+oder **Vorjahr**) sowie die prozentuale Veränderung zum gewählten Zeitraum.
+Wenn für eine Kennzahl keine geeignete Statistik verfügbar ist, kann
+statt eines Wertes ein Hinweis wie **Keine Statistik** erscheinen.
 
 ### Energiequellen zuordnen
 
@@ -728,6 +729,8 @@ Systemprotokoll schreiben.
 
 ### Version 3.0.x
 
+- Das Widget **Leistungssensoren** zeigt nun auch die Werte des Vortags, 
+  des Vormonats oder des Vorjahres an.
 - Das Widget **Leistungssensoren** besitzt eine eigene Zeitraum-Auswahl
   (**Tag**, **Monat** oder **Jahr**). Sie steuert den in kWh angezeigten
   Verbrauch jeder Leistungssensor-Kachel unabhängig von der Zusammenfassung.

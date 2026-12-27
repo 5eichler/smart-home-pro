@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.44";
+const CARD_VERSION = "3.0.45";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1572,7 +1572,7 @@ class SmartHomeProCard extends HTMLElement {
       const dailyText=this._roomDailyConsumptionText(es);
       const dailyValue=Number(String(dailyText).replace(/\./g,"").replace(",",".").match(/-?\d+(?:\.\d+)?/)?.[0]);
       const contactIndicator=contacts.openCount?`<span class="area-device-indicator room-contact-indicator is-open" data-room-status-icon="contact" title="${this._esc(contacts.label)}" aria-label="${this._esc(contacts.label)}"><span class="entity-icon">${this._icon(contacts.icon,20)}</span></span>`:"";
-      return `<button class="area-card" draggable="true" data-area-card="${this._esc(a.area_id)}" data-room-popup="${this._esc(a.area_id)}"><div class="area-card-content"><div class="area-device-icons">${lightOn?`<span class="area-device-indicator is-on" data-room-status-icon="light"><span class="entity-icon">${this._icon("mdi:lightbulb-on",20)}</span></span>`:""}${switchOn?`<span class="area-device-indicator is-on" data-room-status-icon="switch"><span class="entity-icon">${this._icon("mdi:power",20)}</span></span>`:""}${contactIndicator}</div><div class="area-heading"><div class="area-icon">${this._icon(a.icon || "mdi:door",23)}</div><div class="area-title">${this._esc(this._roomWidgetTitle(a))}</div></div><div class="area-energy">${roomP>0?`<span data-room-power>${this._icon("mdi:flash",13)} ${roomP.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span>`:""}${dailyValue>0?`<span data-room-daily-badge>${this._icon("mdi:counter",13)} <span data-room-daily-consumption="${this._esc(a.area_id)}">${dailyText}</span></span>`:""}${this._roomTemperatureBadgeMarkup(es)}</div></div></button>`;
+      return `<button class="area-card" draggable="true" data-area-card="${this._esc(a.area_id)}" data-room-popup="${this._esc(a.area_id)}"><div class="area-card-content"><div class="area-device-icons">${lightOn?`<span class="area-device-indicator is-on" data-room-status-icon="light"><span class="entity-icon">${this._icon("mdi:lightbulb-on",20)}</span></span>`:""}${switchOn?`<span class="area-device-indicator is-on" data-room-status-icon="switch"><span class="entity-icon">${this._icon("mdi:power",20)}</span></span>`:""}${contactIndicator}</div><div class="area-heading"><div class="area-icon">${this._icon(a.icon || "mdi:door",23)}</div><div class="area-title">${this._esc(this._roomWidgetTitle(a))}</div></div><div class="area-energy">${roomP>0?`<span data-room-power>${this._icon("mdi:flash",13)} ${roomP.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span>`:""}${dailyValue>0?`<span data-room-daily-badge>${this._icon("mdi:counter",13)} <span data-room-daily-consumption="${this._esc(a.area_id)}">${dailyText}</span></span>`:""}</div>${this._roomTemperatureBadgeMarkup(es)}</div></button>`;
     }).join("");
     const visibleLights = all.filter(e => this._categoryFor(e) === "light");
     const visibleSwitches = all.filter(e => this._categoryFor(e) === "switch");
@@ -1986,7 +1986,7 @@ class SmartHomeProCard extends HTMLElement {
     const value = statsKey ? this._summaryTileValue(key, entities, period, statsKey) : period === "current" ? this._summaryTileValue(key, entities, period, statsKey) : "Statistik nicht verfügbar";
     const entityId = key === "autarky" ? "" : entities[key]?.id || "";
     const comparison = statsKey ? this._summaryTileComparison(key, entities, period, statsKey) : "";
-    return `<article class="summary-tile" ${entityId ? `data-entity="${this._esc(entityId)}"` : ""}><span>${this._icon(icon,22)}</span><small>${label}</small><strong data-energy-summary-value="${key}">${value}</strong>${comparison ? `<small class="summary-period-comparison">${comparison}</small>` : ""}</article>`;
+    return `<article class="summary-tile" ${entityId ? `data-entity="${this._esc(entityId)}"` : ""}><header class="summary-tile-heading"><span>${this._icon(icon,22)}</span><small>${label}</small></header><strong data-energy-summary-value="${key}">${value}</strong>${comparison ? `<small class="summary-period-comparison">${comparison}</small>` : ""}</article>`;
   }
   _energyFlowLineState(entity, reverseOnPositive = false) {
     const value = Number(entity?.state?.state);
@@ -3025,7 +3025,7 @@ class SmartHomeProCard extends HTMLElement {
         temperatureBadge.className = "area-temperature-badge";
         temperatureBadge.dataset.roomTemperature = "";
         temperatureBadge.innerHTML = '<ha-icon icon="mdi:thermometer"></ha-icon><span></span>';
-        card.querySelector(".area-energy")?.appendChild(temperatureBadge);
+        card.querySelector(".area-card-content")?.appendChild(temperatureBadge);
       }
       if (temperatureBadge) {
         temperatureBadge.hidden = !temperature || temperature.value <= 0;
@@ -3653,7 +3653,10 @@ class SmartHomeProCard extends HTMLElement {
       .app .energy-distribution-panel{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .energy-added-device{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .energy-summary-grid .summary-tile{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
-      .app .summary-period-comparison{position:absolute;right:10px;bottom:8px;max-width:90%;margin:0;color:rgba(235,243,250,.72)!important;font-size:10px!important;font-weight:550;line-height:1.2;text-align:right;font-variant-numeric:tabular-nums}
+      .app .summary-period-comparison{position:absolute;left:11px;right:auto;bottom:8px;max-width:90%;margin:0;color:rgba(235,243,250,.72)!important;font-size:10px!important;font-weight:550;line-height:1.2;text-align:left;font-variant-numeric:tabular-nums}
+      .app .summary-tile-heading{display:flex;align-items:center;gap:10px;min-width:0}
+      .app .summary-tile-heading>span{flex:none}
+      .app .energy-summary-grid .summary-tile-heading>small{min-width:0;margin:0;color:#f1f6fc!important;font-size:14px!important;font-weight:700!important;line-height:1.2;overflow-wrap:anywhere}
       .app .energy-summary-grid .summary-tile{padding-bottom:29px!important}
       .app .overview-mini{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .area-card,.app .main[data-room-view] .entity-card,.app .main[data-room-view] .energy-stat,.app .main[data-room-view] .contact-device,.app .main[data-room-view] .room-camera-card{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
@@ -3676,8 +3679,8 @@ class SmartHomeProCard extends HTMLElement {
       .app .room-device-entity-name{min-width:0;flex:1;color:rgba(241,246,255,.76);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .app .room-device-entity-details>strong{flex:none;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
       .app .room-device-entity .quick-action{flex:none;padding:5px 8px!important;font-size:10px!important}
-      .app .area-card .area-heading{gap:6px!important}
-      .app .area-card .area-energy>.area-temperature-badge{position:absolute!important;top:0!important;left:52px!important;right:auto!important;bottom:auto!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important}
+      .app .area-card .area-heading{gap:2px!important}
+      .app .area-card .area-card-content>.area-temperature-badge{position:absolute!important;top:0!important;left:52px!important;right:auto!important;bottom:auto!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important}
       .app .area-grid .area-card{min-height:140px!important}
       .app .area-card .area-card-content{min-height:112px!important}
     `;
