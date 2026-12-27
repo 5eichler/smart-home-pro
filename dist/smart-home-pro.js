@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.41";
+const CARD_VERSION = "3.0.42";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3603,6 +3603,11 @@ class SmartHomeProCard extends HTMLElement {
       .app .main[data-energy-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
       .app .main[data-vehicles-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.34),rgba(5,9,14,.56)),url('${assetDirectoryUrl}vehicle-page-night.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
       .app .energy-distribution-panel{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
+      .app .energy-added-device{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
+      .app .energy-summary-grid .summary-tile{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
+      .app .overview-mini{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
+      .app .area-card,.app .main[data-room-view] .entity-card,.app .main[data-room-view] .energy-stat,.app .main[data-room-view] .contact-device,.app .main[data-room-view] .room-camera-card{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
+      .app .main[data-room-view] .stat,.app .main[data-room-view] .room-pv-flow,.app .main[data-room-view] .energy-room-group .energy-stat{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
     `;
   }
 
