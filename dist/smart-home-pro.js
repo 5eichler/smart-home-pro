@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.40";
+const CARD_VERSION = "3.0.41";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -14,29 +14,6 @@ const CATEGORY_DEFS = [
   { id: "media", label: "Medien", icon: "mdi:cast", domains: ["media_player"] },
   { id: "other", label: "Weitere Geräte", icon: "mdi:devices", domains: [] },
 ];
-
-const ROOM_BACKGROUND_OPTIONS = [
-  { value: "default", label: "Standardmotiv", asset: "room-widget-default.svg" },
-  { value: "living", label: "Wohnzimmer", asset: "room-living.svg" },
-  { value: "kitchen", label: "Küche", asset: "room-kitchen.svg" },
-  { value: "bedroom", label: "Schlafzimmer", asset: "room-bedroom.svg" },
-  { value: "bathroom", label: "Badezimmer", asset: "room-bathroom.svg" },
-  { value: "office", label: "Büro", asset: "room-office.svg" },
-  { value: "garage", label: "Garage", asset: "room-garage.svg" },
-];
-const TILE_BACKGROUND_OPTIONS = [
-  { key: "overview:climate", label: "Klima · Übersicht", fallback: "overview-climate.svg" },
-  { key: "overview:light", label: "Licht · Übersicht", fallback: "overview-light.svg" },
-  { key: "overview:switch", label: "Schalter · Übersicht", fallback: "overview-switch.svg" },
-  { key: "overview:contact", label: "Türen & Fenster · Übersicht", fallback: "overview-contacts.svg" },
-  { key: "summary:solar", label: "Solarerzeugung · Zusammenfassung", fallback: "summary-solar.svg" },
-  { key: "summary:home", label: "Hausverbrauch · Zusammenfassung", fallback: "summary-home.svg" },
-  { key: "summary:grid", label: "Netzbezug · Zusammenfassung", fallback: "summary-grid.svg" },
-  { key: "summary:battery", label: "Batterie · Zusammenfassung", fallback: "summary-battery.svg" },
-  { key: "summary:autarky", label: "Autarkie · Zusammenfassung", fallback: "summary-autarky.svg" },
-  { key: "summary:wallbox", label: "Wallbox · Zusammenfassung", fallback: "summary-wallbox.svg" },
-];
-const TILE_BACKGROUND_KEYS = new Set(TILE_BACKGROUND_OPTIONS.map(option => option.key));
 
 const ENERGY_WORDS = /pv|solar|sonnen|batter|akku|energie|energy|leistung|verbrauch|einspeis|netzbezug|wallbox|laden|charging|power|kwh|kw\b/i;
 const WEATHER_DOMAINS = ["weather"];
@@ -79,29 +56,15 @@ class SmartHomeProCard extends HTMLElement {
     this._persistentSettingsBackupKey = "smart-home-pro-persistent-settings-backup";
     this._settingsStorageKey = "smart-home-pro-settings-v1";
     this._settings = { compact: false, sidebarCollapsed: false };
-    this._resolvedBackgroundMediaUrls = new Map();
-    this._pendingBackgroundMediaResolutions = new Map();
-    this._failedBackgroundMediaResolutions = new Set();
-    this._backgroundMediaPicker = null;
-    this._backgroundMediaRequestId = 0;
     this._settingsTab = "general";
     try {
       const savedSettings = JSON.parse(this._readPersistentValue(this._settingsStorageKey) || "{}");
       this._settings = { ...this._settings, ...(savedSettings.settings || {}) };
       if (!this._settings.roomTitles || typeof this._settings.roomTitles !== "object" || Array.isArray(this._settings.roomTitles)) this._settings.roomTitles = {};
       this._settings.roomTitles = Object.fromEntries(Object.entries(this._settings.roomTitles).slice(0, 200).filter(([key, value]) => /^[a-z0-9_-]{1,128}$/i.test(key) && typeof value === "string").map(([key, value]) => [key, value.slice(0, 80)]));
-      const savedRoomBackgrounds = this._settings.roomBackgrounds;
-      this._settings.roomBackgrounds = savedRoomBackgrounds && typeof savedRoomBackgrounds === "object" && !Array.isArray(savedRoomBackgrounds)
-        ? Object.fromEntries(Object.entries(savedRoomBackgrounds).slice(0, 200).filter(([key, value]) =>
-          /^[a-z0-9_-]{1,128}$/i.test(key) && ROOM_BACKGROUND_OPTIONS.some(option => option.value === value)
-        ))
-        : {};
-      this._settings.roomCustomBackgrounds = this._settings.roomCustomBackgrounds && typeof this._settings.roomCustomBackgrounds === "object" && !Array.isArray(this._settings.roomCustomBackgrounds)
-        ? Object.fromEntries(Object.entries(this._settings.roomCustomBackgrounds).slice(0, 200).filter(([key, value]) => /^[a-z0-9_-]{1,128}$/i.test(key) && typeof value === "string" && value.length <= 4096 && (this._isBackgroundMediaId(value) || /^(https?:\/\/|\/(local|hacsfiles|media)\/|data:image\/(jpeg|png|webp);base64,)/i.test(value))))
-        : {};
-      this._settings.tileBackgrounds = this._settings.tileBackgrounds && typeof this._settings.tileBackgrounds === "object" && !Array.isArray(this._settings.tileBackgrounds)
-        ? Object.fromEntries(Object.entries(this._settings.tileBackgrounds).filter(([key, value]) => TILE_BACKGROUND_KEYS.has(key) && typeof value === "string" && value.length <= 4096 && (this._isBackgroundMediaId(value) || /^(https?:\/\/|\/(local|hacsfiles|media)\/|data:image\/(jpeg|png|webp);base64,)/i.test(value))))
-        : {};
+      this._settings.roomBackgrounds = {};
+      this._settings.roomCustomBackgrounds = {};
+      this._settings.tileBackgrounds = {};
       this._settings.compact = this._settings.compact === true;
       this._settings.sidebarCollapsed = this._settings.sidebarCollapsed === true;
       this._settings.disabledToggleEntities = [...this._sanitizeEntityIdSet(this._settings.disabledToggleEntities)];
@@ -445,9 +408,9 @@ class SmartHomeProCard extends HTMLElement {
       const rawSettings = savedSettings?.settings && typeof savedSettings.settings === "object" && !Array.isArray(savedSettings.settings) ? savedSettings.settings : {};
       this._settings = { compact: rawSettings.compact === true, sidebarCollapsed: rawSettings.sidebarCollapsed === true, ...rawSettings };
       this._settings.roomTitles = Object.fromEntries(Object.entries(this._settings.roomTitles || {}).slice(0, 200).filter(([k,v]) => /^[a-z0-9_-]{1,128}$/i.test(k) && typeof v === "string").map(([k,v]) => [k,v.slice(0,80)]));
-      this._settings.roomBackgrounds = Object.fromEntries(Object.entries(this._settings.roomBackgrounds || {}).slice(0,200).filter(([k,v]) => /^[a-z0-9_-]{1,128}$/i.test(k) && ROOM_BACKGROUND_OPTIONS.some(o => o.value === v)));
-      this._settings.roomCustomBackgrounds = Object.fromEntries(Object.entries(this._settings.roomCustomBackgrounds || {}).slice(0,200).filter(([k,v]) => /^[a-z0-9_-]{1,128}$/i.test(k) && typeof v === "string" && v.length <= 4096 && (this._isBackgroundMediaId(v) || /^(https?:\/\/|\/(local|hacsfiles|media)\/|data:image\/(jpeg|png|webp);base64,)/i.test(v))));
-      this._settings.tileBackgrounds = Object.fromEntries(Object.entries(this._settings.tileBackgrounds || {}).filter(([k,v]) => TILE_BACKGROUND_KEYS.has(k) && typeof v === "string" && v.length <= 4096 && (this._isBackgroundMediaId(v) || /^(https?:\/\/|\/(local|hacsfiles|media)\/|data:image\/(jpeg|png|webp);base64,)/i.test(v))));
+      this._settings.roomBackgrounds = {};
+      this._settings.roomCustomBackgrounds = {};
+      this._settings.tileBackgrounds = {};
       this._settings.disabledToggleEntities = [...this._sanitizeEntityIdSet(this._settings.disabledToggleEntities)];
       this._settings.powerButtonEntities = [...this._sanitizeEntityIdSet(this._settings.powerButtonEntities)].filter(id => ["light", "switch", "input_boolean"].includes(id.split(".")[0])).slice(0, 100);
       this._settingsTab = ["general", "visibility", "controls", "energy"].includes(savedSettings?.tab) ? savedSettings.tab : this._settingsTab;
@@ -994,70 +957,9 @@ class SmartHomeProCard extends HTMLElement {
     return typeof override === "string" && override.trim() ? override.trim() : area.name;
   }
 
-  _roomScene(area) {
-    const name = String(area?.name || "").toLowerCase();
-    return /küch|kitchen|kochen/.test(name) ? "kitchen"
-      : /schlaf|bed|gäste/.test(name) ? "bedroom"
-        : /bad|bath|dusche|wc/.test(name) ? "bathroom"
-          : /büro|office|arbeit|studio/.test(name) ? "office"
-            : /garage|carport|technik|heizung|werkstatt/.test(name) ? "garage"
-              : "living";
-  }
-
-  _roomBackgroundAsset(area, forRoomWidgets = false) {
-    const custom = this._settings.roomCustomBackgrounds?.[area?.area_id];
-    if (typeof custom === "string" && custom.length <= 4096 && (this._isBackgroundMediaId(custom) || /^(https?:\/\/|\/(local|hacsfiles|media)\/|data:image\/(jpeg|png|webp);base64,)/i.test(custom))) return custom;
-    const selection = this._settings.roomBackgrounds?.[area?.area_id];
-    if (!selection || selection === "auto") return forRoomWidgets ? "room-widget-default.svg" : `room-${this._roomScene(area)}.svg`;
-    return ROOM_BACKGROUND_OPTIONS.find(option => option.value === selection)?.asset || "room-widget-default.svg";
-  }
-
-  _normalizeBackgroundReference(input) {
-    if (typeof input !== "string") return "";
-    let value = input.trim();
-    if (!value || value.length > 4096) return "";
-    // Home Assistant filesystem paths are not browser URLs. Map the standard
-    // persistent www and media directories to their public frontend URLs.
-    value = value.replace(/^file:\/\//i, "");
-    value = value.replace(/^https?:\/\/[^/]+\/(?:config\/)?www\//i, "/local/");
-    value = value.replace(/^\/?(?:config\/)?www\//i, "/local/");
-    value = value.replace(/^https?:\/\/[^/]+\/(?:config\/)?media\//i, "/media/");
-    value = value.replace(/^\/?(?:config\/)?media\//i, "/media/");
-    if (/^media-source:\/\//i.test(value)) return value;
-    try {
-      const parsed = new URL(value, window.location.origin);
-      if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) return "";
-      if (parsed.origin !== window.location.origin) return parsed.href;
-      if (!/^\/(?:local|hacsfiles|media)\//i.test(parsed.pathname)) return "";
-      return parsed.href;
-    } catch (_) { return ""; }
-  }
-
-  async _resolveBackgroundReference(input) {
-    const normalized = this._normalizeBackgroundReference(input);
-    if (!normalized) throw new Error("Ungültiger Bildpfad. Erlaubt sind /local/, /media/, /hacsfiles/ oder eine vollständige Bild-URL.");
-    if (!/^media-source:\/\//i.test(normalized)) return normalized;
-    if (!this._hass?.callWS) throw new Error("Die Media-Quelle kann ohne Home-Assistant-Verbindung nicht aufgelöst werden.");
-    const result = await this._hass.callWS({ type: "media_source/resolve_media", media_content_id: normalized });
-    const url = this._normalizeBackgroundReference(result?.url || "");
-    if (!url) throw new Error("Home Assistant hat für diese Media-Quelle keine verwendbare Bild-URL geliefert.");
-    return url;
-  }
-
-  async _verifyBackgroundImage(url) {
-    await new Promise((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("Das Bild ist unter diesem Pfad nicht erreichbar oder kein unterstütztes Bildformat."));
-      image.src = url;
-    });
-    return url;
-  }
-
   _backgroundStyle(property, asset) {
     if (typeof property !== "string" || !/^--[a-z0-9-]+$/i.test(property)) return "";
     let value = String(asset || "");
-    if (this._isBackgroundMediaId(value)) value = this._resolvedBackgroundMediaUrls.get(value) || "";
     if (!value) return `${property}:none`;
     let url;
     if (value.length <= 145000 && /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]*={0,2}$/i.test(value)) {
@@ -1081,174 +983,6 @@ class SmartHomeProCard extends HTMLElement {
     }
     const cssUrl = url.replace(/["\\\n\r\f]/g, character => `\\${character.codePointAt(0).toString(16)} `);
     return `${property}:url("${this._esc(cssUrl)}")`;
-  }
-
-  _backgroundTileStyle(property, asset, gradient) {
-    const variableStyle = this._backgroundStyle(property, asset);
-    if (!variableStyle || !gradient) return variableStyle;
-    return `${variableStyle};background-image:${gradient},var(${property})!important;background-size:cover!important;background-position:center!important`;
-  }
-
-  _tileBackgroundStyle(group, key, fallback) {
-    const custom = this._settings.tileBackgrounds?.[`${group}:${key}`];
-    const property = group === "overview" ? "--overview-tile-background" : "--summary-tile-background";
-    const gradient = group === "overview"
-      ? "linear-gradient(90deg,rgba(7,15,27,.06),rgba(7,15,27,.12))"
-      : "linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12))";
-    return this._backgroundTileStyle(property, custom || fallback, gradient);
-  }
-
-  _backgroundForegroundImageMarkup(asset) {
-    if (!this._isBackgroundMediaId(asset)) return "";
-    const url = this._resolvedBackgroundMediaUrls?.get(asset);
-    if (typeof url !== "string" || !url) return "";
-    let parsed;
-    try { parsed = new URL(url, window.location.origin); } catch (_) { return ""; }
-    if (parsed.origin !== window.location.origin || !/^\/media\//i.test(parsed.pathname)) return "";
-    return `<img class="tile-background-foreground" src="${this._esc(parsed.href)}" alt="" aria-hidden="true" loading="eager" decoding="async">`;
-  }
-
-  _backgroundAssetName(asset) {
-    const value = String(asset || "");
-    if (!value) return "Standardbild";
-    if (/^data:image\//i.test(value)) return "Eigenes Bild";
-    let path = value;
-    if (this._isBackgroundMediaId(value)) path = value.replace(/^media-source:\/\/media_source\/local\/?/i, "");
-    else {
-      try { path = new URL(value, window.location.origin).pathname; } catch (_) {}
-    }
-    const fileName = path.split("/").filter(Boolean).pop() || "Standardbild";
-    try { return decodeURIComponent(fileName); } catch (_) { return fileName; }
-  }
-
-  _backgroundPreviewMarkup(asset, label) {
-    const style = this._backgroundStyle("--tile-preview-background", asset);
-    const name = this._backgroundAssetName(asset);
-    const unavailable = style.endsWith(":none");
-    return `<div class="tile-background-preview-wrap"><div class="tile-background-preview${unavailable ? " is-unavailable" : ""}" style="${style}" role="img" aria-label="${this._esc(label)}: ${this._esc(name)}" title="${this._esc(name)}">${unavailable ? this._icon("mdi:image-off-outline",20) : ""}</div><small title="${this._esc(name)}">${this._esc(name)}</small></div>`;
-  }
-
-  _isBackgroundMediaId(value) {
-    return typeof value === "string" && value.length <= 4096 && /^media-source:\/\/media_source\/local(?:\/[^?#\\\u0000-\u001f]*)?$/i.test(value);
-  }
-
-  _isBackgroundImageMedia(item) {
-    const mimeType = String(item?.mime_type || item?.media_content_type || "").toLowerCase();
-    const title = String(item?.title || "");
-    return mimeType.startsWith("image/") || String(item?.media_class || "").toLowerCase() === "image" || /\.(?:jpe?g|png|webp|gif|avif|bmp)$/i.test(title);
-  }
-
-  async _resolveBackgroundMediaUrl(mediaId) {
-    if (!this._isBackgroundMediaId(mediaId)) throw new Error("Ungültige Media-Quelle.");
-    if (this._resolvedBackgroundMediaUrls.has(mediaId)) return this._resolvedBackgroundMediaUrls.get(mediaId);
-    if (this._pendingBackgroundMediaResolutions.has(mediaId)) return this._pendingBackgroundMediaResolutions.get(mediaId);
-    this._failedBackgroundMediaResolutions?.delete(mediaId);
-    if (!this._hass?.callWS) throw new Error("Die Home-Assistant-Media-Quelle ist nicht erreichbar.");
-    const pending = this._hass.callWS({ type: "media_source/resolve_media", media_content_id: mediaId }).then(result => {
-      const url = this._normalizeBackgroundReference(result?.url || "");
-      const mimeType = String(result?.mime_type || "").toLowerCase();
-      let parsedUrl;
-      try { parsedUrl = new URL(url, window.location.origin); } catch (_) {}
-      if (!url || !parsedUrl || parsedUrl.origin !== window.location.origin || !/^\/media\//i.test(parsedUrl.pathname) || (mimeType && !mimeType.startsWith("image/"))) {
-        throw new Error("Die ausgewählte Datei ist kein unterstütztes Bild aus dem Home-Assistant-Medienordner.");
-      }
-      this._resolvedBackgroundMediaUrls.set(mediaId, url);
-      this._failedBackgroundMediaResolutions?.delete(mediaId);
-      return url;
-    }).catch(error => {
-      this._failedBackgroundMediaResolutions?.add(mediaId);
-      throw error;
-    }).finally(() => this._pendingBackgroundMediaResolutions.delete(mediaId));
-    this._pendingBackgroundMediaResolutions.set(mediaId, pending);
-    return pending;
-  }
-
-  _ensureSelectedBackgroundMediaResolved() {
-    const values = [
-      ...Object.values(this._settings.roomCustomBackgrounds || {}),
-      ...Object.values(this._settings.tileBackgrounds || {})
-    ].filter(value => this._isBackgroundMediaId(value) && !this._resolvedBackgroundMediaUrls.has(value) && !this._failedBackgroundMediaResolutions?.has(value));
-    if (!values.length) return;
-    Promise.allSettled([...new Set(values)].map(value => this._resolveBackgroundMediaUrl(value))).then(results => {
-      if (results.some(result => result.status === "fulfilled") && this.isConnected) this._render();
-    });
-  }
-
-  async _loadBackgroundMediaFolder() {
-    const picker = this._backgroundMediaPicker;
-    if (!picker || !this._hass?.callWS) return;
-    const requestId = ++this._backgroundMediaRequestId;
-    picker.loading = true;
-    picker.error = "";
-    this._render();
-    try {
-      const result = await this._hass.callWS({ type: "media_source/browse_media", media_content_id: picker.folderId });
-      if (requestId !== this._backgroundMediaRequestId || !this._backgroundMediaPicker) return;
-      picker.items = Array.isArray(result?.children) ? result.children : [];
-      picker.loading = false;
-      picker.error = "";
-    } catch (error) {
-      if (requestId !== this._backgroundMediaRequestId || !this._backgroundMediaPicker) return;
-      picker.items = [];
-      picker.loading = false;
-      picker.error = "Die Dateien im Home-Assistant-Medienordner konnten nicht geladen werden.";
-      this._logHomeAssistant("warning", "Home-Assistant-Medienordner konnte nicht geöffnet werden", error);
-    }
-    this._render();
-  }
-
-  _openBackgroundMediaPicker(type, key, label) {
-    this._backgroundMediaPicker = {
-      type,
-      key,
-      label,
-      folderId: "media-source://media_source/local",
-      folderTitle: "Medien",
-      stack: [],
-      items: [],
-      loading: false,
-      error: ""
-    };
-    this._render();
-    this._loadBackgroundMediaFolder();
-  }
-
-  _backgroundMediaPickerView() {
-    const picker = this._backgroundMediaPicker;
-    if (!picker) return "";
-    const folders = picker.items.filter(item => item?.can_expand || item?.media_class === "directory");
-    const images = picker.items.filter(item => !item?.can_expand && item?.media_class !== "directory" && this._isBackgroundImageMedia(item));
-    const entries = [
-      ...folders.map(item => `<button class="background-media-entry background-media-folder" type="button" data-background-media-folder="${this._esc(item.media_content_id || "")}"><span class="background-media-icon">${this._icon("mdi:folder-outline",22)}</span><span class="background-media-entry-name">${this._esc(item.title || "Ordner")}</span>${this._icon("mdi:chevron-right",19)}</button>`),
-      ...images.map(item => `<button class="background-media-entry" type="button" data-background-media-file="${this._esc(item.media_content_id || "")}" data-background-media-title="${this._esc(item.title || "Bild")}"><span class="background-media-icon">${this._icon("mdi:image-outline",22)}</span><span class="background-media-entry-name">${this._esc(item.title || "Bild")}</span>${picker.selecting === item.media_content_id ? `<span class="background-media-loading">Wird geprüft …</span>` : ""}</button>`)
-    ].join("");
-    return `<div class="background-media-backdrop" data-background-media-backdrop><section class="background-media-dialog" role="dialog" aria-modal="true" aria-label="Hintergrundbild auswählen"><header class="background-media-header"><div><h2>Bild aus Medien auswählen</h2><p>${this._esc(picker.label)} · Home-Assistant-Medien</p></div><button type="button" class="background-media-close" data-background-media-close aria-label="Schließen">${this._icon("mdi:close",22)}</button></header><div class="background-media-toolbar">${picker.stack.length ? `<button type="button" class="tile-background-reset" data-background-media-back>${this._icon("mdi:arrow-left",16)} Zurück</button>` : ""}<span>${this._esc(picker.folderTitle)}</span></div><div class="background-media-list">${picker.loading ? `<p class="background-media-message">Medien werden geladen …</p>` : picker.error ? `<p class="background-media-message is-error">${this._esc(picker.error)}</p>` : entries || `<p class="background-media-message">In diesem Ordner wurden keine Bilddateien gefunden.</p>`}</div></section></div>`;
-  }
-
-  async _selectBackgroundMedia(mediaId) {
-    const picker = this._backgroundMediaPicker;
-    if (!picker || !this._isBackgroundMediaId(mediaId)) return;
-    const item = picker.items.find(entry => entry?.media_content_id === mediaId);
-    if (!item || !this._isBackgroundImageMedia(item)) return;
-    picker.selecting = mediaId;
-    this._render();
-    try {
-      const url = await this._resolveBackgroundMediaUrl(mediaId);
-      await this._verifyBackgroundImage(url);
-      if (picker.type === "room" && this._areas.some(area => area.area_id === picker.key)) {
-        this._settings.roomCustomBackgrounds = { ...(this._settings.roomCustomBackgrounds || {}), [picker.key]: mediaId };
-      } else if (picker.type === "tile" && TILE_BACKGROUND_KEYS.has(picker.key)) {
-        this._settings.tileBackgrounds = { ...(this._settings.tileBackgrounds || {}), [picker.key]: mediaId };
-      } else return;
-      this._backgroundMediaPicker = null;
-      this._persistSettings();
-      this._render();
-    } catch (error) {
-      picker.selecting = "";
-      picker.error = error?.message || "Das ausgewählte Bild konnte nicht geladen werden.";
-      this._logHomeAssistant("warning", "Hintergrundbild aus dem Medienordner konnte nicht ausgewählt werden", error);
-      this._render();
-    }
   }
 
   _iconFor(entity) {
@@ -1407,7 +1141,7 @@ class SmartHomeProCard extends HTMLElement {
     const title = this._page === "settings" ? "Dashboard-Einstellungen" : this._page === "energy" ? "Energie" : area ? area.name : "Übersicht";
     const isFullscreen = document.fullscreenElement === this;
     const roomViewAttributes = this._page === "home" && area
-      ? `data-room-view="${this._esc(area.area_id)}" style="${this._backgroundTileStyle("--room-widget-background", this._roomBackgroundAsset(area, true), "linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12))")}"`
+      ? `data-room-view="${this._esc(area.area_id)}"`
       : this._page === "home" && this._selected === "overview"
         ? "data-overview-view"
       : this._page === "energy"
@@ -1459,7 +1193,6 @@ class SmartHomeProCard extends HTMLElement {
             <button class="nav ${this._page === "settings" ? "selected" : ""}" data-page="settings" aria-label="Einstellungen" title="Einstellungen">${this._icon("mdi:cog-outline")}<span>Einstellungen</span></button>
           </aside>
           <main class="main" ${roomViewAttributes}>
-            ${this._page === "home" && area ? this._backgroundForegroundImageMarkup(this._roomBackgroundAsset(area, true)) : ""}
             ${this._page !== "energy" && this._page !== "vehicles" ? `<div class="page-title"><div><h1>${this._esc(title)}</h1>${this._page === "settings" ? `<p>Darstellung und Verhalten anpassen</p>` : this._page === "home" && this._selected !== "overview" ? `<p>Geräte und Funktionen in deinem Zuhause</p>` : ""}</div></div>` : ""}
             ${this._registryError ? `<div class="warning">${this._esc(this._registryError)}</div>` : ""}
             ${content}
@@ -1468,7 +1201,6 @@ class SmartHomeProCard extends HTMLElement {
         ${this._activeRoomPopup ? this._roomPopup(this._activeRoomPopup) : ""}
         ${this._activeOverviewPopup ? this._overviewPopup(this._activeOverviewPopup) : ""}
         ${this._headerPopup ? this._headerPopupView() : ""}
-        ${this._backgroundMediaPickerView()}
         <footer class="version-footer">Smart Home Pro · Version ${CARD_VERSION}</footer>
       </div>
     `;
@@ -1477,7 +1209,6 @@ class SmartHomeProCard extends HTMLElement {
     this._syncEnergyFlowWires();
     this._syncRoomCameraRefresh();
     this._restoreSettingsUiState(settingsUiState);
-    this._ensureSelectedBackgroundMediaResolved();
   }
 
   _makeSettingsCardsCollapsible() {
@@ -1546,8 +1277,7 @@ class SmartHomeProCard extends HTMLElement {
     const orderedWidgets = this._orderedRoomPopupWidgets(areaId, widgets);
     const widgetMarkup = orderedWidgets.map((widget,index) => this._roomPopupWidgetMarkup(areaId, widget, index, orderedWidgets.length)).join("");
     const editButton = orderedWidgets.length > 1 ? `<button type="button" class="room-widget-order-toggle ${this._editingRoomWidgetOrder ? "active" : ""}" data-room-widget-edit aria-label="${this._editingRoomWidgetOrder ? "Anordnung abschließen" : "Reihenfolge der Raum-Widgets anpassen"}" aria-pressed="${this._editingRoomWidgetOrder}">${this._icon(this._editingRoomWidgetOrder ? "mdi:check" : "mdi:sort-variant",17)}<span>${this._editingRoomWidgetOrder ? "Fertig" : "Anordnen"}</span></button>` : "";
-    return `<div class="room-modal-backdrop"><section class="room-modal" data-room-area="${this._esc(areaId)}" style="${this._backgroundTileStyle("--room-widget-background", this._roomBackgroundAsset(area, true), "linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12))")}" role="dialog" aria-modal="true">
-      ${this._backgroundForegroundImageMarkup(this._roomBackgroundAsset(area, true))}
+    return `<div class="room-modal-backdrop"><section class="room-modal" data-room-area="${this._esc(areaId)}" role="dialog" aria-modal="true">
       <header class="room-modal-head"><div><h2>${this._esc(area?.name || "Raum")}</h2><p>${this._roomHeaderEnergy(entities)}</p></div><div class="room-popup-actions">${editButton}<button class="modal-close" data-close-room aria-label="Schließen">${this._icon("mdi:close",22)}</button></div></header>
       ${widgetMarkup || `<div class="empty">Keine Geräte in diesem Raum.</div>`}
     </section></div>`;
@@ -1816,14 +1546,13 @@ class SmartHomeProCard extends HTMLElement {
     this._prepareRoomDailyStatistics();
     const cards = orderedAreas.map(a => {
       const es = this._areaEntities(a.area_id);
-      const scene = this._roomScene(a);
       const lightOn=es.some(e=>this._categoryFor(e)==="light"&&e.stateObj?.state==="on"), switchOn=es.some(e=>this._categoryFor(e)==="switch"&&e.stateObj?.state==="on");
       const contacts=this._roomContactSummary(es);
       const roomP=es.filter(e=>this._isPowerEntity(e)).reduce((n,e)=>{const v=Number(e.stateObj?.state)||0;return n+((e.stateObj?.attributes?.unit_of_measurement||"").toLowerCase()==="kw"?v*1000:v);},0);
       const dailyText=this._roomDailyConsumptionText(es);
       const dailyValue=Number(String(dailyText).replace(/\./g,"").replace(",",".").match(/-?\d+(?:\.\d+)?/)?.[0]);
       const contactIndicator=contacts.openCount?`<span class="area-device-indicator room-contact-indicator is-open" data-room-status-icon="contact" title="${this._esc(contacts.label)}" aria-label="${this._esc(contacts.label)}"><span class="entity-icon">${this._icon(contacts.icon,20)}</span></span>`:"";
-      return `<button class="area-card scene-${scene}" style="${this._backgroundTileStyle("--room-overview-background", this._roomBackgroundAsset(a), "linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12))")}" draggable="true" data-area-card="${this._esc(a.area_id)}" data-room-popup="${this._esc(a.area_id)}">${this._backgroundForegroundImageMarkup(this._settings.roomCustomBackgrounds?.[a.area_id])}<div class="area-card-shade"></div><div class="area-card-content"><div class="area-device-icons">${lightOn?`<span class="area-device-indicator is-on" data-room-status-icon="light"><span class="entity-icon">${this._icon("mdi:lightbulb-on",20)}</span></span>`:""}${switchOn?`<span class="area-device-indicator is-on" data-room-status-icon="switch"><span class="entity-icon">${this._icon("mdi:power",20)}</span></span>`:""}${contactIndicator}</div><div class="area-heading"><div class="area-icon">${this._icon(a.icon || "mdi:door",23)}</div><div class="area-title">${this._esc(this._roomWidgetTitle(a))}</div></div><div class="area-energy">${roomP>0?`<span data-room-power>${this._icon("mdi:flash",13)} ${roomP.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span>`:""}${dailyValue>0?`<span data-room-daily-badge>${this._icon("mdi:counter",13)} <span data-room-daily-consumption="${this._esc(a.area_id)}">${dailyText}</span></span>`:""}${this._roomTemperatureBadgeMarkup(es)}</div></div></button>`;
+      return `<button class="area-card" draggable="true" data-area-card="${this._esc(a.area_id)}" data-room-popup="${this._esc(a.area_id)}"><div class="area-card-content"><div class="area-device-icons">${lightOn?`<span class="area-device-indicator is-on" data-room-status-icon="light"><span class="entity-icon">${this._icon("mdi:lightbulb-on",20)}</span></span>`:""}${switchOn?`<span class="area-device-indicator is-on" data-room-status-icon="switch"><span class="entity-icon">${this._icon("mdi:power",20)}</span></span>`:""}${contactIndicator}</div><div class="area-heading"><div class="area-icon">${this._icon(a.icon || "mdi:door",23)}</div><div class="area-title">${this._esc(this._roomWidgetTitle(a))}</div></div><div class="area-energy">${roomP>0?`<span data-room-power>${this._icon("mdi:flash",13)} ${roomP.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span>`:""}${dailyValue>0?`<span data-room-daily-badge>${this._icon("mdi:counter",13)} <span data-room-daily-consumption="${this._esc(a.area_id)}">${dailyText}</span></span>`:""}${this._roomTemperatureBadgeMarkup(es)}</div></div></button>`;
     }).join("");
     const visibleLights = all.filter(e => this._categoryFor(e) === "light");
     const visibleSwitches = all.filter(e => this._categoryFor(e) === "switch");
@@ -1837,10 +1566,10 @@ class SmartHomeProCard extends HTMLElement {
     return `<section class="overview-main-widget">
       <header class="overview-main-head"><h2>Übersicht</h2></header>
       <div class="overview-mini-grid">
-      <button class="overview-mini mini-climate ${climateActive?"is-on":""}" style="${this._tileBackgroundStyle("overview","climate","overview-climate.svg")}" data-overview-popup="climate">${this._backgroundForegroundImageMarkup(this._settings.tileBackgrounds?.["overview:climate"])}<span class="mini-icon">${this._icon("mdi:thermostat",23)}</span><span><small>Klima</small><strong>${climateMin===null?"–":climateMin.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"} <em>bis</em> ${climateMax===null?"–":climateMax.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"}</strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
-      <button class="overview-mini mini-light ${activeLights?"is-on":""}" style="${this._tileBackgroundStyle("overview","light","overview-light.svg")}" data-overview-popup="light">${this._backgroundForegroundImageMarkup(this._settings.tileBackgrounds?.["overview:light"])}<span class="mini-icon">${this._icon(activeLights?"mdi:lightbulb-on":"mdi:lightbulb",23)}</span><span><small>Licht</small><strong><span data-overview-active-count="light">${activeLights}</span> <em>/ ${visibleLights.length} eingeschaltet</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
-      <button class="overview-mini mini-switch ${activeSwitches?"is-on":""}" style="${this._tileBackgroundStyle("overview","switch","overview-switch.svg")}" data-overview-popup="switch">${this._backgroundForegroundImageMarkup(this._settings.tileBackgrounds?.["overview:switch"])}<span class="mini-icon">${this._icon("mdi:power",23)}</span><span><small>Schalter</small><strong><span data-overview-active-count="switch">${activeSwitches}</span> <em>/ ${visibleSwitches.length} eingeschaltet</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
-      <button class="overview-mini mini-contact ${open ? "is-warning" : ""}" style="${this._tileBackgroundStyle("overview","contact","overview-contacts.svg")}" data-overview-popup="contact">${this._backgroundForegroundImageMarkup(this._settings.tileBackgrounds?.["overview:contact"])}<span class="mini-icon">${this._icon(open ? "mdi:door-open" : "mdi:door-closed",23)}</span><span><small>Türen & Fenster</small><strong><span data-overview-open-count>${open}</span> <em>offen / ${contacts.length} gesamt</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
+      <button class="overview-mini mini-climate ${climateActive?"is-on":""}" data-overview-popup="climate"><span class="mini-icon">${this._icon("mdi:thermostat",23)}</span><span><small>Klima</small><strong>${climateMin===null?"–":climateMin.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"} <em>bis</em> ${climateMax===null?"–":climateMax.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"}</strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
+      <button class="overview-mini mini-light ${activeLights?"is-on":""}" data-overview-popup="light"><span class="mini-icon">${this._icon(activeLights?"mdi:lightbulb-on":"mdi:lightbulb",23)}</span><span><small>Licht</small><strong><span data-overview-active-count="light">${activeLights}</span> <em>/ ${visibleLights.length} eingeschaltet</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
+      <button class="overview-mini mini-switch ${activeSwitches?"is-on":""}" data-overview-popup="switch"><span class="mini-icon">${this._icon("mdi:power",23)}</span><span><small>Schalter</small><strong><span data-overview-active-count="switch">${activeSwitches}</span> <em>/ ${visibleSwitches.length} eingeschaltet</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
+      <button class="overview-mini mini-contact ${open ? "is-warning" : ""}" data-overview-popup="contact"><span class="mini-icon">${this._icon(open ? "mdi:door-open" : "mdi:door-closed",23)}</span><span><small>Türen & Fenster</small><strong><span data-overview-open-count>${open}</span> <em>offen / ${contacts.length} gesamt</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
       </div>
     </section>
     <section class="overview-main-widget overview-rooms-widget">
@@ -2206,7 +1935,7 @@ class SmartHomeProCard extends HTMLElement {
     const statsKey = period === "current" ? null : this._ensureEnergySummaryStatistics(period, entities);
     const value = statsKey ? this._summaryTileValue(key, entities, period, statsKey) : period === "current" ? this._summaryTileValue(key, entities, period, statsKey) : "Statistik nicht verfügbar";
     const entityId = key === "autarky" ? "" : entities[key]?.id || "";
-    return `<article class="summary-tile" style="${this._tileBackgroundStyle("summary",key,`summary-${key}.svg`)}" ${entityId ? `data-entity="${this._esc(entityId)}"` : ""}>${this._backgroundForegroundImageMarkup(this._settings.tileBackgrounds?.[`summary:${key}`])}<span>${this._icon(icon,22)}</span><small>${label}</small><strong data-energy-summary-value="${key}">${value}</strong></article>`;
+    return `<article class="summary-tile" ${entityId ? `data-entity="${this._esc(entityId)}"` : ""}><span>${this._icon(icon,22)}</span><small>${label}</small><strong data-energy-summary-value="${key}">${value}</strong></article>`;
   }
   _energyFlowLineState(entity, reverseOnPositive = false) {
     const value = Number(entity?.state?.state);
@@ -2645,28 +2374,15 @@ class SmartHomeProCard extends HTMLElement {
     const tabButtons = tabs.map(t => `<button class="settings-tab ${this._settingsTab===t.id?"active":""}" data-settings-tab="${t.id}"><ha-icon icon="${t.icon}"></ha-icon>${t.label}</button>`).join("");
     const roomTileSettingsRows = this._roomOrderedAreas(this._areas).map(area => {
       const hidden = this._hiddenRooms.has(area.area_id);
-      const hasCustomBackground = Boolean(this._settings.roomCustomBackgrounds?.[area.area_id]);
-      const backgroundPreview = this._backgroundPreviewMarkup(this._roomBackgroundAsset(area), `Hintergrundbild für ${area.name}`);
       return `<div class="room-tile-settings-row">
-        <div class="room-tile-settings-heading"><strong>${this._esc(area.name)}</strong><small>Hintergrundbild aus dem Home-Assistant-Medienordner auswählen</small></div>
+        <div class="room-tile-settings-heading"><strong>${this._esc(area.name)}</strong><small>Titel und Sichtbarkeit festlegen</small></div>
         <div class="room-tile-settings-controls">
           <label class="room-tile-control room-tile-title-control"><span>Titel</span><input class="room-title-input" type="text" data-room-title="${this._esc(area.area_id)}" value="${this._esc(this._settings.roomTitles?.[area.area_id] || "")}" placeholder="${this._esc(area.name)}" aria-label="Titel für ${this._esc(area.name)}"></label>
           <label class="room-tile-control room-tile-hide-control"><input type="checkbox" data-hide-room="${this._esc(area.area_id)}" ${hidden ? "checked" : ""} aria-label="Raumkachel ausblenden: ${this._esc(area.name)}"><span>Ausblenden</span></label>
-          ${backgroundPreview}
-          <button class="tile-background-reset" type="button" data-background-media-open="room" data-background-media-key="${this._esc(area.area_id)}" data-background-media-label="${this._esc(area.name)}">${this._icon("mdi:image-multiple-outline",16)} Bild auswählen</button>
-          ${hasCustomBackground ? `<button class="tile-background-reset" type="button" data-room-background-reset="${this._esc(area.area_id)}">Standardbild verwenden</button>` : ""}
         </div>
       </div>`;
     }).join("");
     const hiddenRoomCount = this._areas.filter(area => this._hiddenRooms.has(area.area_id)).length;
-    const tileBackgroundRows = TILE_BACKGROUND_OPTIONS.map(option => {
-      const hasCustomBackground = Boolean(this._settings.tileBackgrounds?.[option.key]);
-      const backgroundGroup = option.key.startsWith("overview:") ? "overview" : "summary";
-      const backgroundKey = option.key.slice(option.key.indexOf(":") + 1);
-      const backgroundFallback = `${backgroundGroup}-${backgroundKey}.svg`;
-      const backgroundPreview = this._backgroundPreviewMarkup(this._settings.tileBackgrounds?.[option.key] || backgroundFallback, `Hintergrundbild für ${option.label}`);
-      return `<div class="room-tile-settings-row tile-background-settings-row"><div class="room-tile-settings-heading"><strong>${option.label}</strong><small>Bild aus dem Home-Assistant-Medienordner auswählen</small></div><div class="room-tile-settings-controls">${backgroundPreview}<button class="tile-background-reset" type="button" data-background-media-open="tile" data-background-media-key="${option.key}" data-background-media-label="${this._esc(option.label)}">${this._icon("mdi:image-multiple-outline",16)} Bild auswählen</button>${hasCustomBackground ? `<button class="tile-background-reset" type="button" data-tile-background-reset="${option.key}">Standardbild verwenden</button>` : ""}</div></div>`;
-    }).join("");
     let body = "";
     if (this._settingsTab === "visibility") body = this._visibilitySettingsView();
     else if (this._settingsTab === "controls") body = this._togglePermissionSettingsView();
@@ -2680,7 +2396,6 @@ class SmartHomeProCard extends HTMLElement {
         <small>${this._powerButtonEntities().length} Geräte ausgewählt</small>
       </div>
       <div class="settings-card room-tile-settings-card"><h2>Raumkacheln</h2><p>Titel und Sichtbarkeit jeder Raumkachel an einer Stelle einstellen. Ein leerer Titel verwendet den ursprünglichen Raumnamen.</p><p><strong>${hiddenRoomCount}</strong> von ${this._areas.length} Raumkacheln ausgeblendet.</p><div class="room-tile-settings-list">${roomTileSettingsRows || `<p>Keine Räume gefunden.</p>`}</div></div>
-      <div class="settings-card room-tile-settings-card"><h2>Übersichts- und Zusammenfassungskacheln</h2><p>Wähle für jede Kachel ein vorhandenes Bild aus dem Home-Assistant-Medienordner aus. Die Auswahl wird in deinen Dashboard-Einstellungen gespeichert.</p><div class="room-tile-settings-list">${tileBackgroundRows}</div></div>
       <div class="settings-card"><h2>Automatische Erkennung</h2><p>Bereiche, Geräte und Entitätszuordnungen werden direkt aus den Home-Assistant-Registern gelesen. Neue Zuordnungen können hier in den Einstellungen eingelesen werden.</p><p><strong>Zuletzt geladen:</strong> ${this._lastRegistryLoad ? new Date(this._lastRegistryLoad).toLocaleString("de-DE") : "Noch nicht geladen"}</p><button class="primary" data-refresh>${this._icon("mdi:refresh",17)} Register neu laden</button></div>
       <div class="settings-card"><h2>Wetter und Warnungen</h2><p>Wähle die Wetter-Integration für Kopfzeile und Vorhersage sowie den von der NINA-Integration bereitgestellten Warnsensor.</p>
         <div class="setting-row choice-setting-row"><span><strong>Internetgeschwindigkeit</strong><small>Sensor für die aktuelle Download-Geschwindigkeit (z. B. Speedtest-Integration). Die Anzeige in der Kopfzeile wird automatisch mit jedem Sensor-Update aktualisiert.</small></span>${this._choiceControl("internet-speed", "Download-Geschwindigkeit", this._internetSpeedEntity, [{value:"",label:"Nicht ausgewählt"}, ...Object.values(this._hass.states).filter(x=>x.entity_id.startsWith("sensor.")).sort((a,b)=>(a.attributes.friendly_name||a.entity_id).localeCompare(b.attributes.friendly_name||b.entity_id,"de")).map(x=>({value:x.entity_id,label:x.attributes.friendly_name||x.entity_id,detail:`${x.entity_id}${x.attributes.unit_of_measurement ? " · "+x.attributes.unit_of_measurement : ""}`}))], "Nicht ausgewählt")}</div>
@@ -3077,59 +2792,6 @@ class SmartHomeProCard extends HTMLElement {
       this._settings.roomTitles = roomTitles;
       this._persistSettings();
     }));
-    this.shadowRoot.querySelectorAll("[data-background-media-open]").forEach(el => el.addEventListener("click", () => {
-      this._openBackgroundMediaPicker(el.dataset.backgroundMediaOpen, el.dataset.backgroundMediaKey, el.dataset.backgroundMediaLabel || "Kachel");
-    }));
-    this.shadowRoot.querySelectorAll("[data-background-media-close]").forEach(el => el.addEventListener("click", () => {
-      this._backgroundMediaRequestId += 1;
-      this._backgroundMediaPicker = null;
-      this._render();
-    }));
-    this.shadowRoot.querySelectorAll("[data-background-media-backdrop]").forEach(el => el.addEventListener("click", event => {
-      if (event.target !== el) return;
-      this._backgroundMediaRequestId += 1;
-      this._backgroundMediaPicker = null;
-      this._render();
-    }));
-    this.shadowRoot.querySelectorAll("[data-background-media-folder]").forEach(el => el.addEventListener("click", () => {
-      const picker = this._backgroundMediaPicker;
-      const folderId = el.dataset.backgroundMediaFolder;
-      const item = picker?.items.find(entry => entry?.media_content_id === folderId);
-      if (!picker || !this._isBackgroundMediaId(folderId) || !item) return;
-      picker.stack.push({ folderId: picker.folderId, folderTitle: picker.folderTitle });
-      picker.folderId = folderId;
-      picker.folderTitle = item.title || "Ordner";
-      this._loadBackgroundMediaFolder();
-    }));
-    this.shadowRoot.querySelectorAll("[data-background-media-back]").forEach(el => el.addEventListener("click", () => {
-      const picker = this._backgroundMediaPicker;
-      const previous = picker?.stack.pop();
-      if (!picker || !previous) return;
-      picker.folderId = previous.folderId;
-      picker.folderTitle = previous.folderTitle;
-      this._loadBackgroundMediaFolder();
-    }));
-    this.shadowRoot.querySelectorAll("[data-background-media-file]").forEach(el => el.addEventListener("click", () => {
-      this._selectBackgroundMedia(el.dataset.backgroundMediaFile);
-    }));
-    this.shadowRoot.querySelectorAll("[data-tile-background-reset]").forEach(el => el.addEventListener("click", () => {
-      const key = el.dataset.tileBackgroundReset;
-      if (!TILE_BACKGROUND_KEYS.has(key)) return;
-      const backgrounds = { ...(this._settings.tileBackgrounds || {}) };
-      delete backgrounds[key];
-      this._settings.tileBackgrounds = backgrounds;
-      this._persistSettings();
-      this._render();
-    }));
-    this.shadowRoot.querySelectorAll("[data-room-background-reset]").forEach(el => el.addEventListener("click", () => {
-      const areaId = el.dataset.roomBackgroundReset;
-      if (!this._areas.some(area => area.area_id === areaId)) return;
-      const backgrounds = { ...(this._settings.roomCustomBackgrounds || {}) };
-      delete backgrounds[areaId];
-      this._settings.roomCustomBackgrounds = backgrounds;
-      this._persistSettings();
-      this._render();
-    }));
     this.shadowRoot.querySelectorAll("[data-energy-invert]").forEach(el=>el.addEventListener("change",()=>{this._energyConfig.invert=this._energyConfig.invert||{};this._energyConfig.invert[el.dataset.energyInvert]=el.checked;this._persistEnergyConfig();this._render();}));
     this.shadowRoot.querySelectorAll("[data-entity]").forEach(el => el.addEventListener("click", event => {
       const action = event.target.closest?.('[data-toggle], [data-vehicle-remove], [data-vehicle-popup], [data-climate-temp], [data-climate-adjust], [data-climate-off], [data-choice-open], button:not([data-entity]), input, select');
@@ -3399,12 +3061,8 @@ class SmartHomeProCard extends HTMLElement {
       @media(max-width:560px){.app{border-radius:10px}.topbar{padding:0 13px;height:65px}.brand strong{font-size:15px}.weather{display:none}.main{padding:14px}.page-title h1{font-size:21px}.stats{grid-template-columns:1fr}.section-head{align-items:flex-start;flex-direction:column}.entity-grid{grid-template-columns:1fr 1fr}.area-grid{grid-template-columns:minmax(0,1fr)}.entity-card{padding:11px}.entity-card strong{font-size:12px}}
 
       .area-card{position:relative;overflow:hidden;min-height:190px!important;background-size:cover!important;background-position:center!important;border:1px solid #ffffff24!important;box-shadow:0 12px 28px #0003!important;color:#fff!important;isolation:isolate}
-      .area-card:before{content:"";position:absolute;inset:0;z-index:-2;background-size:cover;background-position:center;transition:transform .45s ease}
-      .area-card:hover:before{transform:scale(1.06)}
-      .area-card-shade{position:absolute;inset:0;background:linear-gradient(180deg,#07101b30 0%,#07101b55 38%,#07101be8 100%);z-index:-1}
       .area-card-content{position:relative;display:flex;flex-direction:column;align-items:flex-start;height:100%;min-height:150px;justify-content:flex-end}
       .area-card .area-icon{background:#ffffff20;color:#fff;backdrop-filter:blur(8px)}.area-card .area-title{color:#fff;font-size:19px;text-shadow:0 2px 8px #0008}.area-card .area-count,.area-card .area-stats{color:#e1e9f7}.area-card .area-stats span{background:#ffffff20;border:1px solid #ffffff20;backdrop-filter:blur(8px)}
-      .scene-living:before{background-image:url("${assetDirectoryUrl}living.webp")}.scene-kitchen:before{background-image:url("${assetDirectoryUrl}kitchen.webp")}.scene-bedroom:before{background-image:url("${assetDirectoryUrl}bedroom.webp")}.scene-bathroom:before{background-image:url("${assetDirectoryUrl}bathroom.webp")}.scene-office:before{background-image:url("${assetDirectoryUrl}office.webp")}.scene-garage:before{background-image:url("${assetDirectoryUrl}garage.webp")}
       @media(max-width:850px){.energy-canvas{grid-template-columns:1fr 1fr;min-height:auto}.house-core{grid-column:1/3;grid-row:1}.solar-source{grid-column:1;grid-row:2}.grid-source{grid-column:2;grid-row:2}.battery-source{grid-column:1/3;grid-row:3}.flow-device-strip{grid-column:1/3;grid-row:4;grid-template-columns:repeat(2,minmax(0,1fr))}.energy-badges{display:none}}
       @media(max-width:520px){.flow-source{padding:10px;gap:8px;min-height:110px}.flow-illustration{width:48px;height:48px}.flow-source-info strong{font-size:19px}.house-ring{width:170px;height:150px}.flow-device-strip{grid-template-columns:1fr}.energy-scene-head{padding:0 12px}}
 
@@ -3451,7 +3109,6 @@ class SmartHomeProCard extends HTMLElement {
       .overview-mini:before{content:"";position:absolute;inset:0;z-index:-2;background-size:cover;background-position:center;transition:transform .35s ease}
       .overview-mini:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071321ed,#0713219c 72%,#07132175)}
       .overview-mini:hover:before{transform:scale(1.05)}.overview-mini small,.overview-mini strong,.overview-mini em{color:#fff!important}.overview-mini .mini-icon{background:#ffffff20!important;color:#35d7ed!important}.overview-mini .mini-chevron{color:#35d7ed!important}
-      .mini-climate:before{background-image:url('${assetDirectoryUrl}energy-house.webp')}.mini-light:before{background-image:url('${assetDirectoryUrl}living.webp')}.mini-switch:before{background-image:url('${assetDirectoryUrl}garage.webp')}.mini-contact:before{background-image:url('${assetDirectoryUrl}bedroom.webp')}
       .header-popup{min-width:min(420px,calc(100vw - 32px));max-width:560px;max-height:80vh;overflow:auto}.forecast-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:18px}.forecast-day{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border:1px solid #ffffff20;border-radius:12px;background:#1a2a3d;text-align:center}.forecast-day small,.forecast-day span{color:#b6c8da;font-size:11px}.forecast-day ha-icon{color:#35d7ed}.forecast-day b{font-size:17px;color:#fff}.calendar-range{color:#b6c8da}.calendar-event{display:grid;gap:5px;padding:12px 0;border-bottom:1px solid #ffffff22}.calendar-event small{color:#35d7ed}.calendar-event strong{color:#fff}.calendar-event p{margin:0;color:#b6c8da;font-size:12px}
       .energy-canvas-v2{grid-template-rows:minmax(150px,1fr) minmax(150px,1fr) auto!important;min-height:620px!important}.energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:1!important;align-self:stretch!important}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:2!important;align-self:stretch!important}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantgrid-column:2!important;grid-row:1 / span 2!important}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3!important;grid-row:1!important;align-self:stretch!important}.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3!important;grid-row:2!important;align-self:stretch!important}.energy-canvas-v2 .flow-device-strip{grid-column:1/4!important;grid-row:3!important}.energy-pref-row{display:grid;grid-template-columns:minmax(100px,160px) minmax(220px,1fr);align-items:center;gap:18px}.energy-select-row{display:flex;align-items:center;gap:12px;min-width:0}.energy-select-row select{flex:1;min-width:0;width:100%;padding:9px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:var(--primary-text-color)}.energy-invert{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:var(--secondary-text-color)}.energy-invert input{width:18px;height:18px;accent-color:var(--primary-color)}
       .vehicle-toolbar{display:flex;align-items:end;gap:12px;margin:18px 0 0;flex-wrap:wrap}.vehicle-toolbar label{display:grid;gap:6px;min-width:240px;color:var(--secondary-text-color);font-size:12px}.vehicle-toolbar select{padding:10px 12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--ha-card-background,var(--card-background-color));color:var(--primary-text-color);min-width:260px}.vehicle-add,.vehicle-remove{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #27d7ed66;border-radius:10px;padding:9px 13px;background:#27d7ed18;color:#27d7ed;cursor:pointer}.vehicle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.vehicle-card{position:relative;overflow:hidden;isolation:isolate;min-height:230px;padding:18px;border:1px solid #ffffff28;border-radius:18px;background:linear-gradient(90deg,#081522ed,#081522a8),url('${assetDirectoryUrl}vehicle.webp') center/cover!important;color:#fff}.vehicle-card header{display:flex;align-items:center;gap:12px;color:#35d7ef}.vehicle-card h2{margin:0;color:#fff}.vehicle-card small{color:#c2d2e8}.vehicle-remove{margin-left:auto;padding:7px}.vehicle-entity{width:100%;display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border:0;border-bottom:1px solid #ffffff26;background:#07132170;color:#fff;text-align:left;cursor:pointer}.vehicle-entity strong{color:#35d7ef}
@@ -3646,9 +3303,9 @@ class SmartHomeProCard extends HTMLElement {
       .energy-scene-head,.energy-device-panel-head,.energy-summary-head{padding-bottom:12px;border-bottom:1px solid rgba(140,210,231,.16)}
       .energy-scene-head{margin-bottom:12px}
       .overview-mini,.area-card{position:relative;isolation:isolate;overflow:hidden;border:1px solid rgba(107,218,237,.38)!important;border-radius:12px!important;background:linear-gradient(125deg,rgba(26,79,98,.72),rgba(10,25,40,.92))!important;background-image:none!important;box-shadow:inset 3px 0 rgba(77,215,237,.72),0 8px 20px rgba(0,0,0,.22)!important;backdrop-filter:blur(12px) saturate(130%);transition:transform .18s ease,box-shadow .18s ease}
-      .overview-mini:before,.overview-mini:after,.area-card:before,.area-card-shade{display:none!important}
+      .overview-mini:before,.overview-mini:after{display:none!important}
       .overview-mini:hover,.area-card:hover{transform:translateY(-2px);border-color:rgba(107,218,237,.38)!important;box-shadow:inset 3px 0 rgba(77,215,237,.9),0 12px 24px rgba(0,0,0,.3),0 0 18px rgba(77,215,237,.1)!important}
-      .overview-mini:hover:before,.area-card:hover:before{transform:none}
+      .overview-mini:hover:before{transform:none}
       .overview-mini>*,.area-card-content{position:relative;z-index:1}
       :host{--shp-glass-surface:rgba(5,6,8,.7);--shp-glass-border:rgba(255,255,255,.13);--shp-glass-highlight:rgba(255,255,255,.07)}
       .overview-main-widget,.energy-scene,.energy-device-panel,.energy-summary{margin:0 0 14px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible!important}
@@ -3822,34 +3479,6 @@ class SmartHomeProCard extends HTMLElement {
           -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
         }
       }
-      .app .overview-mini{
-        background-image:linear-gradient(90deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--overview-tile-background)!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .area-card{
-        background-image:linear-gradient(90deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--room-overview-background)!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .main[data-room-view]{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--room-widget-background)!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .main[data-room-view] .entity-card,.app .main[data-room-view] .energy-stat,
-      .app .main[data-room-view] .contact-device,.app .main[data-room-view] .room-camera-card,
-      .app .room-modal[data-room-area] .popup-device,.app .room-modal[data-room-area] .energy-stat,
-      .app .room-modal[data-room-area] .contact-device,.app .room-modal[data-room-area] .room-camera-card,
-      .app .room-modal[data-room-area] .room-pv-flow{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--room-widget-background)!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .room-modal[data-room-area]{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--room-widget-background)!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .summary-tile{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12)),var(--summary-tile-background)!important;
-        background-size:cover!important;background-position:center!important;
-      }
       .app .energy-canvas-v2 .solar-source{
         background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),var(--solar-widget-background)!important;
         background-size:cover!important;background-position:center!important;
@@ -3970,8 +3599,10 @@ class SmartHomeProCard extends HTMLElement {
       .app .vehicle-card{background-image:none!important}
       .app .vehicle-card:before,.app .vehicle-card:after,.app .vehicle-card-shade{display:none!important;content:none!important;background-image:none!important}
       .app .main[data-overview-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+      .app .main[data-room-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
       .app .main[data-energy-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
       .app .main[data-vehicles-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.34),rgba(5,9,14,.56)),url('${assetDirectoryUrl}vehicle-page-night.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+      .app .energy-distribution-panel{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
     `;
   }
 

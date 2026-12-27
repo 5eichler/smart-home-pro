@@ -62,48 +62,18 @@ test("Hintergrund-URLs erlauben nur sichere Quellen", () => {
   assert.match(card._backgroundStyle("--room-widget-background", "data:image/jpeg;base64,ZmFrZQ=="), /data:image\/jpeg;base64/);
 });
 
-test("Hintergrundbilder werden als Home-Assistant-Medien referenziert und sicher aufgelöst", async () => {
-  const card = makeCard();
-  card._resolvedBackgroundMediaUrls = new Map();
-  card._pendingBackgroundMediaResolutions = new Map();
-  const calls = [];
-  card._hass = {
-    callWS: async message => {
-      calls.push(message);
-      return { url: "/media/local/wohnzimmer.jpg", mime_type: "image/jpeg" };
-    },
-  };
-
-  const mediaId = "media-source://media_source/local/wohnzimmer.jpg";
-  assert.equal(card._isBackgroundMediaId(mediaId), true);
-  assert.equal(card._isBackgroundMediaId("media-source://media_source/remote/wohnzimmer.jpg"), false);
-  assert.equal(card._isBackgroundImageMedia({ title: "wohnzimmer.jpg" }), true);
-  assert.equal(card._isBackgroundImageMedia({ title: "film.mp4", mime_type: "video/mp4" }), false);
-
-  const url = await card._resolveBackgroundMediaUrl(mediaId);
-  assert.equal(url, "http://home-assistant.local/media/local/wohnzimmer.jpg");
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].type, "media_source/resolve_media");
-  assert.equal(calls[0].media_content_id, mediaId);
-  assert.match(card._backgroundStyle("--room-widget-background", mediaId), /\/media\/local\/wohnzimmer.jpg/);
-  await assert.rejects(card._resolveBackgroundMediaUrl("media-source://media_source/remote/secret.jpg"), /Ungültige Media-Quelle/);
-});
-
-test("Hintergrundbilder bleiben auf Energie-Zusammenfassungskacheln beschränkt", () => {
-  const card = makeCard();
-  const tileMediaId = "media-source://media_source/local/solar.png";
-  card._settings = {
-    roomCustomBackgrounds: { living: "media-source://media_source/local/wohnzimmer.jpg" },
-    tileBackgrounds: { "summary:solar": tileMediaId, "overview:climate": "media-source://media_source/local/klima.png" },
-  };
-  card._resolvedBackgroundMediaUrls = new Map([
-    [tileMediaId, "http://home-assistant.local/media/local/solar.png"],
-  ]);
-
-  assert.doesNotMatch(card._tileBackgroundStyle("summary", "solar", "summary-solar.svg"), /wohnzimmer\.jpg|klima\.png/);
-  assert.match(card._tileBackgroundStyle("summary", "solar", "summary-solar.svg"), /solar\.png/);
-  assert.doesNotMatch(card._tileBackgroundStyle("overview", "climate", "overview-climate.svg"), /klima\.png/);
-  assert.match(card._backgroundForegroundImageMarkup(tileMediaId), /<img[^>]+src="http:\/\/home-assistant\.local\/media\/local\/solar\.png"/);
+test("Raum-, Übersichts- und Zusammenfassungskacheln verwenden keine Kachel-Hintergrundbilder", () => {
+  assert.doesNotMatch(source, /_tileBackgroundStyle|_backgroundForegroundImageMarkup|data-background-media-open/);
+  const removedDefaults = [
+    "room-bathroom.svg", "room-bedroom.svg", "room-garage.svg", "room-kitchen.svg", "room-living.svg", "room-office.svg", "room-widget-default.svg",
+    "bathroom.webp", "bedroom.webp", "garage.webp", "kitchen.webp", "living.webp", "office.webp",
+    "overview-climate.svg", "overview-contacts.svg", "overview-light.svg", "overview-switch.svg",
+    "summary-autarky.svg", "summary-battery.svg", "summary-grid.svg", "summary-home.svg",
+    "summary-solar.svg", "summary-wallbox.svg",
+  ];
+  for (const asset of removedDefaults) {
+    assert.equal(fs.existsSync(path.join(__dirname, "../dist/smart-home-pro-assets", asset)), false, `${asset} sollte entfernt sein`);
+  }
 });
 
 test("Raumübersicht zeigt alle nicht ausgeblendeten Raumkacheln", () => {

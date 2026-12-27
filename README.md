@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.40**
+**Version 3.0.41**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -537,13 +537,8 @@ ursprünglichen Bereichsnamen. Mit **Ausblenden** entfernst du eine
 Raumkachel aus der Übersicht; der Raum bleibt über die Seitenleiste
 erreichbar.
 
-Unter **Übersichts- und Zusammenfassungskacheln** kannst du für jede der
-vier Übersichtskacheln (Klima, Licht, Schalter, Türen & Fenster) und jede
-der sechs Energie-Zusammenfassungskacheln (Solarerzeugung, Hausverbrauch,
-Netzbezug, Batterie, Autarkie, Wallbox) ein eigenes Hintergrundbild
-hochladen. Unterstützt werden JPG, PNG und WebP bis 12 MB. Die Bilder
-werden verkleinert und im Home-Assistant-Benutzerkonto gespeichert; mit
-**Standardbild verwenden** stellst du das jeweilige Motiv zurück.
+Übersichts- und Energie-Zusammenfassungskacheln verwenden keine eigenen
+Hintergrundbilder. Ihre Darstellung wird über das Dashboard-Design bestimmt.
 
 ### Geräte ausblenden
 
@@ -746,17 +741,9 @@ Systemprotokoll schreiben.
   optisch vereinfacht: Rahmen, Hintergrundfläche und Schatten wurden
   entfernt. Symbol und Messwert bleiben erhalten.
 - Die Darstellung fügt sich dadurch dezenter in die Kopfzeile ein.
-- Für die Übersichtskacheln **Klima**, **Licht**, **Schalter** sowie
-  **Türen & Fenster** können eigene Hintergrundbilder festgelegt werden.
-- Auch die Kacheln der Energie-Zusammenfassung (**Solar**, **Netz**,
-  **Hausverbrauch**, **Batterie**, **Wallbox** und **Autarkie**) unterstützen
-  eigene Hintergründe.
-- Hintergrundbilder für Raum-, Übersichts- und Zusammenfassungskacheln
-  lassen sich in den Einstellungen über einen Medienbrowser aus vorhandenen
-  Bilddateien im Home-Assistant-Medienordner auswählen.
-- Der Dialog unterstützt die Navigation durch Unterordner. Die Auswahl wird
-  als Home-Assistant-Medienreferenz in den Karteneinstellungen gespeichert;
-  Datei-Uploads und manuelle Bildpfade sind nicht mehr nötig.
+- Hintergrundbilder und Bildauswahl für Raum-, Übersichts- und
+  Energie-Zusammenfassungskacheln wurden entfernt. Die Seitenhintergründe
+  der Übersicht, Energie und Fahrzeuge bleiben erhalten.
 - Die Listen in den Einstellungen verfügen über Suchfelder.
 - Geräte und Entitäten lassen sich beim Ausblenden gezielt durchsuchen.
 - Auch die Listen für Bedienungsfreigaben, zusätzliche Leistungssensoren,
