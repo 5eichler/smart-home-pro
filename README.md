@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.0.39**
+**Version 3.0.40**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -445,12 +445,8 @@ Die Seite **Fahrzeuge** bündelt ausgewählte Fahrzeugdaten in einer eigenen
 Entitäten gelesen. Welche Informationen erscheinen, hängt deshalb von der
 Fahrzeugintegration und den verfügbaren Sensoren ab.
 
-### Kopfbereich „Deine Fahrzeuge“
-
-Der große Kopfbereich kennzeichnet die Mobilitätsseite und zeigt das
-Fahrzeugmotiv. Die Statushinweise darunter geben einen Überblick über die
-Anzahl der eingebundenen Fahrzeuge und den Live-Status der Seite. Die
-konkreten Fahrzeugdaten werden in den Fahrzeugkarten darunter angezeigt.
+Die Fahrzeugseite öffnet direkt mit dem Fuhrpark und den Fahrzeugkarten.
+Der frühere Kopfbereich **„Deine Fahrzeuge“** wurde entfernt.
 
 ### Fahrzeug hinzufügen und entfernen
 
@@ -778,8 +774,7 @@ Systemprotokoll schreiben.
   entfernt.
 - Die Verbindungslinien im Energieflussdiagramm werden passend zu den
   Kachelpositionen und der verfügbaren Größe dynamisch ausgerichtet.
-- Die Fahrzeugübersicht erhält einen gestalteten Kopfbereich und
-  Fahrzeugkarten mit thematischem Hintergrundmotiv.
+- Fahrzeugkarten zeigen kein Hintergrundbild mehr.
 - Die aktuellen Leistungswerte im Energieflussdiagramm sind größer
   dargestellt und dadurch leichter lesbar. Auf schmalen Displays wird
   die Schriftgröße angepasst.

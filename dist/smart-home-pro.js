@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.39";
+const CARD_VERSION = "3.0.40";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1408,6 +1408,12 @@ class SmartHomeProCard extends HTMLElement {
     const isFullscreen = document.fullscreenElement === this;
     const roomViewAttributes = this._page === "home" && area
       ? `data-room-view="${this._esc(area.area_id)}" style="${this._backgroundTileStyle("--room-widget-background", this._roomBackgroundAsset(area, true), "linear-gradient(135deg,rgba(7,15,27,.06),rgba(7,15,27,.12))")}"`
+      : this._page === "home" && this._selected === "overview"
+        ? "data-overview-view"
+      : this._page === "energy"
+        ? "data-energy-view"
+      : this._page === "vehicles"
+        ? "data-vehicles-view"
       : "";
 
     let content = "";
@@ -2853,8 +2859,7 @@ class SmartHomeProCard extends HTMLElement {
     const popup=popupDevice?`<div class="room-modal-backdrop"><section class="room-modal" role="dialog" aria-modal="true"><header class="room-modal-head"><h2>${this._esc(popupDevice.name_by_user||popupDevice.name||"Fahrzeug")}</h2><button class="modal-close" data-close-vehicle>${this._icon("mdi:close",22)}</button></header><div class="popup-all-list">${popupEntities.map(e=>`<div class="popup-list-row" data-entity="${this._esc(e.entity_id)}"><span>${this._icon(this._iconFor(e),18)} <strong>${this._esc(this._friendly(e))}</strong></span><span>${this._esc(this._stateText(e))}</span><button class="detail-action" data-entity="${this._esc(e.entity_id)}">Details</button></div>`).join("")}</div></section></div>`:"";
     const availableDevices=devices.filter(d=>!this._vehicleDeviceIds.has(d.id));
     const vehicleChoices=availableDevices.map(d=>({value:d.id,label:d.name_by_user||d.name||d.id,detail:[d.manufacturer,d.model].filter(Boolean).join(" · ")}));
-    const vehicleCount=chosen.length;
-    return `<section class="vehicle-hero"><div class="vehicle-hero-copy"><span class="vehicle-eyebrow">SMART HOME PRO · MOBILITÄT</span><h1>Deine Fahrzeuge</h1><p>Alle wichtigen Fahrzeugdaten auf einen Blick – live aus Home Assistant.</p><div class="vehicle-hero-meta"><span>${this._icon("mdi:car-multiple",17)} ${vehicleCount} ${vehicleCount===1?"Fahrzeug":"Fahrzeuge"} verbunden</span><span>${this._icon("mdi:sync",16)} Live-Status</span></div></div><div class="vehicle-hero-art" aria-hidden="true"></div></section><div class="vehicle-section-head"><div><h2>Fuhrpark</h2><p>Reichweite, Akkustand und Fahrzeugstatus</p></div><div class="vehicle-toolbar">${this._choiceControl("vehicle-add","Fahrzeug hinzufügen","",vehicleChoices,"","mdi:plus")}</div></div><div class="vehicle-grid">${cards||`<div class="vehicle-empty"><span>${this._icon("mdi:car-electric-outline",34)}</span><strong>Noch kein Fahrzeug hinzugefügt</strong><p>Wähle ein Fahrzeuggerät aus, um Reichweite, Akkustand und weitere Daten hier anzuzeigen.</p><small>Deine Fahrzeugdaten bleiben mit Home Assistant synchron.</small></div>`}</div>${popup}`;
+    return `<div class="vehicle-section-head"><div><h2>Fuhrpark</h2><p>Reichweite, Akkustand und Fahrzeugstatus</p></div><div class="vehicle-toolbar">${this._choiceControl("vehicle-add","Fahrzeug hinzufügen","",vehicleChoices,"","mdi:plus")}</div></div><div class="vehicle-grid">${cards||`<div class="vehicle-empty"><span>${this._icon("mdi:car-electric-outline",34)}</span><strong>Noch kein Fahrzeug hinzugefügt</strong><p>Wähle ein Fahrzeuggerät aus, um Reichweite, Akkustand und weitere Daten hier anzuzeigen.</p><small>Deine Fahrzeugdaten bleiben mit Home Assistant synchron.</small></div>`}</div>${popup}`;
   }
   _persistEnergyConfig(){ const value=JSON.stringify(this._energyConfig);this._writePersistentValue(this._energyConfigStorageKey,value);this._writePersistentValue(this._energyConfigBackupKey,value); }
 
@@ -3958,6 +3963,15 @@ class SmartHomeProCard extends HTMLElement {
       .app .area-card .area-device-icons{position:absolute!important;top:0;right:0;left:auto;width:auto;min-height:0!important;margin:0!important;justify-content:flex-end;gap:10px!important}
       .app .area-card .area-device-indicator .entity-icon ha-icon{--mdc-icon-size:24px;width:24px;height:24px}
       .app .area-card .area-energy{position:absolute!important;right:0;bottom:0;left:0;min-height:24px!important}
+      .app .area-card .area-icon{display:flex!important;align-items:center!important;justify-content:flex-start!important;padding:0!important}
+      .app .area-card .area-title{text-align:left!important}
+      .app .area-card .area-device-icons{align-items:flex-start!important}
+      .app .area-card .area-energy{justify-content:center!important}
+      .app .vehicle-card{background-image:none!important}
+      .app .vehicle-card:before,.app .vehicle-card:after,.app .vehicle-card-shade{display:none!important;content:none!important;background-image:none!important}
+      .app .main[data-overview-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+      .app .main[data-energy-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+      .app .main[data-vehicles-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.34),rgba(5,9,14,.56)),url('${assetDirectoryUrl}vehicle-page-night.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
     `;
   }
 
