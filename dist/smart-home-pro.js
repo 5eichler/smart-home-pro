@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.36";
+const CARD_VERSION = "3.0.37";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3940,8 +3940,16 @@ class SmartHomeProCard extends HTMLElement {
       .app .area-card .area-temperature-badge{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
       .app .area-card .area-energy{align-items:center;gap:7px!important;font-size:11px!important;line-height:1.2!important}
       .app .area-card .area-energy>span,.app .area-card .area-energy>span>span{display:inline-flex;align-items:center;gap:4px;font-size:11px!important;font-weight:600!important;line-height:1.2!important;white-space:nowrap}
-      .app .area-card .area-energy>span,.app .area-card .area-temperature-badge{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+      .app .area-card .area-energy>span{padding:4px 7px!important;border:1px solid rgba(255,255,255,.2)!important;border-radius:999px!important;background:rgba(4,10,18,.72)!important;box-shadow:0 2px 8px rgba(0,0,0,.24)!important;backdrop-filter:blur(6px)!important}
       .app .area-card .area-energy ha-icon{--mdc-icon-size:13px;width:13px;height:13px;flex:none}
+      .app .area-grid .area-card{min-height:126px!important}
+      .app .area-card .area-card-content{display:grid!important;grid-template-rows:22px 34px auto!important;align-content:start!important;justify-content:stretch!important;gap:8px!important;min-height:102px!important}
+      .app .area-card .area-device-icons{min-height:22px;margin:0!important;align-self:start}
+      .app .area-card .area-heading{min-height:34px;margin:0!important;gap:9px!important}
+      .app .area-card .area-icon{width:30px!important;height:30px!important}
+      .app .area-card .area-title{font-size:16px!important;font-weight:750!important;line-height:1.2!important;letter-spacing:.01em}
+      .app .area-card .area-energy{display:flex!important;flex-wrap:wrap!important;align-content:flex-start!important;align-items:center!important;min-height:24px;margin:0!important;gap:6px!important}
+      .app .area-card .area-energy>span{flex:0 1 auto;min-width:0}
     `;
   }
 
