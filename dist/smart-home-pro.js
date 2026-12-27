@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.46";
+const CARD_VERSION = "3.0.47";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3662,6 +3662,12 @@ class SmartHomeProCard extends HTMLElement {
       .app .energy-summary-grid .summary-tile>strong{font-size:19px!important;line-height:1.15!important}
       .app .summary-period-comparison{left:9px;bottom:6px}
       .app .energy-distribution-chart .distribution-label,.app .energy-distribution-chart .distribution-value{fill:#f1f1f2!important;font-family:var(--paper-font-body1_-_font-family,Roboto,Arial,sans-serif)!important;font-size:12px!important;font-weight:700!important}
+      .app .energy-summary-grid .summary-tile{padding:6px 9px 20px!important;gap:4px!important}
+      .app .energy-summary-grid .summary-tile-heading>span{width:32px!important;height:32px!important;border-radius:10px!important}
+      .app .energy-summary-grid .summary-tile>strong{font-size:18px!important}
+      .app .area-card .area-card-content>.area-temperature-badge{top:3px!important}
+      .app .area-grid .area-card{min-height:132px!important}
+      .app .area-card .area-card-content{min-height:104px!important}
       .app .overview-mini{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .area-card,.app .main[data-room-view] .entity-card,.app .main[data-room-view] .energy-stat,.app .main[data-room-view] .contact-device,.app .main[data-room-view] .room-camera-card{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .main[data-room-view] .stat,.app .main[data-room-view] .room-pv-flow,.app .main[data-room-view] .energy-room-group .energy-stat{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
