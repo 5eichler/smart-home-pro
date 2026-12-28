@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.54";
+const CARD_VERSION = "3.0.55";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -4058,6 +4058,98 @@ class SmartHomeProCard extends HTMLElement {
         .app .area-grid .area-card .area-temperature-badge ha-icon{
           --mdc-icon-size:23px!important;
         }
+      }
+
+      /* 3.0.56: Drei-Zeilen-Layout der Raumkacheln. */
+      .app .area-grid .area-card .area-card-content{
+        grid-template-columns:minmax(0,1fr) auto!important;
+        grid-template-rows:auto minmax(42px,1fr) auto!important;
+        grid-template-areas:"temperature devices" "heading heading" "energy energy"!important;
+        align-items:center!important;
+        align-content:stretch!important;
+        row-gap:7px!important;
+        min-height:124px!important;
+        height:100%!important;
+        padding:3px 0!important;
+      }
+      .app .area-grid .area-card .area-card-content>.area-temperature-badge{
+        grid-area:temperature!important;
+        justify-self:start!important;
+        align-self:center!important;
+      }
+      .app .area-grid .area-card .area-device-icons{
+        grid-area:devices!important;
+        justify-self:end!important;
+        align-self:center!important;
+      }
+      .app .area-grid .area-card .area-heading{
+        grid-area:heading!important;
+        justify-self:start!important;
+        align-self:center!important;
+        justify-content:flex-start!important;
+        width:100%!important;
+        min-width:0!important;
+      }
+      .app .area-grid .area-card .area-energy{
+        grid-area:energy!important;
+        justify-self:stretch!important;
+        align-self:end!important;
+        justify-content:flex-end!important;
+        width:100%!important;
+        min-height:30px!important;
+      }
+      /* Der Rahmen liegt nur um Icon und Wert als gemeinsames Leistungs-Badge,
+         niemals um den inneren Text-Span der Wattzahl. */
+      .app .area-grid .area-card .area-energy>span[data-room-power] > span,
+      .app .area-grid .area-card .area-energy>span[data-room-daily-badge] > span{
+        display:inline!important;
+        padding:0!important;
+        margin:0!important;
+        border:0!important;
+        border-radius:0!important;
+        background:transparent!important;
+        box-shadow:none!important;
+        backdrop-filter:none!important;
+        -webkit-backdrop-filter:none!important;
+      }
+      @media(max-width:520px){
+        .app .area-grid .area-card .area-card-content{
+          grid-template-columns:minmax(0,1fr) auto!important;
+          grid-template-rows:auto minmax(38px,1fr) auto!important;
+          grid-template-areas:"temperature devices" "heading heading" "energy energy"!important;
+          min-height:118px!important;
+          row-gap:6px!important;
+        }
+        .app .area-grid .area-card .area-heading{gap:8px!important}
+        .app .area-grid .area-card .area-energy{gap:5px!important}
+      }
+
+      /* 3.0.57: Rahmen und transparenter Hintergrund nach dem Referenzdesign.
+         Ausschließlich die Kartenoberfläche wird verändert; das Drei-Zeilen-Layout
+         und sämtliche Positionen der Inhalte bleiben unverändert. */
+      .app .area-grid .area-card{
+        border:2px solid rgba(32,220,239,.88)!important;
+        border-radius:18px!important;
+        background:linear-gradient(135deg,rgba(0,34,52,.16),rgba(0,12,25,.22))!important;
+        background-color:rgba(0,18,30,.14)!important;
+        box-shadow:
+          inset 0 1px 0 rgba(165,248,255,.10),
+          0 0 0 1px rgba(32,220,239,.10),
+          0 0 16px rgba(0,210,235,.16),
+          0 8px 22px rgba(0,0,0,.13)!important;
+        backdrop-filter:blur(3px) saturate(115%)!important;
+        -webkit-backdrop-filter:blur(3px) saturate(115%)!important;
+        overflow:hidden;
+      }
+      .app .area-grid .area-card:hover{
+        border-color:rgba(66,237,249,.98)!important;
+        background:linear-gradient(135deg,rgba(0,48,66,.20),rgba(0,16,30,.25))!important;
+        background-color:rgba(0,20,34,.18)!important;
+        box-shadow:
+          inset 0 1px 0 rgba(190,252,255,.15),
+          0 0 0 1px rgba(32,220,239,.18),
+          0 0 20px rgba(0,220,245,.24),
+          0 10px 24px rgba(0,0,0,.16)!important;
       }
     `;
   }
