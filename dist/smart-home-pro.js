@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.64";
+const CARD_VERSION = "3.0.67";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1375,7 +1375,9 @@ class SmartHomeProCard extends HTMLElement {
       const modes = (attrs.hvac_modes || []).filter(m => m !== "off");
       const boundedTarget = Math.max(min, Math.min(max, Number.isFinite(target) ? target : 20));
       const ratio = Math.max(0, Math.min(1, (boundedTarget - min) / Math.max(0.1, max - min)));
-      return `<article class="popup-device climate-control" data-entity="${this._esc(id)}"><div class="popup-device-top"><span class="popup-device-icon">${this._icon("mdi:thermostat",25)}</span><span class="popup-pill">${this._esc(attrs.hvac_action || state.state || "—")}</span></div><strong>${this._esc(this._friendly(e))}</strong><div class="climate-dial-row"><div class="climate-dial" role="slider" tabindex="0" aria-label="Solltemperatur" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${boundedTarget}" data-climate-temp="${this._esc(id)}" data-min="${min}" data-max="${max}" data-value="${boundedTarget}" style="--dial-progress:${(ratio * 75).toFixed(2)}%"><span class="climate-dial-inner"><small>Solltemperatur</small><b data-temp-value="${this._esc(id)}">${boundedTarget.toLocaleString("de-DE",{maximumFractionDigits:1})}${this._esc(unit)}</b></span></div><div class="climate-current"><small>Raumtemperatur</small><strong>${current == null ? "–" : `${this._esc(current)}${this._esc(unit)}`}</strong><span>${this._esc(attrs.hvac_action || state.state || "Bereit")}</span></div></div><div class="climate-actions"><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="-0.5" aria-label="Solltemperatur senken">−</button><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="0.5" aria-label="Solltemperatur erhöhen">+</button>${modes.length ? this._choiceControl(`climate:${id}`, "Klimamodus", state.state, modes.map(mode=>({value:mode,label:mode})), "Modus auswählen …") : ""}<button class="quick-action" data-climate-off="${this._esc(id)}">Aus</button></div></article>`;
+      const dotAngle = (135 + ratio * 270) * Math.PI / 180;
+      const dotX = 50 + 29.7 * Math.cos(dotAngle), dotY = 50 + 29.7 * Math.sin(dotAngle);
+      return `<article class="popup-device climate-control" data-entity="${this._esc(id)}"><div class="popup-device-top"><span class="popup-device-icon">${this._icon("mdi:thermostat",25)}</span><span class="popup-pill">${this._esc(attrs.hvac_action || state.state || "—")}</span></div><strong>${this._esc(this._friendly(e))}</strong><div class="climate-dial-row"><div class="climate-dial" role="slider" tabindex="0" aria-label="Solltemperatur" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${boundedTarget}" data-climate-temp="${this._esc(id)}" data-min="${min}" data-max="${max}" data-value="${boundedTarget}" style="--dial-progress:${(ratio * 75).toFixed(2)}%;--dial-dot-x:${dotX.toFixed(3)}%;--dial-dot-y:${dotY.toFixed(3)}%"><span class="climate-dial-inner"><small>Solltemperatur</small><b data-temp-value="${this._esc(id)}">${boundedTarget.toLocaleString("de-DE",{maximumFractionDigits:1})}${this._esc(unit)}</b></span></div><div class="climate-current"><small>Raumtemperatur</small><strong>${current == null ? "–" : `${this._esc(current)}${this._esc(unit)}`}</strong><span>${this._esc(attrs.hvac_action || state.state || "Bereit")}</span></div></div><div class="climate-actions"><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="-0.5" aria-label="Solltemperatur senken">−</button><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="0.5" aria-label="Solltemperatur erhöhen">+</button>${modes.length ? this._choiceControl(`climate:${id}`, "Klimamodus", state.state, modes.map(mode=>({value:mode,label:mode})), "Modus auswählen …") : ""}<button class="quick-action" data-climate-off="${this._esc(id)}">Aus</button></div></article>`;
     }
     const on = state.state === "on";
     const disabled = this._isToggleDisabled(id);
@@ -1518,6 +1520,9 @@ class SmartHomeProCard extends HTMLElement {
     const ratio = Math.max(0, Math.min(1, (value - min) / Math.max(0.1, max - min)));
     dial.dataset.value = String(value);
     dial.style.setProperty("--dial-progress", `${(ratio * 75).toFixed(2)}%`);
+    const dotAngle = (135 + ratio * 270) * Math.PI / 180;
+    dial.style.setProperty("--dial-dot-x", `${(50 + 29.7 * Math.cos(dotAngle)).toFixed(3)}%`);
+    dial.style.setProperty("--dial-dot-y", `${(50 + 29.7 * Math.sin(dotAngle)).toFixed(3)}%`);
     dial.setAttribute("aria-valuenow", String(value));
     const id = dial.dataset.climateTemp;
     const unit = this._hass?.states?.[id]?.attributes?.temperature_unit || "°C";
@@ -3812,9 +3817,9 @@ class SmartHomeProCard extends HTMLElement {
       .app .climate-control>strong{font-size:15px!important;font-weight:700!important;color:#f2f8fb}
       .app .climate-control .popup-pill{border:1px solid rgba(164,211,228,.14);background:rgba(255,255,255,.055);color:rgba(238,246,250,.72)}
       .app .climate-dial-row{display:flex;align-items:center;justify-content:center;gap:22px;padding:8px 0 2px}
-      .app .climate-dial{position:relative;display:grid;place-items:center;flex:none;width:190px;aspect-ratio:1;border-radius:50%;background:conic-gradient(from 135deg,#efbd62 0 var(--dial-progress),rgba(196,218,231,.14) var(--dial-progress) 75%,transparent 75% 100%);box-shadow:0 0 28px rgba(239,189,98,.1);cursor:grab;touch-action:none;user-select:none;outline:none}
+      .app .climate-dial{position:relative;display:grid;place-items:center;flex:none;width:190px;aspect-ratio:1;border-radius:50%;background:conic-gradient(from 225deg,#efbd62 0 var(--dial-progress),rgba(196,218,231,.14) var(--dial-progress) 75%,transparent 75% 100%);box-shadow:0 0 28px rgba(239,189,98,.1);cursor:grab;touch-action:none;user-select:none;outline:none}
       .app .climate-dial:before{content:"";position:absolute;inset:7px;border-radius:50%;background:radial-gradient(circle at 35% 20%,rgba(35,59,77,.96),rgba(7,16,28,.98) 72%);box-shadow:inset 0 2px 8px rgba(255,255,255,.07),0 5px 16px rgba(0,0,0,.22)}
-      .app .climate-dial:after{content:"";position:absolute;top:8%;left:50%;width:7px;height:7px;border-radius:50%;background:#ffe0a0;box-shadow:0 0 9px rgba(255,205,111,.75);transform:translateX(-50%);pointer-events:none}
+      .app .climate-dial:after{content:"";position:absolute;top:var(--dial-dot-y,20.3%);left:var(--dial-dot-x,79.7%);width:7px;height:7px;border-radius:50%;background:#ffe0a0;box-shadow:0 0 9px rgba(255,205,111,.75);transform:translate(-50%,-50%);pointer-events:none}
       .app .climate-dial:hover{filter:brightness(1.08)}.app .climate-dial:active{cursor:grabbing}.app .climate-dial:focus-visible{box-shadow:0 0 0 3px rgba(128,220,236,.42),0 0 28px rgba(239,189,98,.12)}
       .app .climate-dial-inner{position:relative;z-index:1;display:grid;justify-items:center;gap:5px;pointer-events:none}
       .app .climate-dial-inner small,.app .climate-current small{margin:0!important;color:rgba(225,237,244,.64)!important;font-size:10px!important;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
@@ -4247,6 +4252,26 @@ class SmartHomeProCard extends HTMLElement {
       }
       .app .overview-main-widget:not(.overview-rooms-widget) .overview-mini:hover{
         border:1px solid rgba(160,160,160,.62)!important;
+        box-shadow:none!important;
+        transform:none!important;
+      }
+      /* Version 3.0.66: Leistungs- und Zusammenfassungskacheln erhalten exakt
+         Rahmen und Hintergrund der Raum-Kacheln aus Version 3.0.64. */
+      .app .energy-added-device,
+      .app .energy-summary-grid .summary-tile{
+        border:1px solid rgba(160,160,160,.62)!important;
+        border-radius:12px!important;
+        background:linear-gradient(125deg,rgba(26,79,98,.30),rgba(10,25,40,.46))!important;
+        background-color:rgba(10,25,40,.28)!important;
+        box-shadow:none!important;
+        backdrop-filter:none!important;
+        -webkit-backdrop-filter:none!important;
+        transition:none!important;
+      }
+      .app .energy-added-device:hover,
+      .app .energy-summary-grid .summary-tile:hover{
+        border:1px solid rgba(160,160,160,.62)!important;
+        background:linear-gradient(125deg,rgba(26,79,98,.30),rgba(10,25,40,.46))!important;
         box-shadow:none!important;
         transform:none!important;
       }
