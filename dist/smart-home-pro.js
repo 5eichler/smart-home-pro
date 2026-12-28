@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.50";
+const CARD_VERSION = "3.0.51";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3822,6 +3822,74 @@ class SmartHomeProCard extends HTMLElement {
       .app .energy-added-device .energy-added-icon{border-color:rgba(145,215,230,.16)!important;background:rgba(115,192,209,.08)!important;color:#a9e7ee!important}
       .app .energy-added-device .energy-added-values>b{color:#f2f8fb!important;font-weight:720!important;font-variant-numeric:tabular-nums}
       .app .energy-added-device .energy-daily-badge{border-color:rgba(184,216,229,.13)!important;background:rgba(3,10,18,.34)!important;color:rgba(238,246,250,.78)!important}
+
+      /* ===== Raum-Seiten und Raum-Popups: doppelte Widget-Breite, nur so hoch wie nötig ===== */
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:8px;align-items:start}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .contact-device-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px;align-items:start}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:8px;align-items:start}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-energy-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:8px;align-items:start}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-device-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:8px;align-items:start}
+      .app .main[data-room-view] .room-section{margin:14px 0 16px}
+      .app .main[data-room-view] .room-section-head{margin-bottom:8px}
+      .app .room-modal[data-room-area] .popup-section{margin-top:12px}
+      .app .room-modal[data-room-area] .room-widget-head{margin-bottom:8px}
+
+      /* Schalter, Lichter: eine Zeile statt Block */
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control){display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"icon name toggle";align-items:center;gap:12px;padding:10px 14px!important}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control)>.popup-device-top{display:contents}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control) .popup-device-icon{grid-area:icon;display:grid;place-items:center}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control) .toggle-switch{grid-area:toggle}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control)>strong{grid-area:name;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+      /* Klimaregler: Wählrad links, Werte und Bedienung rechts daneben */
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control{display:grid;grid-template-columns:136px 28px minmax(0,1fr);grid-template-areas:"dial icon name" "dial cur cur" "dial act act";column-gap:12px;row-gap:6px;align-content:center;align-items:center;padding:12px 14px!important}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control>.popup-device-top,.app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial-row{display:contents}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .popup-device-icon{grid-area:icon;display:grid;place-items:center}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .popup-pill{display:none}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control>strong{grid-area:name;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial{grid-area:dial;width:136px}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial-inner{gap:3px}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial-inner b{font-size:26px}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-current{grid-area:cur;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-current strong{font-size:19px}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-current>span{max-width:100%}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-actions{grid-area:act;margin:0;gap:6px}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-actions .detail-action{min-height:32px}
+
+      /* Fenster und Türen */
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .contact-device{display:flex;align-items:center;gap:12px;padding:10px 14px}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .contact-device>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+      /* Kameras: Vorschau links, Name und Details rechts */
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-card{display:flex;align-items:stretch}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-preview{flex:none;width:249px;height:140px;aspect-ratio:auto}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-info{flex:1;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;padding:10px 14px}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-info strong{max-width:100%}
+
+      /* Leistung und Energie */
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-energy-grid .energy-stat{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-energy-grid .energy-stat small{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-energy-grid .energy-stat strong{flex:none}
+
+      /* Weitere Geräte: Entitäten in mehreren Spalten */
+      .app .main[data-room-view] .room-device-grid .room-device-card{padding:10px 12px!important;gap:6px}
+      .app .main[data-room-view] .room-device-grid .room-device-entities{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));column-gap:14px;row-gap:4px}
+      .app .main[data-room-view] .room-device-grid .room-device-entity{padding-top:4px}
+
+      @media(max-width:520px){
+        .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control{grid-template-columns:28px minmax(0,1fr);grid-template-areas:"icon name" "dial dial" "cur cur" "act act"}
+        .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial{justify-self:center;width:min(52vw,160px)}
+        .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-card{flex-direction:column}
+        .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-preview{width:100%;height:auto;aspect-ratio:16/9}
+        .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-info{flex-direction:row;align-items:center;justify-content:space-between}
+      }
+
+      /* Raumkachel: Temperatur-Badge vertikal auf Höhe der Licht-/Schalter-Icons zentrieren */
+      .app .area-card .area-card-content>.area-temperature-badge{top:0!important;min-height:34px!important;box-sizing:border-box!important;align-items:center!important;padding-top:0!important;padding-bottom:0!important}
+      .app .area-card .area-device-icons .area-device-indicator{min-height:34px!important;box-sizing:border-box!important;align-items:center!important}
+
+      /* Raumkachel: Leistungs-Badge ohne Rahmen und Hintergrund */
+      .app .area-card .area-energy>span[data-room-power]{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     `;
   }
 
