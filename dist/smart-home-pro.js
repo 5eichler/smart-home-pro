@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.63";
+const CARD_VERSION = "3.0.64";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1633,7 +1633,7 @@ class SmartHomeProCard extends HTMLElement {
     const climateActive=all.some(e=>e.entity_id.startsWith("climate.") && String(e.stateObj?.state||"").toLowerCase()!=="off");
     const climateMin=climateTemps.length?Math.min(...climateTemps):null, climateMax=climateTemps.length?Math.max(...climateTemps):null;
     return `<section class="overview-main-widget">
-      
+      <header class="overview-main-head"><h2>Übersicht</h2></header>
       <div class="overview-mini-grid">
       <button class="overview-mini mini-climate ${climateActive?"is-on":""}" data-overview-popup="climate"><span class="mini-icon">${this._icon("mdi:thermostat",23)}</span><span><small>Klima</small><strong>${climateMin===null?"–":climateMin.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"} <em>bis</em> ${climateMax===null?"–":climateMax.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"}</strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
       <button class="overview-mini mini-light ${activeLights?"is-on":""}" data-overview-popup="light"><span class="mini-icon">${this._icon(activeLights?"mdi:lightbulb-on":"mdi:lightbulb",23)}</span><span><small>Licht</small><strong><span data-overview-active-count="light">${activeLights}</span> <em>/ ${visibleLights.length} eingeschaltet</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
@@ -4210,16 +4210,45 @@ class SmartHomeProCard extends HTMLElement {
 
       /* 3.0.63: Raumkacheln mit schlichtem 1-px-Cyan-Rahmen;
          das Raum-Icon sitzt 5 px höher auf Höhe des Raumtitels. */
+      /* 3.0.64: Schlichter grauer 1px-Rahmen für Raum-Kacheln,
+         ohne Schatten, Leuchteffekt oder Hover-Sonderbehandlung. */
       .app .area-grid .area-card{
-        border:1px solid #00d9ef!important;
+        border:1px solid rgba(160,160,160,.62)!important;
         box-shadow:none!important;
+        backdrop-filter:none!important;
+        -webkit-backdrop-filter:none!important;
       }
       .app .area-grid .area-card:hover{
-        border:1px solid #00d9ef!important;
+        border:1px solid rgba(160,160,160,.62)!important;
         box-shadow:none!important;
+        transform:none!important;
       }
       .app .area-grid .area-card .area-icon{
         transform:translateY(-5px)!important;
+      }
+      /* Übersicht und Räume verwenden dieselbe Überschrift mit Trennlinie.
+         Übersichtskacheln übernehmen Rahmen und Hintergrund der Raum-Kacheln. */
+      .app .overview-main-head{
+        display:flex!important;align-items:center!important;
+        margin:0 0 10px!important;padding:0 0 8px!important;
+        border-bottom:1px solid rgba(255,255,255,.1)!important;
+      }
+      .app .overview-main-head h2{
+        margin:0!important;color:#f2f2f3!important;
+        font-size:15px!important;letter-spacing:0!important;
+      }
+      .app .overview-main-widget:not(.overview-rooms-widget) .overview-mini{
+        border:1px solid rgba(160,160,160,.62)!important;
+        border-radius:20px!important;
+        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
+        box-shadow:none!important;
+        backdrop-filter:none!important;
+        -webkit-backdrop-filter:none!important;
+      }
+      .app .overview-main-widget:not(.overview-rooms-widget) .overview-mini:hover{
+        border:1px solid rgba(160,160,160,.62)!important;
+        box-shadow:none!important;
+        transform:none!important;
       }
     `;
   }
