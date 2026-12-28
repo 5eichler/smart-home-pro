@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.59";
+const CARD_VERSION = "3.0.62";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1633,7 +1633,7 @@ class SmartHomeProCard extends HTMLElement {
     const climateActive=all.some(e=>e.entity_id.startsWith("climate.") && String(e.stateObj?.state||"").toLowerCase()!=="off");
     const climateMin=climateTemps.length?Math.min(...climateTemps):null, climateMax=climateTemps.length?Math.max(...climateTemps):null;
     return `<section class="overview-main-widget">
-      <header class="overview-main-head"><h2>Übersicht</h2></header>
+      
       <div class="overview-mini-grid">
       <button class="overview-mini mini-climate ${climateActive?"is-on":""}" data-overview-popup="climate"><span class="mini-icon">${this._icon("mdi:thermostat",23)}</span><span><small>Klima</small><strong>${climateMin===null?"–":climateMin.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"} <em>bis</em> ${climateMax===null?"–":climateMax.toLocaleString("de-DE",{maximumFractionDigits:1})+"°"}</strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
       <button class="overview-mini mini-light ${activeLights?"is-on":""}" data-overview-popup="light"><span class="mini-icon">${this._icon(activeLights?"mdi:lightbulb-on":"mdi:lightbulb",23)}</span><span><small>Licht</small><strong><span data-overview-active-count="light">${activeLights}</span> <em>/ ${visibleLights.length} eingeschaltet</em></strong></span><span class="mini-chevron">${this._icon("mdi:chevron-right",19)}</span></button>
@@ -4159,6 +4159,53 @@ class SmartHomeProCard extends HTMLElement {
       }
       .app .area-grid .area-card .area-title{
         transform:translateY(-5px)!important;
+      }
+
+      /* 3.0.60: Rahmen der Raum-Kacheln an das Widget
+         "Aktuelle Leistungsverteilung" angleichen; Inhalt bleibt unverändert. */
+      .app .area-grid .area-card{
+        border:1px solid rgba(180,218,248,.24)!important;
+        border-radius:20px!important;
+        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
+        box-shadow:0 18px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.08)!important;
+        backdrop-filter:blur(8px) saturate(120%)!important;
+        -webkit-backdrop-filter:blur(8px) saturate(120%)!important;
+      }
+      .app .area-grid .area-card:hover{
+        border-color:rgba(180,218,248,.34)!important;
+        box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.10)!important;
+      }
+
+      /* 3.0.61: Übersichtskacheln erhalten denselben Rahmen und dieselbe
+         transparente Oberfläche wie die Raum-Kacheln. Layout bleibt unverändert. */
+      .app .overview-mini{
+        border:1px solid rgba(180,218,248,.24)!important;
+        border-radius:20px!important;
+        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
+        box-shadow:0 18px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.08)!important;
+        backdrop-filter:blur(8px) saturate(120%)!important;
+        -webkit-backdrop-filter:blur(8px) saturate(120%)!important;
+      }
+      .app .overview-mini:hover{
+        border-color:rgba(180,218,248,.34)!important;
+        box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.10)!important;
+      }
+
+      /* 3.0.62: Leistungssensor- und Zusammenfassungskacheln erhalten
+         dieselbe Oberfläche wie Raum-Kacheln; Inhalte/Layout bleiben gleich. */
+      .app .energy-added-device,
+      .app .energy-summary-grid .summary-tile{
+        border:1px solid rgba(180,218,248,.24)!important;
+        border-radius:20px!important;
+        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
+        box-shadow:0 18px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.08)!important;
+        backdrop-filter:blur(8px) saturate(120%)!important;
+        -webkit-backdrop-filter:blur(8px) saturate(120%)!important;
+      }
+      .app .energy-added-device:hover,
+      .app .energy-summary-grid .summary-tile:hover{
+        border-color:rgba(180,218,248,.34)!important;
+        box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.10)!important;
       }
     `;
   }
