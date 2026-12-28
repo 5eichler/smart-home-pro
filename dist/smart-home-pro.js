@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.53";
+const CARD_VERSION = "3.0.54";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1621,7 +1621,7 @@ class SmartHomeProCard extends HTMLElement {
       const contactIndicator=contacts.openCount?`<span class="area-device-indicator room-contact-indicator is-open" data-room-status-icon="contact" title="${this._esc(contacts.label)}" aria-label="${this._esc(contacts.label)}"><span class="entity-icon">${this._icon(contacts.icon,20)}</span></span>`:"";
       const powerEntityId=es.find(entity=>this._isPowerEntity(entity))?.entity_id || "";
       const dailyEntityId=this._roomDailyRepresentativeEntity(es);
-      return `<button class="area-card" draggable="true" data-area-card="${this._esc(a.area_id)}" data-room-popup="${this._esc(a.area_id)}"><div class="area-card-content"><div class="area-device-icons">${lightOn?`<span class="area-device-indicator is-on" data-room-status-icon="light"><span class="entity-icon">${this._icon("mdi:lightbulb-on",20)}</span></span>`:""}${switchOn?`<span class="area-device-indicator is-on" data-room-status-icon="switch"><span class="entity-icon">${this._icon("mdi:power",20)}</span></span>`:""}${contactIndicator}</div><div class="area-heading"><div class="area-icon">${this._icon(a.icon || "mdi:door",23)}</div><div class="area-title">${this._esc(this._roomWidgetTitle(a))}</div></div><div class="area-metrics">${this._roomTemperatureBadgeMarkup(es)}<div class="area-energy">${roomP>0?`<span data-room-power data-room-badge-entity="${this._esc(powerEntityId)}" role="button" tabindex="0" title="Leistungsdetails öffnen">${this._icon("mdi:flash",13)}<span>${roomP.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span></span>`:""}${dailyValue>0?`<span data-room-daily-badge data-room-badge-entity="${this._esc(dailyEntityId)}" role="button" tabindex="0" title="Verbrauchsdetails öffnen">${this._icon("mdi:counter",13)}<span data-room-daily-consumption="${this._esc(a.area_id)}">${dailyText}</span></span>`:""}</div></div></div></button>`;
+      return `<button class="area-card" draggable="true" data-area-card="${this._esc(a.area_id)}" data-room-popup="${this._esc(a.area_id)}"><div class="area-card-content"><div class="area-device-icons">${lightOn?`<span class="area-device-indicator is-on" data-room-status-icon="light"><span class="entity-icon">${this._icon("mdi:lightbulb-on",20)}</span></span>`:""}${switchOn?`<span class="area-device-indicator is-on" data-room-status-icon="switch"><span class="entity-icon">${this._icon("mdi:power",20)}</span></span>`:""}${contactIndicator}</div><div class="area-heading"><div class="area-icon">${this._icon(a.icon || "mdi:door",23)}</div><div class="area-title">${this._esc(this._roomWidgetTitle(a))}</div></div><div class="area-energy">${roomP>0?`<span data-room-power data-room-badge-entity="${this._esc(powerEntityId)}" role="button" tabindex="0" title="Leistungsdetails öffnen">${this._icon("mdi:flash",13)} <span>${roomP.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span></span>`:""}${dailyValue>0?`<span data-room-daily-badge data-room-badge-entity="${this._esc(dailyEntityId)}" role="button" tabindex="0" title="Verbrauchsdetails öffnen">${this._icon("mdi:counter",13)} <span data-room-daily-consumption="${this._esc(a.area_id)}">${dailyText}</span></span>`:""}</div>${this._roomTemperatureBadgeMarkup(es)}</div></button>`;
     }).join("");
     const visibleLights = all.filter(e => this._categoryFor(e) === "light");
     const visibleSwitches = all.filter(e => this._categoryFor(e) === "switch");
@@ -3923,27 +3923,142 @@ class SmartHomeProCard extends HTMLElement {
       }
       .app .area-grid .area-card .area-heading{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
-      /* Smart Home Pro 3.0.53 – neues Flat-Design für Raumkacheln */
-      .app .area-grid .area-card{position:relative!important;overflow:hidden!important;border:1px solid rgba(105,211,231,.28)!important;border-radius:16px!important;background:rgba(5,15,27,.10)!important;box-shadow:0 6px 20px rgba(0,0,0,.10)!important;backdrop-filter:blur(3px) saturate(115%)!important;-webkit-backdrop-filter:blur(3px) saturate(115%)!important;transition:border-color .18s ease,background .18s ease,transform .18s ease!important}
-      .app .area-grid .area-card:before,.app .area-grid .area-card:after{display:none!important;content:none!important}
-      .app .area-grid .area-card:hover{transform:translateY(-2px)!important;border-color:rgba(64,220,241,.62)!important;background:rgba(5,19,32,.18)!important;box-shadow:0 9px 24px rgba(0,0,0,.16)!important}
-      .app .area-card .area-card-content{position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;align-items:center!important;gap:14px 10px!important;min-height:118px!important;height:100%!important;padding:15px 16px!important;box-sizing:border-box!important}
-      .app .area-card .area-heading{grid-column:1!important;grid-row:1!important;position:static!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;min-width:0!important;margin:0!important;background:transparent!important}
-      .app .area-card .area-icon{position:static!important;display:flex!important;flex:none!important;align-items:center!important;justify-content:center!important;width:30px!important;height:30px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#bcecf4!important;filter:none!important}
-      .app .area-card .area-icon ha-icon{--mdc-icon-size:26px}
-      .app .area-card .area-title{position:static!important;min-width:0!important;margin:0!important;text-align:left!important;color:#f1f8fb!important;font-size:16px!important;font-weight:700!important;line-height:1.2!important;letter-spacing:.005em!important;text-shadow:none!important;overflow-wrap:anywhere}
-      .app .area-card .area-device-icons{grid-column:2!important;grid-row:1!important;position:static!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:13px!important;margin:0!important;padding:0!important;background:transparent!important}
-      .app .area-card .area-device-indicator{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:auto!important;height:auto!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
-      .app .area-card .area-device-indicator .entity-icon,.app .area-card .area-device-indicator.is-on .entity-icon{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:auto!important;height:auto!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:rgba(218,237,243,.78)!important;filter:none!important}
-      .app .area-card .area-device-indicator.is-on .entity-icon{color:#27d8ed!important;filter:drop-shadow(0 0 5px rgba(39,216,237,.28))!important}
-      .app .area-card .area-device-indicator .entity-icon ha-icon{--mdc-icon-size:21px}
-      .app .area-card .area-metrics{grid-column:1/-1!important;grid-row:2!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:wrap!important;gap:7px!important;min-width:0!important;margin:0!important;padding:0!important;background:transparent!important}
-      .app .area-card .area-temperature-badge,.app .area-card .area-energy>span{position:static!important;display:inline-flex!important;flex:0 1 auto!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:30px!important;box-sizing:border-box!important;margin:0!important;padding:5px 9px!important;border:1px solid rgba(91,205,225,.30)!important;border-radius:9px!important;background:rgba(4,17,29,.18)!important;box-shadow:none!important;backdrop-filter:none!important;color:rgba(239,249,251,.94)!important;font-size:11px!important;font-weight:650!important;line-height:1.2!important;font-variant-numeric:tabular-nums;white-space:nowrap!important}
-      .app .area-card .area-temperature-badge ha-icon,.app .area-card .area-energy>span ha-icon{--mdc-icon-size:15px;color:#67d8e9!important;flex:none!important}
-      .app .area-card .area-energy{position:static!important;display:contents!important;min-height:0!important;margin:0!important;padding:0!important;background:transparent!important;box-shadow:none!important}
-      .app .area-card .area-energy>span>span{display:inline!important}
-      .app .area-card .area-temperature-badge[hidden]{display:none!important}
-      @media(max-width:600px){.app .area-card .area-card-content{min-height:108px!important;padding:12px!important;gap:11px 8px!important}.app .area-card .area-metrics{gap:6px!important}.app .area-card .area-temperature-badge,.app .area-card .area-energy>span{padding:5px 7px!important;font-size:10px!important}}
+      /* Raumkachel 3.0.54: Kopfzeile auf einer gemeinsamen, vertikal zentrierten Achse */
+      .app .area-grid .area-card .area-card-content{
+        position:relative!important;display:grid!important;
+        grid-template-columns:minmax(0,1fr) auto!important;
+        grid-template-rows:minmax(38px,1fr) auto!important;
+        grid-template-areas:"heading devices" "temperature energy"!important;
+        align-items:center!important;align-content:stretch!important;
+        gap:10px 12px!important;min-height:112px!important;height:100%!important;
+        padding:2px 0!important;box-sizing:border-box!important
+      }
+      .app .area-grid .area-card .area-heading{
+        grid-area:heading!important;position:static!important;display:flex!important;
+        align-items:center!important;align-self:center!important;justify-content:flex-start!important;
+        gap:10px!important;min-width:0!important;margin:0!important;transform:none!important
+      }
+      .app .area-grid .area-card .area-icon{
+        position:static!important;display:flex!important;align-items:center!important;justify-content:center!important;
+        flex:0 0 34px!important;width:34px!important;height:34px!important;margin:0!important;padding:0!important;
+        border:0!important;background:transparent!important;box-shadow:none!important
+      }
+      .app .area-grid .area-card .area-icon ha-icon{--mdc-icon-size:25px}
+      .app .area-grid .area-card .area-title{
+        position:static!important;transform:none!important;min-width:0!important;
+        text-align:left!important;font-size:17px!important;line-height:1.2!important
+      }
+      .app .area-grid .area-card .area-device-icons{
+        grid-area:devices!important;position:static!important;display:flex!important;
+        align-items:center!important;align-self:center!important;justify-content:flex-end!important;
+        gap:12px!important;width:auto!important;min-height:38px!important;margin:0!important
+      }
+      .app .area-grid .area-card .area-device-indicator{
+        display:inline-flex!important;align-items:center!important;justify-content:center!important;
+        min-height:34px!important;width:30px!important;padding:0!important;margin:0!important;
+        border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important
+      }
+      .app .area-grid .area-card .area-device-indicator .entity-icon{
+        display:inline-flex!important;align-items:center!important;justify-content:center!important;
+        color:#ffd34f!important;filter:drop-shadow(0 0 5px rgba(255,211,79,.82)) drop-shadow(0 0 11px rgba(255,190,45,.42))!important;
+        background:transparent!important;border:0!important;box-shadow:none!important
+      }
+      .app .area-grid .area-card .area-device-indicator .entity-icon ha-icon{--mdc-icon-size:23px;color:#ffd34f!important}
+      .app .area-grid .area-card .area-device-indicator.is-on .entity-icon{color:#ffd34f!important;filter:drop-shadow(0 0 6px rgba(255,211,79,.9)) drop-shadow(0 0 13px rgba(255,190,45,.55))!important}
+      .app .area-grid .area-card .area-card-content>.area-temperature-badge{
+        grid-area:temperature!important;position:static!important;display:inline-flex!important;
+        align-self:center!important;justify-self:start!important;min-height:30px!important;
+        margin:0!important;transform:none!important;white-space:nowrap!important
+      }
+      .app .area-grid .area-card .area-energy{
+        grid-area:energy!important;position:static!important;display:flex!important;
+        align-items:center!important;align-self:center!important;justify-content:flex-end!important;
+        flex-wrap:wrap!important;gap:7px!important;min-height:30px!important;margin:0!important
+      }
+      .app .area-grid .area-card .area-energy>span[data-room-power],
+      .app .area-grid .area-card .area-energy>span[data-room-daily-badge]{
+        display:inline-flex!important;align-items:center!important;justify-content:center!important;
+        gap:5px!important;padding:5px 8px!important;border:1px solid rgba(184,216,229,.18)!important;
+        border-radius:9px!important;background:rgba(3,10,18,.34)!important;
+        box-shadow:inset 0 1px rgba(255,255,255,.04)!important;
+        backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important;
+        color:rgba(238,246,250,.9)!important;font-size:11px!important;font-weight:620!important;
+        line-height:1.2!important;font-variant-numeric:tabular-nums
+      }
+      .app .area-grid .area-card .area-energy>span[data-room-power] ha-icon,
+      .app .area-grid .area-card .area-energy>span[data-room-daily-badge] ha-icon{color:#9edce7!important}
+      @media(max-width:520px){
+        .app .area-grid .area-card .area-card-content{grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important;min-height:108px!important}
+        .app .area-grid .area-card .area-title{font-size:15px!important}
+        .app .area-grid .area-card .area-device-icons{gap:7px!important}
+        .app .area-grid .area-card .area-energy{gap:5px!important}
+      }
+
+      /* 3.0.55: Raumtitel links in der vertikalen Kachelmitte;
+         Temperatur, Licht und Schalter gemeinsam in der oberen Zeile. */
+      .app .area-grid .area-card .area-card-content{
+        grid-template-columns:minmax(0,1fr) auto auto!important;
+        grid-template-rows:minmax(40px,1fr) auto!important;
+        grid-template-areas:"heading temperature devices" "energy energy energy"!important;
+        align-items:center!important;
+        align-content:stretch!important;
+        row-gap:8px!important;
+        min-height:112px!important;
+      }
+      .app .area-grid .area-card .area-heading{
+        grid-area:heading!important;
+        justify-self:stretch!important;
+        align-self:center!important;
+        justify-content:flex-start!important;
+        text-align:left!important;
+      }
+      .app .area-grid .area-card .area-card-content>.area-temperature-badge{
+        grid-area:temperature!important;
+        position:static!important;
+        justify-self:center!important;
+        align-self:center!important;
+        display:inline-flex!important;
+        align-items:center!important;
+        min-height:34px!important;
+        margin:0 2px!important;
+        padding:5px 9px!important;
+        white-space:nowrap!important;
+      }
+      .app .area-grid .area-card .area-temperature-badge ha-icon{
+        --mdc-icon-size:23px!important;
+        width:23px!important;
+        height:23px!important;
+        color:#ffd54a!important;
+      }
+      .app .area-grid .area-card .area-device-icons{
+        grid-area:devices!important;
+        justify-self:end!important;
+        align-self:center!important;
+        align-items:center!important;
+        min-height:40px!important;
+      }
+      .app .area-grid .area-card .area-energy{
+        grid-area:energy!important;
+        justify-content:flex-end!important;
+        align-self:center!important;
+        width:100%!important;
+      }
+      @media(max-width:520px){
+        .app .area-grid .area-card .area-card-content{
+          grid-template-columns:minmax(0,1fr) auto auto!important;
+          grid-template-rows:minmax(38px,1fr) auto!important;
+          grid-template-areas:"heading temperature devices" "energy energy energy"!important;
+          column-gap:6px!important;
+        }
+        .app .area-grid .area-card .area-temperature-badge{
+          gap:3px!important;
+          padding:4px 6px!important;
+          font-size:10px!important;
+        }
+        .app .area-grid .area-card .area-temperature-badge ha-icon{
+          --mdc-icon-size:23px!important;
+        }
+      }
     `;
   }
 
