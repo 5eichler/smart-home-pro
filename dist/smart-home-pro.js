@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.55";
+const CARD_VERSION = "3.0.59";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -4150,6 +4150,15 @@ class SmartHomeProCard extends HTMLElement {
           0 0 0 1px rgba(32,220,239,.18),
           0 0 20px rgba(0,220,245,.24),
           0 10px 24px rgba(0,0,0,.16)!important;
+      }
+
+      /* Kleine vertikale Korrektur der Raumbezeichnung:
+         Icon 3 px und Text 5 px nach oben; übriges Layout bleibt unverändert. */
+      .app .area-grid .area-card .area-icon{
+        transform:translateY(-3px)!important;
+      }
+      .app .area-grid .area-card .area-title{
+        transform:translateY(-5px)!important;
       }
     `;
   }
