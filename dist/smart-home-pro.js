@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.49";
+const CARD_VERSION = "3.0.50";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1360,10 +1360,14 @@ class SmartHomeProCard extends HTMLElement {
     const id = e.entity_id, domain = id.split(".")[0], state = e.stateObj || {}, attrs = state.attributes || {};
     if (domain === "climate") {
       const target = Number(attrs.temperature ?? attrs.target_temp_high ?? 20);
-      const min = Number(attrs.min_temp ?? 5), max = Number(attrs.max_temp ?? 30);
+      const rawMin = Number(attrs.min_temp ?? 5), rawMax = Number(attrs.max_temp ?? 30);
+      const min = Number.isFinite(rawMin) ? rawMin : 5, max = Number.isFinite(rawMax) && rawMax > min ? rawMax : min + 25;
       const current = attrs.current_temperature;
+      const unit = attrs.temperature_unit || "°C";
       const modes = (attrs.hvac_modes || []).filter(m => m !== "off");
-      return `<article class="popup-device climate-control" data-entity="${this._esc(id)}"><div class="popup-device-top"><span class="popup-device-icon">${this._icon("mdi:thermostat",25)}</span><span class="popup-pill">${this._esc(attrs.hvac_action || state.state || "—")}</span></div><strong>${this._esc(this._friendly(e))}</strong><div class="climate-temperatures"><span><small>Raumtemperatur</small><b>${current == null ? "–" : this._esc(current)+"°"}</b></span><span><small>Solltemperatur</small><b data-temp-value="${this._esc(id)}">${target}°</b></span></div><input class="temp-slider" type="range" min="${min}" max="${max}" step="0.5" value="${target}" data-climate-temp="${this._esc(id)}"><div class="climate-actions"><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="-0.5">−</button><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="0.5">+</button>${modes.length ? this._choiceControl(`climate:${id}`, "Klimamodus", state.state, modes.map(mode=>({value:mode,label:mode})), "Modus auswählen …") : ""}<button class="quick-action" data-climate-off="${this._esc(id)}">Aus</button></div></article>`;
+      const boundedTarget = Math.max(min, Math.min(max, Number.isFinite(target) ? target : 20));
+      const ratio = Math.max(0, Math.min(1, (boundedTarget - min) / Math.max(0.1, max - min)));
+      return `<article class="popup-device climate-control" data-entity="${this._esc(id)}"><div class="popup-device-top"><span class="popup-device-icon">${this._icon("mdi:thermostat",25)}</span><span class="popup-pill">${this._esc(attrs.hvac_action || state.state || "—")}</span></div><strong>${this._esc(this._friendly(e))}</strong><div class="climate-dial-row"><div class="climate-dial" role="slider" tabindex="0" aria-label="Solltemperatur" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${boundedTarget}" data-climate-temp="${this._esc(id)}" data-min="${min}" data-max="${max}" data-value="${boundedTarget}" style="--dial-progress:${(ratio * 75).toFixed(2)}%"><span class="climate-dial-inner"><small>Solltemperatur</small><b data-temp-value="${this._esc(id)}">${boundedTarget.toLocaleString("de-DE",{maximumFractionDigits:1})}${this._esc(unit)}</b></span></div><div class="climate-current"><small>Raumtemperatur</small><strong>${current == null ? "–" : `${this._esc(current)}${this._esc(unit)}`}</strong><span>${this._esc(attrs.hvac_action || state.state || "Bereit")}</span></div></div><div class="climate-actions"><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="-0.5" aria-label="Solltemperatur senken">−</button><button class="detail-action" data-climate-adjust="${this._esc(id)}" data-delta="0.5" aria-label="Solltemperatur erhöhen">+</button>${modes.length ? this._choiceControl(`climate:${id}`, "Klimamodus", state.state, modes.map(mode=>({value:mode,label:mode})), "Modus auswählen …") : ""}<button class="quick-action" data-climate-off="${this._esc(id)}">Aus</button></div></article>`;
     }
     const on = state.state === "on";
     const disabled = this._isToggleDisabled(id);
@@ -1494,6 +1498,19 @@ class SmartHomeProCard extends HTMLElement {
     return parts.join("");
   }
 
+  _setClimateDialValue(dial, rawValue) {
+    const min = Number(dial.dataset.min), max = Number(dial.dataset.max);
+    const value = Math.max(min, Math.min(max, Math.round(Number(rawValue) * 2) / 2));
+    const ratio = Math.max(0, Math.min(1, (value - min) / Math.max(0.1, max - min)));
+    dial.dataset.value = String(value);
+    dial.style.setProperty("--dial-progress", `${(ratio * 75).toFixed(2)}%`);
+    dial.setAttribute("aria-valuenow", String(value));
+    const id = dial.dataset.climateTemp;
+    const unit = this._hass?.states?.[id]?.attributes?.temperature_unit || "°C";
+    const label = this.shadowRoot.querySelector(`[data-temp-value="${CSS.escape(id)}"]`);
+    if (label) label.textContent = `${value.toLocaleString("de-DE", { maximumFractionDigits: 1 })}${unit}`;
+  }
+
   _roomDeviceGroups(entities) {
     const groups = new Map();
     for (const entity of entities) {
@@ -1541,6 +1558,7 @@ class SmartHomeProCard extends HTMLElement {
     const climateValues = (entities || [])
       .filter(entity => entity.entity_id.startsWith("climate."))
       .map(entity => ({
+        entityId: entity.entity_id,
         value: Number(entity.stateObj?.attributes?.current_temperature),
         unit: entity.stateObj?.attributes?.temperature_unit || "°C",
       }))
@@ -1551,6 +1569,7 @@ class SmartHomeProCard extends HTMLElement {
       .filter(entity => entity.entity_id.startsWith("sensor.") &&
         entity.stateObj?.attributes?.device_class === "temperature")
       .map(entity => ({
+        entityId: entity.entity_id,
         value: Number(entity.stateObj?.state),
         unit: entity.stateObj?.attributes?.unit_of_measurement || "°C",
       }))
@@ -1559,14 +1578,20 @@ class SmartHomeProCard extends HTMLElement {
 
     // Falls mehrere Temperatursensoren im Raum vorhanden sind, den Mittelwert anzeigen.
     const average = sensorValues.reduce((sum, item) => sum + item.value, 0) / sensorValues.length;
-    return { value: average, unit: sensorValues[0].unit };
+    return { value: average, unit: sensorValues[0].unit, entityId: sensorValues[0].entityId };
   }
 
   _roomTemperatureBadgeMarkup(entities) {
     const temperature = this._roomCurrentTemperature(entities);
     if (!temperature) return "";
     const unit = String(temperature.unit || "°C").slice(0, 8);
-    return `<span class="area-temperature-badge" data-room-temperature>${this._icon("mdi:thermometer",13)}<span>${temperature.value.toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})}${this._esc(unit)}</span></span>`;
+    return `<span class="area-temperature-badge" data-room-temperature data-room-badge-entity="${this._esc(temperature.entityId || "")}" role="button" tabindex="0" title="Temperaturdetails öffnen">${this._icon("mdi:thermometer",13)}<span>${temperature.value.toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})}${this._esc(unit)}</span></span>`;
+  }
+
+  _roomDailyRepresentativeEntity(entities) {
+    const energy = (entities || []).find(entity => this._isEnergyEntity(entity));
+    const power = (entities || []).find(entity => this._isPowerEntity(entity));
+    return energy?.entity_id || power?.entity_id || "";
   }
 
   _overviewView(areas, all, unassigned) {
@@ -1580,7 +1605,9 @@ class SmartHomeProCard extends HTMLElement {
       const dailyText=this._roomDailyConsumptionText(es);
       const dailyValue=Number(String(dailyText).replace(/\./g,"").replace(",",".").match(/-?\d+(?:\.\d+)?/)?.[0]);
       const contactIndicator=contacts.openCount?`<span class="area-device-indicator room-contact-indicator is-open" data-room-status-icon="contact" title="${this._esc(contacts.label)}" aria-label="${this._esc(contacts.label)}"><span class="entity-icon">${this._icon(contacts.icon,20)}</span></span>`:"";
-      return `<button class="area-card" draggable="true" data-area-card="${this._esc(a.area_id)}" data-room-popup="${this._esc(a.area_id)}"><div class="area-card-content"><div class="area-device-icons">${lightOn?`<span class="area-device-indicator is-on" data-room-status-icon="light"><span class="entity-icon">${this._icon("mdi:lightbulb-on",20)}</span></span>`:""}${switchOn?`<span class="area-device-indicator is-on" data-room-status-icon="switch"><span class="entity-icon">${this._icon("mdi:power",20)}</span></span>`:""}${contactIndicator}</div><div class="area-heading"><div class="area-icon">${this._icon(a.icon || "mdi:door",23)}</div><div class="area-title">${this._esc(this._roomWidgetTitle(a))}</div></div><div class="area-energy">${roomP>0?`<span data-room-power>${this._icon("mdi:flash",13)} ${roomP.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span>`:""}${dailyValue>0?`<span data-room-daily-badge>${this._icon("mdi:counter",13)} <span data-room-daily-consumption="${this._esc(a.area_id)}">${dailyText}</span></span>`:""}</div>${this._roomTemperatureBadgeMarkup(es)}</div></button>`;
+      const powerEntityId=es.find(entity=>this._isPowerEntity(entity))?.entity_id || "";
+      const dailyEntityId=this._roomDailyRepresentativeEntity(es);
+      return `<button class="area-card" draggable="true" data-area-card="${this._esc(a.area_id)}" data-room-popup="${this._esc(a.area_id)}"><div class="area-card-content"><div class="area-device-icons">${lightOn?`<span class="area-device-indicator is-on" data-room-status-icon="light"><span class="entity-icon">${this._icon("mdi:lightbulb-on",20)}</span></span>`:""}${switchOn?`<span class="area-device-indicator is-on" data-room-status-icon="switch"><span class="entity-icon">${this._icon("mdi:power",20)}</span></span>`:""}${contactIndicator}</div><div class="area-heading"><div class="area-icon">${this._icon(a.icon || "mdi:door",23)}</div><div class="area-title">${this._esc(this._roomWidgetTitle(a))}</div></div><div class="area-energy">${roomP>0?`<span data-room-power data-room-badge-entity="${this._esc(powerEntityId)}" role="button" tabindex="0" title="Leistungsdetails öffnen">${this._icon("mdi:flash",13)} <span>${roomP.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span></span>`:""}${dailyValue>0?`<span data-room-daily-badge data-room-badge-entity="${this._esc(dailyEntityId)}" role="button" tabindex="0" title="Verbrauchsdetails öffnen">${this._icon("mdi:counter",13)} <span data-room-daily-consumption="${this._esc(a.area_id)}">${dailyText}</span></span>`:""}</div>${this._roomTemperatureBadgeMarkup(es)}</div></button>`;
     }).join("");
     const visibleLights = all.filter(e => this._categoryFor(e) === "light");
     const visibleSwitches = all.filter(e => this._categoryFor(e) === "switch");
@@ -1861,6 +1888,10 @@ class SmartHomeProCard extends HTMLElement {
         }
         const valueNode = badge.querySelector("[data-room-daily-consumption]");
         if (valueNode) { valueNode.dataset.roomDailyConsumption = areaId; valueNode.textContent = text; }
+        badge.dataset.roomBadgeEntity = this._roomDailyRepresentativeEntity(this._areaEntities(areaId));
+        badge.setAttribute("role", "button");
+        badge.setAttribute("tabindex", "0");
+        badge.title = "Verbrauchsdetails öffnen";
       } else if (badge) badge.remove();
     });
   }
@@ -2673,6 +2704,20 @@ class SmartHomeProCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-vehicle-remove]").forEach(el=>el.addEventListener("click",()=>{this._vehicleDeviceIds.delete(el.dataset.vehicleRemove);this._writePersistentValue(this._vehicleStorageKey,JSON.stringify([...this._vehicleDeviceIds]));this._render();}));
     this.shadowRoot.querySelectorAll("[data-close-header]").forEach(el=>el.addEventListener("click",()=>{this._headerPopup=null;this._render();}));
     this.shadowRoot.querySelectorAll("[data-room-popup]").forEach(el => el.addEventListener("click", () => { this._activeRoomPopup = el.dataset.roomPopup; this._editingRoomWidgetOrder = false; this._render(); }));
+    const areaGrid = this.shadowRoot.querySelector(".area-grid");
+    const openRoomBadgeEntity = event => {
+      const el = event.target.closest?.("[data-room-badge-entity]");
+      if (!el || !areaGrid?.contains(el)) return;
+      const openEntity = () => {
+        event.preventDefault();
+        event.stopPropagation();
+        const entityId = el.dataset.roomBadgeEntity;
+        if (entityId) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }));
+      };
+      if (event.type === "click" || event.key === "Enter" || event.key === " ") openEntity();
+    };
+    areaGrid?.addEventListener("click", openRoomBadgeEntity, true);
+    areaGrid?.addEventListener("keydown", openRoomBadgeEntity, true);
     this.shadowRoot.querySelectorAll("[data-overview-popup]").forEach(el => el.addEventListener("click", () => { this._activeOverviewPopup=el.dataset.overviewPopup; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-close-overview]").forEach(el => el.addEventListener("click", () => { this._activeOverviewPopup=null; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-toggle-overview-device-list]").forEach(el => el.addEventListener("click", () => {
@@ -2859,12 +2904,30 @@ class SmartHomeProCard extends HTMLElement {
       if (!entityId) return;
       this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }));
     }));
-    this.shadowRoot.querySelectorAll("[data-climate-temp]").forEach(el => el.addEventListener("change", async () => {
-      const id=el.dataset.climateTemp, value=Number(el.value); const label=this.shadowRoot.querySelector(`[data-temp-value="${CSS.escape(id)}"]`); if(label) label.textContent=`${value}°`;
-      try { await this._callAllowedService("climate","set_temperature",{entity_id:id,temperature:value}); } catch(err){ this._logHomeAssistant("error", `Temperatur für ${id} konnte nicht gesetzt werden`, err); }
-    }));
+    this.shadowRoot.querySelectorAll("[data-climate-temp]").forEach(el => {
+      const updateFromPointer = event => {
+        const rect = el.getBoundingClientRect(), x = event.clientX - rect.left - rect.width / 2, y = event.clientY - rect.top - rect.height / 2;
+        let angle = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+        let progress = Math.max(0, Math.min(1, ((angle - 135 + 360) % 360) / 270));
+        if (angle > 45 && angle < 135) progress = angle < 90 ? 1 : 0;
+        const min = Number(el.dataset.min), max = Number(el.dataset.max), step = 0.5;
+        const value = Math.max(min, Math.min(max, Math.round((min + progress * (max - min)) / step) * step));
+        this._setClimateDialValue(el, value);
+      };
+      el.addEventListener("pointerdown", event => { event.preventDefault(); el.setPointerCapture?.(event.pointerId); updateFromPointer(event); });
+      el.addEventListener("pointermove", event => { if (el.hasPointerCapture?.(event.pointerId)) updateFromPointer(event); });
+      el.addEventListener("pointerup", event => { if (el.hasPointerCapture?.(event.pointerId)) { updateFromPointer(event); el.releasePointerCapture?.(event.pointerId); el.dispatchEvent(new Event("change", { bubbles: true })); } });
+      el.addEventListener("keydown", event => {
+        const delta = event.key === "ArrowUp" || event.key === "ArrowRight" ? 0.5 : event.key === "ArrowDown" || event.key === "ArrowLeft" ? -0.5 : 0;
+        if (!delta) return; event.preventDefault(); this._setClimateDialValue(el, Number(el.dataset.value) + delta); el.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      el.addEventListener("change", async () => {
+        const id=el.dataset.climateTemp, value=Number(el.dataset.value);
+        try { await this._callAllowedService("climate","set_temperature",{entity_id:id,temperature:value}); } catch(err){ this._logHomeAssistant("error", `Temperatur für ${id} konnte nicht gesetzt werden`, err); }
+      });
+    });
     this.shadowRoot.querySelectorAll("[data-climate-adjust]").forEach(el => el.addEventListener("click", () => {
-      const id=el.dataset.climateAdjust, current=Number(this._hass.states[id]?.attributes?.temperature ?? 20), slider=this.shadowRoot.querySelector(`[data-climate-temp="${CSS.escape(id)}"]`); if(slider){slider.value=String(Math.max(Number(slider.min),Math.min(Number(slider.max),current+Number(el.dataset.delta))));slider.dispatchEvent(new Event("change",{bubbles:true}));}
+      const id=el.dataset.climateAdjust, dial=this.shadowRoot.querySelector(`[data-climate-temp="${CSS.escape(id)}"]`); if(dial){this._setClimateDialValue(dial,Number(dial.dataset.value)+Number(el.dataset.delta));dial.dispatchEvent(new Event("change",{bubbles:true}));}
     }));
     this.shadowRoot.querySelectorAll("[data-climate-off]").forEach(el => el.addEventListener("click", async () => { const entityId=el.dataset.climateOff; try { await this._callAllowedService("climate","set_hvac_mode",{entity_id:entityId,hvac_mode:"off"}); } catch(err){ this._logHomeAssistant("error", `Klimagerät ${entityId} konnte nicht ausgeschaltet werden`, err); } }));
     this.shadowRoot.querySelectorAll("[data-toggle]").forEach(el => el.addEventListener("click", async () => {
@@ -3001,9 +3064,14 @@ class SmartHomeProCard extends HTMLElement {
         if (!powerBadge) {
           powerBadge = document.createElement("span");
           powerBadge.dataset.roomPower = "";
+          powerBadge.dataset.roomBadgeEntity = "";
+          powerBadge.setAttribute("role", "button");
+          powerBadge.setAttribute("tabindex", "0");
           powerBadge.innerHTML = '<ha-icon icon="mdi:flash"></ha-icon> <span></span>';
           card.querySelector(".area-energy")?.prepend(powerBadge);
         }
+        powerBadge.dataset.roomBadgeEntity = roomEntities.find(entity => this._isPowerEntity(entity))?.entity_id || "";
+        powerBadge.title = "Leistungsdetails öffnen";
         const powerValue = powerBadge.querySelector("span");
         if (powerValue) powerValue.textContent = `${currentPower.toLocaleString("de-DE", { maximumFractionDigits: 0 })} W`;
       } else if (powerBadge) powerBadge.remove();
@@ -3032,10 +3100,15 @@ class SmartHomeProCard extends HTMLElement {
         temperatureBadge = document.createElement("span");
         temperatureBadge.className = "area-temperature-badge";
         temperatureBadge.dataset.roomTemperature = "";
+        temperatureBadge.dataset.roomBadgeEntity = "";
+        temperatureBadge.setAttribute("role", "button");
+        temperatureBadge.setAttribute("tabindex", "0");
         temperatureBadge.innerHTML = '<ha-icon icon="mdi:thermometer"></ha-icon><span></span>';
         card.querySelector(".area-card-content")?.appendChild(temperatureBadge);
       }
       if (temperatureBadge) {
+        temperatureBadge.dataset.roomBadgeEntity = temperature?.entityId || "";
+        temperatureBadge.title = "Temperaturdetails öffnen";
         temperatureBadge.hidden = !temperature || temperature.value <= 0;
         if (temperature && temperature.value > 0) {
           const value = temperatureBadge.querySelector("span");
@@ -3713,12 +3786,42 @@ class SmartHomeProCard extends HTMLElement {
       .app .area-grid .area-card:before{content:"";position:absolute;inset:0 12% auto;height:2px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,transparent,rgba(111,216,233,.55),transparent);pointer-events:none}
       .app .area-grid .area-card:hover{transform:translateY(-2px);border-color:rgba(137,222,238,.4)!important;box-shadow:0 16px 30px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.1)!important}
       .app .area-card .area-icon{color:#a9e7ee!important;filter:drop-shadow(0 2px 6px rgba(72,187,207,.18))}
+      .app .area-card .area-icon{border:0!important;background:transparent!important;box-shadow:none!important}
       .app .area-card .area-title{font-size:18px!important;font-weight:720!important;letter-spacing:-.015em;color:#f2f8fb!important;text-shadow:0 2px 10px rgba(0,0,0,.28)!important}
       .app .area-card .area-temperature-badge{padding:4px 7px!important;border-radius:9px!important;background:rgba(4,12,21,.36)!important;color:#f2f6f7!important;font-size:11px!important;font-weight:650!important;font-variant-numeric:tabular-nums;backdrop-filter:blur(8px)!important}
       .app .area-card .area-temperature-badge ha-icon{color:#ffd36b!important;filter:drop-shadow(0 0 5px rgba(255,211,107,.28))}
       .app .area-card .area-device-indicator.is-on .entity-icon{color:#ffd36b!important;filter:drop-shadow(0 0 8px rgba(255,211,107,.72))}
       .app .area-card .area-energy>span{padding:5px 8px!important;border:1px solid rgba(184,216,229,.13)!important;border-radius:10px!important;background:rgba(3,10,18,.34)!important;color:rgba(238,246,250,.88)!important;box-shadow:inset 0 1px rgba(255,255,255,.04)!important;backdrop-filter:blur(8px)!important;font-size:11px!important;font-weight:620!important;font-variant-numeric:tabular-nums}
       .app .area-card .area-energy>span ha-icon{color:#9edce7!important}
+      .app .climate-control{display:flex;flex-direction:column;gap:12px;padding:18px!important;border:1px solid rgba(164,211,228,.2)!important;border-radius:20px!important;background:linear-gradient(145deg,rgba(27,48,66,.66),rgba(8,18,31,.78))!important;box-shadow:0 12px 28px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.07)!important;backdrop-filter:blur(14px) saturate(120%)}
+      .app .climate-control>.popup-device-top{margin:0!important;color:#a9e7ee}
+      .app .climate-control>strong{font-size:15px!important;font-weight:700!important;color:#f2f8fb}
+      .app .climate-control .popup-pill{border:1px solid rgba(164,211,228,.14);background:rgba(255,255,255,.055);color:rgba(238,246,250,.72)}
+      .app .climate-dial-row{display:flex;align-items:center;justify-content:center;gap:22px;padding:8px 0 2px}
+      .app .climate-dial{position:relative;display:grid;place-items:center;flex:none;width:190px;aspect-ratio:1;border-radius:50%;background:conic-gradient(from 135deg,#efbd62 0 var(--dial-progress),rgba(196,218,231,.14) var(--dial-progress) 75%,transparent 75% 100%);box-shadow:0 0 28px rgba(239,189,98,.1);cursor:grab;touch-action:none;user-select:none;outline:none}
+      .app .climate-dial:before{content:"";position:absolute;inset:7px;border-radius:50%;background:radial-gradient(circle at 35% 20%,rgba(35,59,77,.96),rgba(7,16,28,.98) 72%);box-shadow:inset 0 2px 8px rgba(255,255,255,.07),0 5px 16px rgba(0,0,0,.22)}
+      .app .climate-dial:after{content:"";position:absolute;top:8%;left:50%;width:7px;height:7px;border-radius:50%;background:#ffe0a0;box-shadow:0 0 9px rgba(255,205,111,.75);transform:translateX(-50%);pointer-events:none}
+      .app .climate-dial:hover{filter:brightness(1.08)}.app .climate-dial:active{cursor:grabbing}.app .climate-dial:focus-visible{box-shadow:0 0 0 3px rgba(128,220,236,.42),0 0 28px rgba(239,189,98,.12)}
+      .app .climate-dial-inner{position:relative;z-index:1;display:grid;justify-items:center;gap:5px;pointer-events:none}
+      .app .climate-dial-inner small,.app .climate-current small{margin:0!important;color:rgba(225,237,244,.64)!important;font-size:10px!important;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+      .app .climate-dial-inner b{color:#fff5df;font-size:31px;line-height:1;font-weight:720;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+      .app .climate-current{display:grid;gap:7px;min-width:105px;align-content:center}
+      .app .climate-current strong{color:#edf7fa;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+      .app .climate-current>span{width:max-content;max-width:145px;padding:5px 8px;border:1px solid rgba(164,211,228,.12);border-radius:8px;background:rgba(255,255,255,.045);color:rgba(235,243,250,.72);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .app .climate-control .climate-actions{display:flex;align-items:center;gap:7px;margin:2px 0 0}
+      .app .climate-control .climate-actions .detail-action{flex:none;min-width:34px;min-height:34px;border:1px solid rgba(164,211,228,.18);border-radius:10px;background:rgba(255,255,255,.06);color:#eaf5f8;font-size:17px}
+      .app .climate-control .climate-actions .choice-control{flex:1 1 120px;min-width:100px}
+      .app .climate-control .climate-actions .choice-trigger{padding:8px 9px;border-color:rgba(164,211,228,.14);background:rgba(255,255,255,.05)}
+      .app .climate-control .climate-actions .quick-action{flex:none;padding:8px 11px}
+      @media(max-width:520px){.app .climate-dial-row{gap:14px}.app .climate-dial{width:min(52vw,176px)}.app .climate-current{min-width:82px}.app .climate-current strong{font-size:19px}.app .climate-dial-inner b{font-size:28px}.app .climate-control .climate-actions{flex-wrap:wrap}.app .climate-control .climate-actions .choice-control{flex:1 1 100%}}
+      .app .overview-mini,.app .energy-added-device{position:relative!important;isolation:isolate;overflow:hidden;border:1px solid rgba(164,211,228,.2)!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(27,48,66,.5),rgba(8,18,31,.6))!important;box-shadow:0 10px 24px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.07)!important;backdrop-filter:blur(14px) saturate(120%);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+      .app .overview-mini:before,.app .energy-added-device:before{display:block!important;content:"";position:absolute;inset:0 12% auto;height:2px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,transparent,rgba(111,216,233,.55),transparent);pointer-events:none}
+      .app .overview-mini:hover,.app .energy-added-device:hover{transform:translateY(-2px);border-color:rgba(137,222,238,.4)!important;box-shadow:0 14px 28px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.1)!important}
+      .app .overview-mini.is-warning{border-color:rgba(248,113,113,.58)!important}
+      .app .energy-added-device{border-radius:16px!important}
+      .app .energy-added-device .energy-added-icon{border-color:rgba(145,215,230,.16)!important;background:rgba(115,192,209,.08)!important;color:#a9e7ee!important}
+      .app .energy-added-device .energy-added-values>b{color:#f2f8fb!important;font-weight:720!important;font-variant-numeric:tabular-nums}
+      .app .energy-added-device .energy-daily-badge{border-color:rgba(184,216,229,.13)!important;background:rgba(3,10,18,.34)!important;color:rgba(238,246,250,.78)!important}
     `;
   }
 
