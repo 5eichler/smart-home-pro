@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.51";
+const CARD_VERSION = "3.0.52";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1238,31 +1238,37 @@ class SmartHomeProCard extends HTMLElement {
     const area = this._areas.find(a => a.area_id === areaId);
     const allEntities = this._areaEntities(areaId, { includeHidden: true });
     const entities = allEntities.filter(e => !this._isHidden(e));
-    const controllable = entities.filter(e => ["light","switch","input_boolean","climate"].includes(e.entity_id.split(".")[0]));
-    const cameras = entities.filter(e => e.entity_id.startsWith("camera."));
-    const contacts=entities.filter(e=>e.entity_id.startsWith("binary_sensor.") && ["door","window","opening"].includes(e.stateObj?.attributes?.device_class));
-    const switchPower=entities.filter(e=>this._isPowerEntity(e) && /switch|schalter|steckdose|light|licht/i.test(e.entity_id+" "+this._friendly(e)));
-    const switchEnergy=entities.filter(e=>this._isEnergyEntity(e) && /switch|schalter|steckdose|light|licht/i.test(e.entity_id+" "+this._friendly(e)));
+    const domain = e => (e.entity_id || "").split(".")[0];
+    const cameras = entities.filter(e => domain(e) === "camera");
+    const climates = entities.filter(e => ["climate", "humidifier", "fan"].includes(domain(e)));
+    const lights = entities.filter(e => domain(e) === "light");
+    const switches = entities.filter(e => ["switch", "input_boolean"].includes(domain(e)));
+    const contacts = entities.filter(e => e.entity_id.startsWith("binary_sensor.") && ["door", "window", "opening"].includes(e.stateObj?.attributes?.device_class));
     const widgets = [];
-    if (controllable.length) widgets.push({
-      id: "controls",
-      title: "Steuerung",
-      content: `<div class="popup-device-grid">${controllable.map(e => this._popupControl(e)).join("")}</div>`,
-    });
     if (cameras.length) widgets.push({
       id: "cameras",
-      title: "Kameras",
+      title: "Kamera",
       content: `<div class="room-camera-grid">${cameras.map(camera => this._roomCameraCard(camera)).join("")}</div>`,
+    });
+    if (climates.length) widgets.push({
+      id: "climate",
+      title: "Heizung",
+      content: `<div class="popup-device-grid">${climates.map(e => this._popupControl(e)).join("")}</div>`,
+    });
+    if (lights.length) widgets.push({
+      id: "lights",
+      title: "Licht",
+      content: `<div class="popup-device-grid">${lights.map(e => this._popupControl(e)).join("")}</div>`,
+    });
+    if (switches.length) widgets.push({
+      id: "switches",
+      title: "Schalter",
+      content: `<div class="popup-device-grid">${switches.map(e => this._popupControl(e)).join("")}</div>`,
     });
     if (contacts.length) widgets.push({
       id: "contacts",
       title: "Fenster und Türen",
       content: `<div class="contact-device-grid">${contacts.map(e=>this._contactDeviceCard(e)).join("")}</div>`,
-    });
-    if (switchPower.length || switchEnergy.length) widgets.push({
-      id: "energy",
-      title: "Schalter – Leistung und Energie",
-      content: this._roomEnergySummary([...switchPower,...switchEnergy]),
     });
     if (allEntities.length) {
       const expanded = this._expandedRoomDeviceLists.has(areaId);
@@ -1274,7 +1280,9 @@ class SmartHomeProCard extends HTMLElement {
         content: allDeviceRows,
       });
     }
-    const orderedWidgets = this._orderedRoomPopupWidgets(areaId, widgets);
+    // Die Reihenfolge ist bewusst fest vorgegeben: Kamera, Heizung, Licht, Schalter.
+    // Gespeicherte ältere Widget-Reihenfolgen werden nicht mehr angewendet.
+    const orderedWidgets = widgets;
     const widgetMarkup = orderedWidgets.map((widget,index) => this._roomPopupWidgetMarkup(areaId, widget, index, orderedWidgets.length)).join("");
     const editButton = orderedWidgets.length > 1 ? `<button type="button" class="room-widget-order-toggle ${this._editingRoomWidgetOrder ? "active" : ""}" data-room-widget-edit aria-label="${this._editingRoomWidgetOrder ? "Anordnung abschließen" : "Reihenfolge der Raum-Widgets anpassen"}" aria-pressed="${this._editingRoomWidgetOrder}">${this._icon(this._editingRoomWidgetOrder ? "mdi:check" : "mdi:sort-variant",17)}<span>${this._editingRoomWidgetOrder ? "Fertig" : "Anordnen"}</span></button>` : "";
     return `<div class="room-modal-backdrop"><section class="room-modal" data-room-area="${this._esc(areaId)}" role="dialog" aria-modal="true">
@@ -1485,14 +1493,20 @@ class SmartHomeProCard extends HTMLElement {
     const visibleIds = new Set(filteredEntities.map(entity => entity.entity_id));
     const entities = allEntities.filter(entity => this._category === "all" || visibleIds.has(entity.entity_id));
     if (!entities.length) return `<div class="empty">In dieser Kategorie wurden keine Geräte gefunden.</div>`;
-    const controllable = entities.filter(entity => ["light", "switch", "input_boolean", "climate"].includes(entity.entity_id.split(".")[0]));
-    const cameras = entities.filter(entity => entity.entity_id.startsWith("camera."));
+    const domain = entity => (entity.entity_id || "").split(".")[0];
+    const cameras = entities.filter(entity => domain(entity) === "camera");
+    const climates = entities.filter(entity => ["climate", "humidifier", "fan"].includes(domain(entity)));
+    const lights = entities.filter(entity => domain(entity) === "light");
+    const switches = entities.filter(entity => ["switch", "input_boolean"].includes(domain(entity)));
     const contacts = entities.filter(entity => this._isContactEntity(entity));
-    const grouped = this._roomDeviceGroups(entities.filter(entity => !controllable.includes(entity) && !cameras.includes(entity) && !contacts.includes(entity)));
+    const excluded = new Set([...cameras, ...climates, ...lights, ...switches, ...contacts].map(entity => entity.entity_id));
+    const grouped = this._roomDeviceGroups(entities.filter(entity => !excluded.has(entity.entity_id)));
     const section = (title, icon, count, content) => `<section class="room-section"><div class="room-section-head"><div class="room-section-icon">${this._icon(icon,22)}</div><div><h3>${title}</h3><small>${count} ${count === 1 ? "Gerät" : "Geräte"}</small></div></div>${content}</section>`;
     const parts = [];
-    if (controllable.length) parts.push(section("Steuerung", "mdi:gesture-tap-button", this._roomDeviceGroups(controllable).length, `<div class="popup-device-grid">${controllable.map(entity => this._popupControl(entity)).join("")}</div>`));
-    if (cameras.length) parts.push(section("Kameras", "mdi:camera", cameras.length, `<div class="room-camera-grid">${cameras.map(camera => this._roomCameraCard(camera)).join("")}</div>`));
+    if (cameras.length) parts.push(section("Kamera", "mdi:camera", cameras.length, `<div class="room-camera-grid">${cameras.map(camera => this._roomCameraCard(camera)).join("")}</div>`));
+    if (climates.length) parts.push(section("Heizung", "mdi:thermostat", climates.length, `<div class="popup-device-grid">${climates.map(entity => this._popupControl(entity)).join("")}</div>`));
+    if (lights.length) parts.push(section("Licht", "mdi:lightbulb", lights.length, `<div class="popup-device-grid">${lights.map(entity => this._popupControl(entity)).join("")}</div>`));
+    if (switches.length) parts.push(section("Schalter", "mdi:power", switches.length, `<div class="popup-device-grid">${switches.map(entity => this._popupControl(entity)).join("")}</div>`));
     if (contacts.length) parts.push(section("Fenster und Türen", "mdi:door", contacts.length, `<div class="contact-device-grid">${contacts.map(entity => this._contactDeviceCard(entity)).join("")}</div>`));
     if (grouped.length) parts.push(section("Weitere Geräte", "mdi:devices", grouped.length, `<div class="entity-grid room-device-grid">${grouped.map(group => this._roomDeviceCard(group)).join("")}</div>`));
     return parts.join("");
@@ -3890,6 +3904,24 @@ class SmartHomeProCard extends HTMLElement {
 
       /* Raumkachel: Leistungs-Badge ohne Rahmen und Hintergrund */
       .app .area-card .area-energy>span[data-room-power]{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+      /* Raumkacheln: Rahmen und blau-schwarzer Glas-Hintergrund wie die Heizungskachel,
+         mit erhöhter Transparenz, damit der Dashboard-Hintergrund sichtbar bleibt. */
+      .app .area-grid .area-card{
+        border:1px solid rgba(107,218,237,.38)!important;
+        border-radius:12px!important;
+        background:linear-gradient(125deg,rgba(26,79,98,.30),rgba(10,25,40,.46))!important;
+        background-color:rgba(10,25,40,.28)!important;
+        box-shadow:inset 3px 0 rgba(77,215,237,.62),0 8px 20px rgba(0,0,0,.18)!important;
+        backdrop-filter:blur(9px) saturate(125%);
+        -webkit-backdrop-filter:blur(9px) saturate(125%);
+      }
+      .app .area-grid .area-card:hover{
+        border-color:rgba(107,218,237,.58)!important;
+        background:linear-gradient(125deg,rgba(26,79,98,.38),rgba(10,25,40,.54))!important;
+        box-shadow:inset 3px 0 rgba(77,215,237,.82),0 12px 24px rgba(0,0,0,.24),0 0 16px rgba(77,215,237,.08)!important;
+      }
+      .app .area-grid .area-card .area-heading{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     `;
   }
 
