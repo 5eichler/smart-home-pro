@@ -4320,6 +4320,7 @@ class SmartHomeProCard extends HTMLElement {
       }
 
       /* 3.0.71: Raum-Icons ohne eigene Fläche. Die Positionierung bleibt unverändert. */
+      .app .area-grid .area-card .area-icon{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
       .app .area-grid .area-card .area-icon{
         border:0!important;
         border-radius:0!important;
