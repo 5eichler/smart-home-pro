@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.75";
+const CARD_VERSION = "3.0.76";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1870,46 +1870,30 @@ class SmartHomeProCard extends HTMLElement {
   }
 
   _roomDailyConsumptionText(entities) {
-    const groups = new Map();
-    for (const entity of entities) {
-      const key = entity.device_id ? `device:${entity.device_id}` : `entity:${entity.entity_id}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(entity);
-    }
+    // Tages-Energie ausschließlich aus den Energie-Sensoren des Raums bilden.
+    // Leistungssensoren werden hier bewusst nicht integriert oder als Ersatz verwendet.
+    const energyEntities = (entities || []).filter(entity => !this._isHidden(entity) && this._isEnergyEntity(entity));
+    if (!energyEntities.length) return "– kWh";
+
     const energyStats = this._roomDailyEnergyStatisticsKey
       ? this._roomDailyEnergyStatsCache.get(this._roomDailyEnergyStatisticsKey)
       : null;
-    const powerStats = this._roomDailyPowerStatisticsKey
-      ? this._energySummaryStatsCache.get(this._roomDailyPowerStatisticsKey)
-      : null;
+    if (!energyStats) {
+      return this._roomDailyEnergyStatisticsKey && this._roomDailyEnergyStatsLoading.has(this._roomDailyEnergyStatisticsKey)
+        ? "Lade …"
+        : "Keine Statistik";
+    }
+
     let totalWh = 0;
     let hasData = false;
-    for (const deviceEntities of groups.values()) {
-      let hasDeviceEnergy = false;
-      for (const entity of deviceEntities.filter(item => this._isEnergyEntity(item))) {
-        const value = energyStats?.values.get(entity.entity_id);
-        if (value === undefined) continue;
-        totalWh += value;
-        hasData = true;
-        hasDeviceEnergy = true;
-      }
-      if (hasDeviceEnergy) continue;
-      for (const entity of deviceEntities.filter(item => this._isPowerEntity(item))) {
-        const value = powerStats?.values.get(entity.entity_id);
-        if (!value) continue;
-        totalWh += value.positiveWh + value.negativeWh;
-        hasData = true;
-      }
+    for (const entity of energyEntities) {
+      const value = energyStats.values.get(entity.entity_id);
+      if (!Number.isFinite(value)) continue;
+      totalWh += value;
+      hasData = true;
     }
     if (hasData) return `${(totalWh / 1000).toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
-
-    const energyEntities = entities.filter(entity => this._isEnergyEntity(entity));
-    const powerEntities = entities.filter(entity => this._isPowerEntity(entity));
-    const loading = (energyEntities.length && this._roomDailyEnergyStatisticsKey && this._roomDailyEnergyStatsLoading.has(this._roomDailyEnergyStatisticsKey)) ||
-      (powerEntities.length && this._roomDailyPowerStatisticsKey && this._energySummaryStatsLoading.has(this._roomDailyPowerStatisticsKey));
-    if (loading) return "Lade …";
-    if (!energyEntities.length && !powerEntities.length) return "– kWh";
-    return "Keine Statistik";
+    return this._roomDailyEnergyStatsLoading.has(this._roomDailyEnergyStatisticsKey) ? "Lade …" : "Keine Statistik";
   }
 
   _updateRoomDailyConsumptionValues() {
@@ -3853,7 +3837,6 @@ class SmartHomeProCard extends HTMLElement {
       .app .climate-dial-row{display:flex;align-items:center;justify-content:center;gap:22px;padding:8px 0 2px}
       .app .climate-dial{position:relative;display:grid;place-items:center;flex:none;width:190px;aspect-ratio:1;border-radius:50%;background:conic-gradient(from 225deg,#efbd62 0 var(--dial-progress),rgba(196,218,231,.14) var(--dial-progress) 75%,transparent 75% 100%);box-shadow:0 0 28px rgba(239,189,98,.1);cursor:grab;touch-action:none;user-select:none;outline:none}
       .app .climate-dial:before{content:"";position:absolute;inset:7px;border-radius:50%;background:radial-gradient(circle at 35% 20%,rgba(35,59,77,.96),rgba(7,16,28,.98) 72%);box-shadow:inset 0 2px 8px rgba(255,255,255,.07),0 5px 16px rgba(0,0,0,.22)}
-      .app .climate-dial:after{content:"";position:absolute;top:var(--dial-dot-y,20.3%);left:var(--dial-dot-x,79.7%);width:7px;height:7px;border-radius:50%;background:#ffe0a0;box-shadow:0 0 9px rgba(255,205,111,.75);transform:translate(-50%,-50%);pointer-events:none}
       .app .climate-dial:hover{filter:brightness(1.08)}.app .climate-dial:active{cursor:grabbing}.app .climate-dial:focus-visible{box-shadow:0 0 0 3px rgba(128,220,236,.42),0 0 28px rgba(239,189,98,.12)}
       .app .climate-dial-inner{position:relative;z-index:1;display:grid;justify-items:center;gap:5px;pointer-events:none}
       .app .climate-dial-inner small,.app .climate-current small{margin:0!important;color:rgba(225,237,244,.64)!important;font-size:10px!important;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
