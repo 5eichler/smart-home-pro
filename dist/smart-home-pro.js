@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.74";
+const CARD_VERSION = "3.0.75";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1526,12 +1526,14 @@ class SmartHomeProCard extends HTMLElement {
     const parts = [];
     if (cameras.length) parts.push(section("Kamera", "mdi:camera", cameras.length, `<div class="room-camera-grid">${cameras.map(camera => this._roomCameraCard(camera)).join("")}</div>`));
     if (climates.length) parts.push(section("Heizung", "mdi:thermostat", climates.length, `<div class="popup-device-grid">${climates.map(entity => this._popupControl(entity)).join("")}</div>`));
-    if (lights.length) parts.push(section("Licht", "mdi:lightbulb", lights.length, `<div class="popup-device-grid">${lights.map(entity => this._popupControl(entity)).join("")}</div>`));
-    if (switches.length) parts.push(section("Schalter", "mdi:power", switches.length, `<div class="popup-device-grid">${switches.map(entity => this._popupControl(entity)).join("")}</div>`));
-    if (contacts.length) parts.push(section("Fenster und Türen", "mdi:door", contacts.length, `<div class="contact-device-grid">${contacts.map(entity => this._contactDeviceCard(entity)).join("")}</div>`));
-    if (grouped.length) parts.push(section("Weitere Geräte", "mdi:devices", grouped.length, `<div class="entity-grid room-device-grid">${grouped.map(group => this._roomDeviceCard(group)).join("")}</div>`));
+    const lightSwitchSections = [];
+    if (lights.length) lightSwitchSections.push(section("Licht", "mdi:lightbulb", lights.length, `<div class="popup-device-grid">${lights.map(entity => this._popupControl(entity)).join("")}</div>`));
+    if (switches.length) lightSwitchSections.push(section("Schalter", "mdi:power", switches.length, `<div class="popup-device-grid">${switches.map(entity => this._popupControl(entity)).join("")}</div>`));
+    if (lightSwitchSections.length) parts.push(`<div class="room-light-switch-row">${lightSwitchSections.join("")}</div>`);
     const performanceEnergy = this._roomPerformanceEnergyMarkup(this._selected, this._areaEntities(this._selected));
     if (performanceEnergy) parts.push(`<section class="room-section room-performance-section"><div class="room-section-head"><div class="room-section-icon">${this._icon("mdi:flash",22)}</div><div><h3>Leistung &amp; Energie</h3></div></div>${performanceEnergy}</section>`);
+    if (contacts.length) parts.push(section("Fenster und Türen", "mdi:door", contacts.length, `<div class="contact-device-grid">${contacts.map(entity => this._contactDeviceCard(entity)).join("")}</div>`));
+    if (grouped.length) parts.push(section("Weitere Geräte", "mdi:devices", grouped.length, `<div class="entity-grid room-device-grid">${grouped.map(group => this._roomDeviceCard(group)).join("")}</div>`));
     return parts.join("");
   }
 
@@ -4366,6 +4368,46 @@ class SmartHomeProCard extends HTMLElement {
         backdrop-filter:none!important;
         filter:none!important;
         transform:translateY(-12px)!important;
+      }
+
+
+      /* 3.0.75: Raum-Icons weitere 3 px nach oben verschieben. */
+      .app .area-grid .area-card .area-icon{transform:translateY(-15px)!important}
+
+      /* Licht und Schalter auf Raumseiten nebeneinander; Leistung & Energie folgt darunter. */
+      .app .main[data-room-view] .room-light-switch-row{
+        display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+        gap:12px!important;align-items:start!important;width:100%!important
+      }
+      .app .main[data-room-view] .room-light-switch-row>.room-section{min-width:0!important;margin:14px 0 16px!important}
+      .app .main[data-room-view] .room-performance-section{grid-column:1/-1!important;margin-top:8px!important}
+      @media(max-width:680px){.app .main[data-room-view] .room-light-switch-row{grid-template-columns:1fr!important}}
+
+      /* Licht und Schalter im Raum-Popup nebeneinander; andere Widgets bleiben volle Breite. */
+      .app .room-modal[data-room-area]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start!important;column-gap:14px!important}
+      .app .room-modal[data-room-area]>.room-modal-head{grid-column:1/-1!important}
+      .app .room-modal[data-room-area]>.room-popup-widget[data-room-widget="lights"],
+      .app .room-modal[data-room-area]>.room-popup-widget[data-room-widget="switches"]{grid-column:span 1!important;min-width:0!important}
+      .app .room-modal[data-room-area]>.room-popup-widget:not([data-room-widget="lights"]):not([data-room-widget="switches"]){grid-column:1/-1!important}
+      @media(max-width:680px){.app .room-modal[data-room-area]{grid-template-columns:1fr!important}.app .room-modal[data-room-area]>.room-popup-widget{grid-column:1/-1!important}}
+
+      /* Energiekacheln erhalten exakt Rahmen und Hintergrund der Raum-Kacheln. */
+      .app .energy-added-device,
+      .app .energy-summary-grid .summary-tile{
+        border:1px solid rgba(160,160,160,.62)!important;
+        border-radius:20px!important;
+        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
+        background-color:transparent!important;
+        box-shadow:none!important;
+        backdrop-filter:none!important;
+        -webkit-backdrop-filter:none!important;
+        transition:none!important
+      }
+      .app .energy-added-device:hover,
+      .app .energy-summary-grid .summary-tile:hover{
+        border:1px solid rgba(160,160,160,.62)!important;
+        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
+        box-shadow:none!important;transform:none!important
       }
     `;
   }
