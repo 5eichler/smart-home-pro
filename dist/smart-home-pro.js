@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.76";
+const CARD_VERSION = "3.0.77";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -180,6 +180,10 @@ class SmartHomeProCard extends HTMLElement {
     this._energySummaryPeriod = "day";
     this._energyPowerPeriodStorageKey = "smart-home-pro-energy-power-period-v1";
     this._energyPowerPeriod = "day";
+    this._energyBreakdownPeriodStorageKey = "smart-home-pro-energy-breakdown-period-v1";
+    this._energyBreakdownModeStorageKey = "smart-home-pro-energy-breakdown-mode-v1";
+    this._energyBreakdownPeriod = "day";
+    this._energyBreakdownMode = "percent";
     try {
       const savedPeriod = JSON.parse(this._readPersistentValue(this._energySummaryPeriodStorageKey) || "null");
       const legacyPeriods = savedPeriod && typeof savedPeriod === "object" ? Object.values(savedPeriod).filter(value => ["day", "month", "year"].includes(value)) : [];
@@ -187,6 +191,10 @@ class SmartHomeProCard extends HTMLElement {
       else if (legacyPeriods.length && legacyPeriods.every(value => value === legacyPeriods[0])) this._energySummaryPeriod = legacyPeriods[0];
       const savedPowerPeriod = JSON.parse(this._readPersistentValue(this._energyPowerPeriodStorageKey) || "null");
       if (["day", "month", "year"].includes(savedPowerPeriod)) this._energyPowerPeriod = savedPowerPeriod;
+      const savedBreakdownPeriod = JSON.parse(this._readPersistentValue(this._energyBreakdownPeriodStorageKey) || "null");
+      if (["day", "month", "year"].includes(savedBreakdownPeriod)) this._energyBreakdownPeriod = savedBreakdownPeriod;
+      const savedBreakdownMode = JSON.parse(this._readPersistentValue(this._energyBreakdownModeStorageKey) || "null");
+      if (["percent", "value"].includes(savedBreakdownMode)) this._energyBreakdownMode = savedBreakdownMode;
     } catch (err) { this._logHomeAssistant("warning", "Gespeicherter Zeitraum der Energieanzeige konnte nicht gelesen werden", err); }
     this._energySummaryStatsCache = new Map();
     this._energySummaryStatsLoading = new Set();
@@ -448,6 +456,10 @@ class SmartHomeProCard extends HTMLElement {
       if (["day", "month", "year"].includes(period)) this._energySummaryPeriod = period;
       const powerPeriod = parse(this._energyPowerPeriodStorageKey, this._energyPowerPeriod);
       if (["day", "month", "year"].includes(powerPeriod)) this._energyPowerPeriod = powerPeriod;
+      const breakdownPeriod = parse(this._energyBreakdownPeriodStorageKey, this._energyBreakdownPeriod);
+      if (["day", "month", "year"].includes(breakdownPeriod)) this._energyBreakdownPeriod = breakdownPeriod;
+      const breakdownMode = parse(this._energyBreakdownModeStorageKey, this._energyBreakdownMode);
+      if (["percent", "value"].includes(breakdownMode)) this._energyBreakdownMode = breakdownMode;
       this._roomOrder = this._roomOrder || {};
       return true;
     } catch (err) {
@@ -523,6 +535,8 @@ class SmartHomeProCard extends HTMLElement {
       this._distributionDeviceStorageKey,
       this._energySummaryPeriodStorageKey,
       this._energyPowerPeriodStorageKey,
+      this._energyBreakdownPeriodStorageKey,
+      this._energyBreakdownModeStorageKey,
     ];
     try {
       const values = {};
@@ -939,6 +953,18 @@ class SmartHomeProCard extends HTMLElement {
       if (["day", "month", "year"].includes(value)) {
         this._energyPowerPeriod = value;
         this._writePersistentValue(this._energyPowerPeriodStorageKey, JSON.stringify(value));
+        this._render();
+      }
+    } else if (action === "energy-breakdown-period") {
+      if (["day", "month", "year"].includes(value)) {
+        this._energyBreakdownPeriod = value;
+        this._writePersistentValue(this._energyBreakdownPeriodStorageKey, JSON.stringify(value));
+        this._render();
+      }
+    } else if (action === "energy-breakdown-mode") {
+      if (["percent", "value"].includes(value)) {
+        this._energyBreakdownMode = value;
+        this._writePersistentValue(this._energyBreakdownModeStorageKey, JSON.stringify(value));
         this._render();
       }
     } else if (action.startsWith("climate:")) {
@@ -1789,10 +1815,12 @@ class SmartHomeProCard extends HTMLElement {
   }
 
   _roomDailyEnergyStatisticsWindow(now = new Date()) {
+    // HA liefert Statistik-Zeitpunkte als UTC-Zeitstempel. Die lokale Mitternacht
+    // wird hier als exakter Zeitpunkt verwendet; die Abfrage reicht zurück, damit
+    // ein kumulierter Ausgangswert vor Tagesbeginn vorhanden ist.
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const queryStart = new Date(start);
-    queryStart.setHours(queryStart.getHours() - 1);
-    return { start, queryStart, end: now, bucket: "hour" };
+    const queryStart = new Date(start.getTime() - 2 * 60 * 60 * 1000);
+    return { start, queryStart, end: now, bucket: "5minute" };
   }
 
   _ensureRoomDailyEnergyStatistics(entities) {
@@ -1815,40 +1843,46 @@ class SmartHomeProCard extends HTMLElement {
       end_time: window.end.toISOString(),
       statistic_ids: ids,
       period: window.bucket,
-      types: ["sum", "state"],
+      // Nur "sum" verwenden: "state" ist kein verlässlicher Ersatz für
+      // den kumulierten Energiezähler der Langzeitstatistik.
+      types: ["sum"],
     })).then(result => {
       const values = new Map();
+      const toTimestampMs = value => {
+        if (typeof value === "number") return value < 1e12 ? value * 1000 : value;
+        return Date.parse(value);
+      };
+
       for (const id of ids) {
-        const unit = String(this._hass.states[id]?.attributes?.unit_of_measurement || "").toLowerCase();
+        const unit = String(this._hass.states[id]?.attributes?.unit_of_measurement || "").trim().toLowerCase();
         const multiplier = unit === "wh" ? 1 : unit === "kwh" ? 1000 : unit === "mwh" ? 1000000 : null;
         if (multiplier === null) continue;
+
         const stats = [...(result?.[id] || result?.statistics?.[id] || [])]
-          .sort((a, b) => {
-            const aStart = typeof a.start === "number" ? a.start : Date.parse(a.start);
-            const bStart = typeof b.start === "number" ? b.start : Date.parse(b.start);
-            return aStart - bStart;
-          });
-        let previousSum = null;
-        let dailyWh = 0;
-        let hasData = false;
+          .map(stat => ({ startMs: toTimestampMs(stat.start), sum: Number(stat.sum) }))
+          .filter(stat => Number.isFinite(stat.startMs) && Number.isFinite(stat.sum))
+          .sort((a, b) => a.startMs - b.startMs);
+
+        // "sum" ist kumuliert. Vergleichen Sie den letzten Messpunkt vor
+        // Mitternacht mit dem letzten verfügbaren Messpunkt ab Mitternacht.
+        // Dadurch werden nicht einzelne Stunden-Differenzen aufsummiert und
+        // der Verbrauch vor Tagesbeginn wird nicht dem aktuellen Tag zugeschlagen.
+        let midnightBaseline = null;
+        let latestToday = null;
         for (const stat of stats) {
-          const startMs = typeof stat.start === "number" ? stat.start : Date.parse(stat.start);
-          const cumulative = Number(stat.sum ?? stat.state);
-          if (!Number.isFinite(startMs) || !Number.isFinite(cumulative)) continue;
-          if (startMs < window.start.getTime()) {
-            previousSum = cumulative;
-            continue;
-          }
-          if (previousSum !== null) {
-            const difference = cumulative - previousSum;
-            dailyWh += (difference >= 0 ? difference : Math.max(0, cumulative)) * multiplier;
-            hasData = true;
-          }
-          previousSum = cumulative;
+          if (stat.startMs < window.start.getTime()) midnightBaseline = stat.sum;
+          else latestToday = stat.sum;
         }
-        if (hasData) values.set(id, dailyWh);
+
+        if (midnightBaseline === null || latestToday === null) continue;
+        const dailyDifference = latestToday - midnightBaseline;
+        // Ein negativer Sprung deutet auf einen Reset/eine Statistik-Korrektur
+        // hin. Nicht als positiver Tagesverbrauch umdeuten.
+        if (!Number.isFinite(dailyDifference) || dailyDifference < 0) continue;
+        values.set(id, dailyDifference * multiplier);
       }
-      this._roomDailyEnergyStatsCache.set(key, { values, expiresAt: Date.now() + 600000 });
+
+      this._roomDailyEnergyStatsCache.set(key, { values, expiresAt: Date.now() + 300000 });
       this._roomDailyEnergyStatsErrors.delete(key);
     }).catch(err => {
       this._roomDailyEnergyStatsErrors.set(key, { error: err, expiresAt: Date.now() + 300000 });
@@ -2311,6 +2345,101 @@ class SmartHomeProCard extends HTMLElement {
     if (updated) current.replaceWith(updated);
   }
 
+  _ensureEnergyBreakdownStatistics(period, entities) {
+    if (!this._hass?.callWS) return null;
+    const window = this._energyStatisticsWindow(period);
+    const ids = [...new Set((entities || []).filter(entity => entity && !this._isHidden(entity) && this._isEnergyEntity(entity)).map(entity => entity.entity_id).filter(Boolean))].sort();
+    const key = `energy-consumption:${period}:${window.start.getTime()}:${ids.join(",")}`;
+    const cached = this._energySummaryStatsCache.get(key);
+    if (cached?.expiresAt > Date.now()) return key;
+    if (this._energySummaryStatsLoading.has(key)) return key;
+    if (this._energySummaryStatsErrors.get(key)?.expiresAt > Date.now()) return key;
+    if (!ids.length) {
+      this._energySummaryStatsCache.set(key, { values: new Map(), expiresAt: Date.now() + 600000 });
+      return key;
+    }
+    const queryStart = new Date(window.start);
+    queryStart.setDate(queryStart.getDate() - 2);
+    this._energySummaryStatsLoading.add(key);
+    Promise.resolve().then(() => this._hass.callWS({
+      type: "recorder/statistics_during_period",
+      start_time: queryStart.toISOString(),
+      end_time: window.end.toISOString(),
+      statistic_ids: ids,
+      period: window.bucket,
+      types: ["sum"],
+    })).then(result => {
+      const values = new Map();
+      for (const entity of entities || []) {
+        const id = entity?.entity_id;
+        if (!ids.includes(id)) continue;
+        const unit = String(entity.stateObj?.attributes?.unit_of_measurement || this._hass.states[id]?.attributes?.unit_of_measurement || "").toLowerCase();
+        const multiplier = unit === "wh" ? 1 : unit === "kwh" ? 1000 : unit === "mwh" ? 1000000 : null;
+        if (multiplier === null) continue;
+        const stats = result?.[id] || result?.statistics?.[id] || [];
+        let baseline = null;
+        let latest = null;
+        for (const stat of stats) {
+          if (stat.sum == null || stat.sum === "") continue;
+          const rawTime = typeof stat.start === "number" ? stat.start : Date.parse(stat.start);
+          const time = Number.isFinite(rawTime) && rawTime < 1e12 ? rawTime * 1000 : rawTime;
+          const sum = Number(stat.sum);
+          if (!Number.isFinite(time) || !Number.isFinite(sum)) continue;
+          if (time < window.start.getTime()) {
+            if (!baseline || time > baseline.time) baseline = { time, sum };
+          } else if (time <= window.end.getTime()) {
+            if (!latest || time > latest.time) latest = { time, sum };
+          }
+        }
+        if (!baseline || !latest) continue;
+        const deltaWh = (latest.sum - baseline.sum) * multiplier;
+        if (Number.isFinite(deltaWh) && deltaWh >= 0) values.set(id, { positiveWh: deltaWh, negativeWh: 0, hasData: true });
+      }
+      this._energySummaryStatsCache.set(key, { values, expiresAt: Date.now() + 600000 });
+      this._energySummaryStatsErrors.delete(key);
+    }).catch(err => {
+      this._energySummaryStatsErrors.set(key, { error: err, expiresAt: Date.now() + 300000 });
+      this._logHomeAssistant("warning", "Energieverbrauchsstatistiken konnten nicht geladen werden", err);
+    }).finally(() => {
+      this._energySummaryStatsLoading.delete(key);
+      if (this._page === "energy") this._render();
+    });
+    return key;
+  }
+
+  _energyBreakdownMarkup(entities, statsKey) {
+    const period = this._energyBreakdownPeriod;
+    const stats = statsKey ? this._energySummaryStatsCache.get(statsKey) : null;
+    const loading = statsKey && this._energySummaryStatsLoading.has(statsKey);
+    const failed = statsKey && this._energySummaryStatsErrors.has(statsKey);
+    const rows = (entities || []).map(entity => {
+      const reading = stats?.values.get(entity.entity_id);
+      const wh = reading ? reading.positiveWh + reading.negativeWh : 0;
+      return { id: entity.entity_id, label: this._energyDisplayName(entity), kwh: wh / 1000 };
+    }).filter(item => Number.isFinite(item.kwh) && item.kwh > 0);
+    const total = rows.reduce((sum, item) => sum + item.kwh, 0);
+    const periodLabel = period === "day" ? "heute" : period === "month" ? "diesen Monat" : "dieses Jahr";
+    const mode = this._energyBreakdownMode;
+    const palette = ["#45c8e8", "#8bd17c", "#f4bd55", "#aa91ed", "#ef8e9b", "#5c9de8", "#70c7ae", "#c2a46d", "#a4b5c8"];
+    const circumference = 2 * Math.PI * 40;
+    let offset = 0;
+    const rings = rows.map((item, index) => {
+      const share = total > 0 ? item.kwh / total : 0;
+      const length = circumference * share;
+      const color = palette[index % palette.length];
+      const ring = `<circle cx="60" cy="60" r="40" fill="none" stroke="${color}" stroke-width="15" stroke-dasharray="${length.toFixed(3)} ${(circumference - length).toFixed(3)}" stroke-dashoffset="${(-offset).toFixed(3)}" transform="rotate(-90 60 60)"/>`;
+      offset += length;
+      return ring;
+    }).join("");
+    const legend = rows.map((item, index) => {
+      const share = total > 0 ? item.kwh / total * 100 : 0;
+      const shown = mode === "percent" ? `${share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : `${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
+      return `<li><span class="energy-breakdown-dot" style="--breakdown-color:${palette[index % palette.length]}"></span><span class="energy-breakdown-name" title="${this._esc(item.label)}">${this._esc(item.label)}</span><strong>${shown}</strong></li>`;
+    }).join("");
+    const status = !entities?.length ? "Keine Leistungssensoren ausgewählt." : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : !rows.length ? `Für ${periodLabel} liegen keine Verbrauchswerte vor.` : "";
+    return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverbrauch</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : `<div class="energy-breakdown-content"><div class="energy-breakdown-chart"><svg viewBox="0 0 120 120" role="img" aria-label="Kreisdiagramm der Energieverbräuche für ${periodLabel}"><circle cx="60" cy="60" r="40" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="15"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh gesamt</small></div></div><ul class="energy-breakdown-legend">${legend}</ul></div>`}</section>`;
+  }
+
   _energyView() {
     const assetDirectoryUrl = ASSET_DIRECTORY_URL;
     const solarPower = this._energyPowerEntity(null,"solar");
@@ -2339,6 +2468,8 @@ class SmartHomeProCard extends HTMLElement {
     const powerSensors = this._energyDeviceEntities().filter(entity => this._isPowerEntity(entity));
     const deviceItems = this._selectedEnergyDevices(powerSensors);
     const additionalPowerSources = Object.fromEntries(deviceItems.map(entity => [entity.entity_id, { id: entity.entity_id, state: entity.stateObj }]));
+    const energyConsumptionSensors = this._energyDeviceEntities().filter(entity => this._isEnergyEntity(entity) && !this._isHidden(entity));
+    const breakdownStatsKey = this._ensureEnergyBreakdownStatistics(this._energyBreakdownPeriod, energyConsumptionSensors);
     const additionalPowerStatsKey = this._ensureEnergySummaryStatistics(this._energyPowerPeriod, additionalPowerSources);
     const additionalPowerStats = additionalPowerStatsKey ? this._energySummaryStatsCache.get(additionalPowerStatsKey) : null;
     const powerSensorDailyText = entity => {
@@ -2376,6 +2507,7 @@ class SmartHomeProCard extends HTMLElement {
       <section class="energy-device-panel"><header class="energy-device-panel-head"><div><h2>Leistungssensoren</h2></div>${this._choiceControl("energy-power-period","Zeitraum",this._energyPowerPeriod,summaryPeriodOptions)}</header>
         <div class="energy-added-devices">${deviceItems.map(entity=>{const reading={id:entity.entity_id,state:entity.stateObj};const label=powerSensorName(entity);const associatedSwitch=this._associatedPowerSwitch(entity);const active=this._isAssociatedPowerSwitchOn(entity);return `<article class="energy-added-device" data-entity="${this._esc(entity.entity_id)}"><span class="energy-added-icon ${active?"is-active":""}" data-energy-power-badge="${this._esc(entity.entity_id)}" data-energy-power-switch="${this._esc(associatedSwitch?.entity_id || "")}" aria-label="${active?"Zugehöriger Schalter eingeschaltet":"Zugehöriger Schalter ausgeschaltet oder nicht eindeutig zugeordnet"}" title="${active?"Schalter eingeschaltet":"Schalter ausgeschaltet oder nicht zugeordnet"}">${this._icon(/wallbox|elli|ev|auto|laden|charging/i.test(label)?"mdi:ev-station":"mdi:flash",21)}</span><div class="energy-added-name"><strong>${this._esc(label)}</strong></div><div class="energy-added-values"><b>${this._energyFormat(reading,"W")}</b><span class="energy-daily-badge" title="Verbrauch im Zeitraum: ${this._energyPowerPeriod === "day" ? "Tag" : this._energyPowerPeriod === "month" ? "Monat" : "Jahr"}">${this._esc(powerSensorDailyText(entity))}</span></div></article>`;}).join("")||`<p class="energy-added-empty">Noch keine zusätzlichen Leistungssensoren ausgewählt.</p>`}</div>
       </section>
+      ${this._energyBreakdownMarkup(energyConsumptionSensors, breakdownStatsKey)}
       <section class="energy-summary"><header class="energy-summary-head"><h2>Zusammenfassung</h2>${this._choiceControl("energy-summary-period","Zeitraum",this._energySummaryPeriod,summaryPeriodOptions)}</header><div class="energy-summary-grid">
         ${this._summaryTile("solar","Solarerzeugung",summaryEntities,"mdi:solar-power")}
         ${this._summaryTile("home","Hausverbrauch",summaryEntities,"mdi:home-lightning-bolt")}
@@ -2719,6 +2851,7 @@ class SmartHomeProCard extends HTMLElement {
 
   _bind() {
     this.shadowRoot.querySelectorAll("[data-choice-open]").forEach(trigger=>trigger.addEventListener("click",()=>this._openChoicePopup(trigger)));
+    this.shadowRoot.querySelectorAll("[data-energy-breakdown-mode]").forEach(el => el.addEventListener("click", () => this._applyChoice("energy-breakdown-mode", el.dataset.value)));
     this.shadowRoot.querySelectorAll("[data-fullscreen-toggle]").forEach(el=>el.addEventListener("click",()=>this._toggleFullscreen()));
     this.shadowRoot.querySelectorAll("[data-sidebar-toggle]").forEach(el => el.addEventListener("click", () => {
       this._settings.sidebarCollapsed = !this._settings.sidebarCollapsed;
@@ -3294,7 +3427,20 @@ class SmartHomeProCard extends HTMLElement {
        .area-energy{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;min-width:0;margin-top:10px;font-size:11px;color:#d4e5f4}.area-energy>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;min-width:0}
        .area-card[draggable=true]{cursor:grab}.area-card[draggable=true]:active{cursor:grabbing}
        .contact-device-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.contact-device{display:grid;gap:7px;text-align:left;padding:14px;border:1px solid var(--divider-color);border-radius:13px;background:linear-gradient(145deg,#193448,#111d2b);color:#fff}.contact-device-icon{color:#35d7ed}.contact-device.is-open .contact-device-icon{color:#ffb86b;filter:drop-shadow(0 0 8px #ff8a2b)}
-       .energy-summary{margin-top:24px}.energy-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.summary-tile{display:grid;gap:8px;padding:16px;border:1px solid #35d7ed35;border-radius:14px;background:linear-gradient(145deg,#193448,#111d2b);color:#fff}.summary-tile>span{color:#35d7ed}.summary-tile small{color:#b6c8da}.summary-tile strong{font-size:21px;color:#35d7ed}
+ 
+      .energy-breakdown-panel{margin:14px 0;padding:14px;border:1px solid rgba(180,218,248,.24);border-radius:20px;background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40));color:#f1f7ff}
+      .energy-breakdown-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+      .energy-breakdown-head h2{margin:0;font-size:16px;color:#f1f7ff}.energy-breakdown-head p{margin:3px 0 0;color:rgba(255,255,255,.65);font-size:12px}
+      .energy-breakdown-controls{display:flex;align-items:center;gap:8px}.energy-breakdown-controls .choice-control{width:125px;flex:none}
+      .energy-breakdown-mode{display:flex;padding:3px;border:1px solid rgba(255,255,255,.13);border-radius:10px;background:rgba(255,255,255,.04)}
+      .energy-breakdown-mode button{min-width:42px;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:rgba(255,255,255,.72);font:inherit;cursor:pointer}
+      .energy-breakdown-mode button.selected{background:rgba(255,255,255,.14);color:#fff}
+      .energy-breakdown-content{display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1fr);align-items:center;gap:18px}
+      .energy-breakdown-chart{position:relative;width:min(100%,190px);aspect-ratio:1;margin:auto}.energy-breakdown-chart svg{display:block;width:100%;height:100%}
+      .energy-breakdown-total{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}.energy-breakdown-total strong{font-size:clamp(17px,3vw,23px);color:#fff;font-variant-numeric:tabular-nums}.energy-breakdown-total small{font-size:11px;color:rgba(255,255,255,.65)}
+      .energy-breakdown-legend{display:grid;gap:8px;list-style:none;padding:0;margin:0}.energy-breakdown-legend li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:9px;font-size:13px}.energy-breakdown-dot{width:9px;height:9px;border-radius:50%;background:var(--breakdown-color)}.energy-breakdown-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(255,255,255,.82)}.energy-breakdown-legend strong{font-variant-numeric:tabular-nums;color:#fff}.energy-breakdown-status{margin:10px 0 2px;color:rgba(255,255,255,.68);font-size:13px}
+      @media(max-width:560px){.energy-breakdown-head{align-items:flex-start;flex-direction:column}.energy-breakdown-controls{width:100%}.energy-breakdown-controls .choice-control{flex:1}.energy-breakdown-content{grid-template-columns:1fr;gap:12px}.energy-breakdown-chart{width:160px}}
+      .energy-summary{margin-top:24px}.energy-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.summary-tile{display:grid;gap:8px;padding:16px;border:1px solid #35d7ed35;border-radius:14px;background:linear-gradient(145deg,#193448,#111d2b);color:#fff}.summary-tile>span{color:#35d7ed}.summary-tile small{color:#b6c8da}.summary-tile strong{font-size:21px;color:#35d7ed}
        .vehicle-card{cursor:default;position:relative;isolation:isolate;overflow:hidden;background:transparent!important}.vehicle-card:before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,#091521e8,#0915219c),url('${assetDirectoryUrl}vehicle.webp') center/cover no-repeat;pointer-events:none}.vehicle-card>*{position:relative}.vehicle-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:18px 0}.vehicle-metrics span{display:grid;gap:4px;padding:10px;border-radius:10px;background:#ffffff16}.vehicle-metrics small{font-size:10px;color:#b9c9d8}.vehicle-metrics b{font-size:14px;color:#fff}.vehicle-details{border:1px solid #35d7ed55;background:#102b3b;color:#35d7ed;border-radius:9px;padding:8px 11px;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
        .energy-device-choice{display:flex;align-items:center;gap:8px}.energy-device-choice input[type=text]{margin-left:auto;max-width:210px}
        @media(max-width:650px){.vehicle-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
