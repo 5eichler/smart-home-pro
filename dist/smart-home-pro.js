@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.67";
+const CARD_VERSION = "3.0.69";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -4274,6 +4274,37 @@ class SmartHomeProCard extends HTMLElement {
         background:linear-gradient(125deg,rgba(26,79,98,.30),rgba(10,25,40,.46))!important;
         box-shadow:none!important;
         transform:none!important;
+      }
+
+      /* 3.0.69: Raum-Icons mittig im eigenen Icon-Bereich, Raumkacheln 20 % schmaler. */
+      .app .area-grid .area-card{
+        width:80%!important;
+        justify-self:center!important;
+        box-sizing:border-box!important;
+      }
+      .app .area-grid .area-card .area-heading{
+        display:flex!important;
+        align-items:center!important;
+      }
+      .app .area-grid .area-card .area-icon{
+        display:grid!important;
+        place-items:center!important;
+        align-self:center!important;
+        justify-self:center!important;
+        flex:0 0 34px!important;
+        width:34px!important;
+        height:34px!important;
+        margin:0!important;
+        transform:none!important;
+      }
+      /* Vergleichsangabe tiefer setzen und links an Icon/Hauptwert ausrichten. */
+      .app .energy-summary-grid .summary-tile .summary-period-comparison{
+        left:13px!important;
+        right:auto!important;
+        bottom:2px!important;
+        margin:0!important;
+        text-align:left!important;
+        justify-self:start!important;
       }
     `;
   }
