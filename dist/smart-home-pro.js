@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.15";
+const CARD_VERSION = "3.1.16";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1934,6 +1934,29 @@ class SmartHomeProCard extends HTMLElement {
     return { start, end };
   }
 
+  _cumulativeEnergyConsumptionWh(statistics, unit, window) {
+    // Shared source of truth for cumulative HA energy statistics. Room tiles
+    // and the energy distribution use the same baseline/delta calculation.
+    const normalizedUnit = String(unit || "").trim().toLowerCase();
+    const multiplier = normalizedUnit === "wh" ? 1 : normalizedUnit === "kwh" ? 1000 : normalizedUnit === "mwh" ? 1000000 : null;
+    if (multiplier === null || !window?.start || !window?.end) return null;
+    const toTimestampMs = value => {
+      if (typeof value === "number") return value < 1e12 ? value * 1000 : value;
+      return Date.parse(value);
+    };
+    const ordered = [...(statistics || [])].map(stat => ({ time: toTimestampMs(stat.start), sum: Number(stat.sum) }))
+      .filter(stat => Number.isFinite(stat.time) && Number.isFinite(stat.sum)).sort((a, b) => a.time - b.time);
+    let baseline = null;
+    let latest = null;
+    for (const stat of ordered) {
+      if (stat.time < window.start.getTime()) baseline = stat.sum;
+      else if (stat.time <= window.end.getTime()) latest = stat.sum;
+    }
+    if (baseline === null || latest === null) return null;
+    const deltaWh = (latest - baseline) * multiplier;
+    return Number.isFinite(deltaWh) && deltaWh >= 0 ? deltaWh : null;
+  }
+
   _roomDailyEnergyStatisticsWindow(now = new Date()) {
     // HA liefert Statistik-Zeitpunkte als UTC-Zeitstempel. Die lokale Mitternacht
     // wird hier als exakter Zeitpunkt verwendet; die Abfrage reicht zurück, damit
@@ -1968,38 +1991,11 @@ class SmartHomeProCard extends HTMLElement {
       types: ["sum"],
     })).then(result => {
       const values = new Map();
-      const toTimestampMs = value => {
-        if (typeof value === "number") return value < 1e12 ? value * 1000 : value;
-        return Date.parse(value);
-      };
-
       for (const id of ids) {
-        const unit = String(this._hass.states[id]?.attributes?.unit_of_measurement || "").trim().toLowerCase();
-        const multiplier = unit === "wh" ? 1 : unit === "kwh" ? 1000 : unit === "mwh" ? 1000000 : null;
-        if (multiplier === null) continue;
-
-        const stats = [...(result?.[id] || result?.statistics?.[id] || [])]
-          .map(stat => ({ startMs: toTimestampMs(stat.start), sum: Number(stat.sum) }))
-          .filter(stat => Number.isFinite(stat.startMs) && Number.isFinite(stat.sum))
-          .sort((a, b) => a.startMs - b.startMs);
-
-        // "sum" ist kumuliert. Vergleichen Sie den letzten Messpunkt vor
-        // Mitternacht mit dem letzten verfügbaren Messpunkt ab Mitternacht.
-        // Dadurch werden nicht einzelne Stunden-Differenzen aufsummiert und
-        // der Verbrauch vor Tagesbeginn wird nicht dem aktuellen Tag zugeschlagen.
-        let midnightBaseline = null;
-        let latestToday = null;
-        for (const stat of stats) {
-          if (stat.startMs < window.start.getTime()) midnightBaseline = stat.sum;
-          else latestToday = stat.sum;
-        }
-
-        if (midnightBaseline === null || latestToday === null) continue;
-        const dailyDifference = latestToday - midnightBaseline;
-        // Ein negativer Sprung deutet auf einen Reset/eine Statistik-Korrektur
-        // hin. Nicht als positiver Tagesverbrauch umdeuten.
-        if (!Number.isFinite(dailyDifference) || dailyDifference < 0) continue;
-        values.set(id, dailyDifference * multiplier);
+        const unit = this._hass.states[id]?.attributes?.unit_of_measurement;
+        const stats = result?.[id] || result?.statistics?.[id] || [];
+        const consumptionWh = this._cumulativeEnergyConsumptionWh(stats, unit, window);
+        if (consumptionWh !== null) values.set(id, consumptionWh);
       }
 
       this._roomDailyEnergyStatsCache.set(key, { values, expiresAt: Date.now() + 300000 });
@@ -2506,23 +2502,8 @@ class SmartHomeProCard extends HTMLElement {
           if (wattHours > 0) values.set(id, { positiveWh: wattHours, negativeWh: 0, hasData: true });
           continue;
         }
-        const multiplier = unit === "wh" ? 1 : unit === "kwh" ? 1000 : unit === "mwh" ? 1000000 : null;
-        if (multiplier === null) continue;
-        const ordered = [...stats].map(stat => {
-          const rawTime = typeof stat.start === "number" ? stat.start : Date.parse(stat.start);
-          const time = Number.isFinite(rawTime) && rawTime < 1e12 ? rawTime * 1000 : rawTime;
-          return { time, sum: Number(stat.sum) };
-        }).filter(stat => Number.isFinite(stat.time) && Number.isFinite(stat.sum))
-          .sort((a, b) => a.time - b.time);
-        let baseline = null;
-        let latest = null;
-        for (const stat of ordered) {
-          if (stat.time < window.start.getTime()) baseline = stat.sum;
-          else if (stat.time <= window.end.getTime()) latest = stat.sum;
-        }
-        if (baseline === null || latest === null) continue;
-        const deltaWh = (latest - baseline) * multiplier;
-        if (Number.isFinite(deltaWh) && deltaWh >= 0) values.set(id, { positiveWh: deltaWh, negativeWh: 0, hasData: true });
+        const deltaWh = this._cumulativeEnergyConsumptionWh(stats, unit, window);
+        if (deltaWh !== null) values.set(id, { positiveWh: deltaWh, negativeWh: 0, hasData: true });
       }
       this._energySummaryStatsCache.set(key, { values, expiresAt: Date.now() + 600000 });
       this._energySummaryStatsErrors.delete(key);

@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.15**
+**Version 3.1.16**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -522,11 +522,12 @@ verfügbar, entfällt der Eintrag.
 ### Version 3.x.x
 
 - Die beiden Kennzahlen-Badges für aktuelle Leistung und Verbrauch wurden aus der Kopfzeile der Raum-Popups entfernt. Die separaten Leistungs- und Energieanzeigen im Popup-Inhalt bleiben unverändert.
+- Raumkacheln und Energieverteilung verwenden jetzt dieselbe zentrale Funktion zur Auswertung kumulativer Home-Assistant-`sum`-Langzeitstatistiken. Beide vergleichen den letzten Zählerstand vor Periodenbeginn mit dem letzten verfügbaren Zählerstand innerhalb des Zeitraums und rechnen Wh/kWh/MWh identisch um. Die Energieverteilung nutzt weiterhin 5-Minuten-Statistiken für den Tag und Tagesstatistiken für Monat/Jahr; der Hausverbrauchs-Leistungssensor wird weiterhin separat aus `mean`-Statistiken integriert.
 - Das Badge **Internetgeschwindigkeit** in der Kopfzeile öffnet beim Anklicken den nativen Home-Assistant-Detaildialog des ausgewählten Sensors.
 - Das Wetter-Popup wurde um eine stündliche Vorhersage mit Temperatur-Säulendiagramm und Regenwahrscheinlichkeit ergänzt.
 - Zusätzliche Wetterkennzahlen zeigen Windgeschwindigkeit und – sofern verfügbar – Windrichtung, Regenwahrscheinlichkeit, Luftfeuchtigkeit und Luftdruck.
 - Die Tagesvorhersage bleibt als kompakter Mehrtages-Ausblick erhalten; nicht von der Wetterintegration gelieferte Werte werden als „–“ angezeigt.
-- Die Energieverteilung verwendet für ausgewählte Energiesensoren dieselbe kumulative `sum`-Statistik und Differenzberechnung wie die Tages-Energie der Raumkacheln. Für den Tag werden 5-Minuten-Statistiken verwendet, für Monat und Jahr Tagesstatistiken; der Ausgangswert vor Periodenbeginn wird abgezogen. Der konfigurierte Hausverbrauchs-Leistungssensor wird weiterhin separat aus `mean`-Leistungsstatistiken in kWh integriert.
+- Raumkacheln und Energieverteilung verwenden dieselbe zentrale Berechnungsfunktion für kumulative `sum`-Langzeitstatistiken. Für den Tag werden 5-Minuten-Statistiken verwendet, für Monat und Jahr Tagesstatistiken; der letzte Zählerstand vor Periodenbeginn wird vom letzten verfügbaren Zählerstand im Zeitraum abgezogen. Der konfigurierte Hausverbrauchs-Leistungssensor wird weiterhin separat aus `mean`-Leistungsstatistiken in kWh integriert.
 - Einzelsteuerung der Rollläden in Raumseiten und
   Raum-Popups modernisiert. Jede `cover`-Kachel zeigt Status und – sofern
   vorhanden – die aktuelle Position in Prozent, bietet einen Slider zur
