@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.14";
+const CARD_VERSION = "3.1.15";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2452,6 +2452,12 @@ class SmartHomeProCard extends HTMLElement {
   _ensureEnergyBreakdownStatistics(period, entities) {
     if (!this._hass?.callWS) return null;
     const window = this._energyStatisticsWindow(period);
+    // Use the same cumulative-energy strategy as the room tiles: compare the
+    // last sum statistic before the selected period with the latest sum inside
+    // the period. For today, request the finer 5-minute buckets used by rooms.
+    const bucket = period === "day" ? "5minute" : "day";
+    const queryStart = new Date(window.start);
+    queryStart.setTime(queryStart.getTime() - (period === "day" ? 2 * 60 * 60 * 1000 : 2 * 24 * 60 * 60 * 1000));
     const ids = [...new Set((entities || []).filter(entity => entity && !this._isHidden(entity) && (this._isEnergyEntity(entity) || entity.entity_id === this._energyConfig?.home)).map(entity => entity.entity_id).filter(Boolean))].sort();
     const key = `energy-consumption:${period}:${window.start.getTime()}:${ids.join(",")}`;
     const cached = this._energySummaryStatsCache.get(key);
@@ -2462,15 +2468,16 @@ class SmartHomeProCard extends HTMLElement {
       this._energySummaryStatsCache.set(key, { values: new Map(), expiresAt: Date.now() + 600000 });
       return key;
     }
-    const queryStart = new Date(window.start);
-    queryStart.setDate(queryStart.getDate() - 2);
     this._energySummaryStatsLoading.add(key);
     Promise.resolve().then(() => this._hass.callWS({
       type: "recorder/statistics_during_period",
       start_time: queryStart.toISOString(),
       end_time: window.end.toISOString(),
       statistic_ids: ids,
-      period: window.bucket,
+      period: bucket,
+      // Energy entities use exactly the same cumulative sum statistic as
+      // _ensureRoomDailyEnergyStatistics. Mean remains requested only for a
+      // configured house power sensor, which must be integrated into kWh.
       types: ["sum", "mean"],
     })).then(result => {
       const values = new Map();
@@ -2488,7 +2495,7 @@ class SmartHomeProCard extends HTMLElement {
             return { time, mean };
           }).filter(point => Number.isFinite(point.time) && Number.isFinite(point.mean))
             .filter(point => point.time >= window.start.getTime() && point.time <= window.end.getTime())
-            .sort((a,b) => a.time-b.time);
+            .sort((a, b) => a.time - b.time);
           let wattHours = 0;
           for (let index = 0; index < points.length; index++) {
             const point = points[index];
@@ -2501,22 +2508,20 @@ class SmartHomeProCard extends HTMLElement {
         }
         const multiplier = unit === "wh" ? 1 : unit === "kwh" ? 1000 : unit === "mwh" ? 1000000 : null;
         if (multiplier === null) continue;
-        let baseline = null;
-        let latest = null;
-        for (const stat of stats) {
-          if (stat.sum == null || stat.sum === "") continue;
+        const ordered = [...stats].map(stat => {
           const rawTime = typeof stat.start === "number" ? stat.start : Date.parse(stat.start);
           const time = Number.isFinite(rawTime) && rawTime < 1e12 ? rawTime * 1000 : rawTime;
-          const sum = Number(stat.sum);
-          if (!Number.isFinite(time) || !Number.isFinite(sum)) continue;
-          if (time < window.start.getTime()) {
-            if (!baseline || time > baseline.time) baseline = { time, sum };
-          } else if (time <= window.end.getTime()) {
-            if (!latest || time > latest.time) latest = { time, sum };
-          }
+          return { time, sum: Number(stat.sum) };
+        }).filter(stat => Number.isFinite(stat.time) && Number.isFinite(stat.sum))
+          .sort((a, b) => a.time - b.time);
+        let baseline = null;
+        let latest = null;
+        for (const stat of ordered) {
+          if (stat.time < window.start.getTime()) baseline = stat.sum;
+          else if (stat.time <= window.end.getTime()) latest = stat.sum;
         }
-        if (!baseline || !latest) continue;
-        const deltaWh = (latest.sum - baseline.sum) * multiplier;
+        if (baseline === null || latest === null) continue;
+        const deltaWh = (latest - baseline) * multiplier;
         if (Number.isFinite(deltaWh) && deltaWh >= 0) values.set(id, { positiveWh: deltaWh, negativeWh: 0, hasData: true });
       }
       this._energySummaryStatsCache.set(key, { values, expiresAt: Date.now() + 600000 });

@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.14**
+**Version 3.1.15**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -526,6 +526,7 @@ verfügbar, entfällt der Eintrag.
 - Das Wetter-Popup wurde um eine stündliche Vorhersage mit Temperatur-Säulendiagramm und Regenwahrscheinlichkeit ergänzt.
 - Zusätzliche Wetterkennzahlen zeigen Windgeschwindigkeit und – sofern verfügbar – Windrichtung, Regenwahrscheinlichkeit, Luftfeuchtigkeit und Luftdruck.
 - Die Tagesvorhersage bleibt als kompakter Mehrtages-Ausblick erhalten; nicht von der Wetterintegration gelieferte Werte werden als „–“ angezeigt.
+- Die Energieverteilung verwendet für ausgewählte Energiesensoren dieselbe kumulative `sum`-Statistik und Differenzberechnung wie die Tages-Energie der Raumkacheln. Für den Tag werden 5-Minuten-Statistiken verwendet, für Monat und Jahr Tagesstatistiken; der Ausgangswert vor Periodenbeginn wird abgezogen. Der konfigurierte Hausverbrauchs-Leistungssensor wird weiterhin separat aus `mean`-Leistungsstatistiken in kWh integriert.
 - Einzelsteuerung der Rollläden in Raumseiten und
   Raum-Popups modernisiert. Jede `cover`-Kachel zeigt Status und – sofern
   vorhanden – die aktuelle Position in Prozent, bietet einen Slider zur
