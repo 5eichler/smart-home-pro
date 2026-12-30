@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.2**
+**Version 3.1.3**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -308,7 +308,8 @@ werden ohne Minuszeichen angezeigt.
 Ein Ringdiagramm zeigt die aktuelle Leistung der ausgewählten Geräte.
 Gerätenamen und Messwerte stehen rund um den Kreis; Verbindungslinien
 verweisen auf den jeweiligen Kreisanteil. In der Kreismitte steht die
-Summe der erfassten Sensorleistung.
+Summe der erfassten Sensorleistung. Unter **Einstellungen → Energie**
+lässt sich für jedes Gerät ein eigener Anzeigename festlegen.
 
 - **%** bzw. **Wert** wechselt zwischen Anteilen und Watt.
 - Geräte mit einem Anteil bis einschließlich 2 % werden als **Weitere
@@ -322,9 +323,14 @@ Summe der erfassten Sensorleistung.
 Ein Ringdiagramm zeigt die Verbrauchswerte der ausgewählten Geräte für
 **Tag** (heute), **Monat** (laufender Monat) oder **Jahr** (laufendes Jahr).
 Mehrere Energiesensoren desselben Geräts werden zu einem Gerätewert
-addiert. In der Kreismitte steht die Gesamtsumme in kWh. **%** und
-**Wert** wechseln die Beschriftung; Anteile bis 2 % erscheinen als
-**Weitere Verbraucher**. Zeitraum und Darstellung werden gespeichert.
+addiert. Der Kreis hat dieselbe Größe wie der Kreis der
+Leistungsverteilung. In der Kreismitte steht die Gesamtsumme in kWh. **%**
+und **Wert** wechseln die Beschriftung; Anteile bis 2 % erscheinen als
+**Weitere Verbraucher**. **Nicht einzeln erfasst** zeigt die Differenz
+zwischen der Summe aller verfügbaren, nicht ausgeblendeten
+Geräte-Energiesensoren und den einzeln ausgewählten Gerätewerten. Unter
+**Einstellungen → Energie** kann für jedes Gerät ein eigener Anzeigename
+für dieses Diagramm festgelegt werden. Zeitraum und Darstellung werden gespeichert.
 
 ### Zusammenfassung
 
@@ -412,7 +418,7 @@ Rechteverwaltung von Home Assistant.
 | Block | Zweck |
 | --- | --- |
 | **Leistungsquellen** | Sensoren für **Solar**, **Netz**, **Hausverbrauch**, **Batterie-Leistung**, **Wallbox** und **Batterie-Ladestand** zuordnen, bei Bedarf mit **Vorzeichen umkehren** |
-| **Geräte für Leistungsverteilung und Energieverteilung** | Eine gemeinsame Geräteliste für beide Diagramme. Jedes Gerät erscheint einmal, auch wenn es mehrere Leistungs- oder Energiesensoren besitzt. |
+| **Geräte für Leistungsverteilung und Energieverteilung** | Eine gemeinsame Geräteliste für beide Diagramme. Jedes Gerät erscheint einmal, auch wenn es mehrere Leistungs- oder Energiesensoren besitzt. Darunter können getrennte Anzeigenamen für Leistungsverteilung und Energieverteilung eingegeben werden; leere Felder verwenden den Home-Assistant-Gerätenamen. |
 
 Die gemeinsame Geräteliste bietet **Alle auswählen** und **Auswahl leeren**.
 Ein ausgewähltes Gerät wird in der Leistungsverteilung verwendet, wenn es
@@ -483,6 +489,10 @@ verfügbar, entfällt der Eintrag.
 
 ### Version 3.x.x
 
+- Der Ring der Energieverteilung wurde auf dieselbe Größe wie der Ring der Leistungsverteilung gebracht.
+- Gerätenamen und Werte an beiden Ringen sind größer dargestellt.
+- Die Energieverteilung ergänzt **Nicht einzeln erfasst** als Differenz zwischen allen verfügbaren, nicht ausgeblendeten Geräte-Energiesensoren und den ausgewählten Einzelgeräten.
+- Für jedes Gerät können unter **Einstellungen → Energie** getrennte Anzeigenamen für Leistungsverteilung und Energieverteilung hinterlegt werden. Die Namen werden persistent gespeichert und in den jeweiligen Diagrammen verwendet.
 - Widgets **Aktuelle Leistungsverteilung** und **Energieverbrauch** in **Leistungsverteilung** und **Energieverteilung** umbenannt.
 - Leistungsverteilung zeigt Gerätenamen und Messwerte rund um den Kreis; Verbindungslinien verweisen auf den jeweiligen Kreisanteil.
 - Beide Verteilungsdiagramme verwenden eine gemeinsame, gerätebasierte Auswahl unter **Einstellungen → Energie**.
