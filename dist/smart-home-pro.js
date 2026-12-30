@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.6";
+const CARD_VERSION = "3.1.7";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -148,7 +148,7 @@ class SmartHomeProCard extends HTMLElement {
     this._page = "home";
     this._energyConfigStorageKey = "smart-home-pro-energy-entity-config-v1";
     this._energyConfigBackupKey = "smart-home-pro-energy-config-backup";
-    this._energyConfig = { solar: "", grid: "", battery: "", home: "", wallbox: "", battery_soc: "", house_energy_day: "", house_energy_month: "", house_energy_year: "", house_energy_overall: "", invert: {} };
+    this._energyConfig = { solar: "", grid: "", battery: "", home: "", wallbox: "", battery_soc: "", invert: {} };
     try {
       const primary = JSON.parse(this._readPersistentValue(this._energyConfigStorageKey) || "null");
       const backup = JSON.parse(this._readPersistentValue(this._energyConfigBackupKey) || "null");
@@ -163,7 +163,7 @@ class SmartHomeProCard extends HTMLElement {
         names: mergedEnergyConfig.names && typeof mergedEnergyConfig.names === "object" && !Array.isArray(mergedEnergyConfig.names) ? mergedEnergyConfig.names : {},
         invert: { ...(backup?.invert || {}), ...(primary?.invert || {}) },
       };
-      for (const role of ["solar", "grid", "battery", "home", "wallbox", "battery_soc", "house_energy_day", "house_energy_month", "house_energy_year", "house_energy_overall"]) {
+      for (const role of ["solar", "grid", "battery", "home", "wallbox", "battery_soc"]) {
         if (!this._isValidEntityId(this._energyConfig[role])) this._energyConfig[role] = "";
       }
       this._energyConfig.invert = this._energyConfig.invert && typeof this._energyConfig.invert === "object" && !Array.isArray(this._energyConfig.invert)
@@ -466,7 +466,7 @@ class SmartHomeProCard extends HTMLElement {
       const energy = parse(this._energyConfigStorageKey, this._energyConfig);
       if (energy && typeof energy === "object" && !Array.isArray(energy)) {
         const next = { ...this._energyConfig, ...energy };
-        for (const role of ["solar", "grid", "battery", "home", "wallbox", "battery_soc", "house_energy_day", "house_energy_month", "house_energy_year", "house_energy_overall"]) if (!this._isValidEntityId(next[role])) next[role] = "";
+        for (const role of ["solar", "grid", "battery", "home", "wallbox", "battery_soc"]) if (!this._isValidEntityId(next[role])) next[role] = "";
         next.invert = next.invert && typeof next.invert === "object" && !Array.isArray(next.invert) ? Object.fromEntries(Object.entries(next.invert).slice(0,100).filter(([k,v]) => this._isValidEntityId(k) && typeof v === "boolean")) : {};
         next.names = this._sanitizeEntityMap(next.names);
         this._energyConfig = next;
@@ -1303,6 +1303,7 @@ class SmartHomeProCard extends HTMLElement {
     const domain = e => (e.entity_id || "").split(".")[0];
     const cameras = entities.filter(e => domain(e) === "camera");
     const climates = entities.filter(e => ["climate", "humidifier", "fan"].includes(domain(e)));
+    const covers = entities.filter(e => domain(e) === "cover");
     const lights = entities.filter(e => domain(e) === "light");
     const switches = entities.filter(e => ["switch", "input_boolean"].includes(domain(e)));
     const contacts = entities.filter(e => e.entity_id.startsWith("binary_sensor.") && ["door", "window", "opening"].includes(e.stateObj?.attributes?.device_class));
@@ -1312,10 +1313,10 @@ class SmartHomeProCard extends HTMLElement {
       title: "Kamera",
       content: `<div class="room-camera-grid">${cameras.map(camera => this._roomCameraCard(camera)).join("")}</div>`,
     });
-    if (climates.length) widgets.push({
-      id: "climate",
-      title: "Heizung",
-      content: `<div class="popup-device-grid">${climates.map(e => this._popupControl(e)).join("")}</div>`,
+    if (climates.length || covers.length) widgets.push({
+      id: "climate-cover",
+      title: "Heizung & Rollladensteuerung",
+      content: `<div class="room-climate-cover-row">${climates.length ? `<section class="room-section room-climate-column"><div class="room-section-head"><div class="room-section-icon">${this._icon("mdi:thermostat",22)}</div><div><h3>Heizung</h3><small>${climates.length} ${climates.length === 1 ? "Gerät" : "Geräte"}</small></div></div><div class="popup-device-grid">${climates.map(e => this._popupControl(e)).join("")}</div></section>` : ""}${covers.length ? `<section class="room-section room-cover-column"><div class="room-section-head"><div class="room-section-icon">${this._icon("mdi:blinds",22)}</div><div><h3>Rollladensteuerung</h3><small>${covers.length} ${covers.length === 1 ? "Gerät" : "Geräte"}</small></div></div><div class="popup-device-grid">${covers.map(e => this._coverControl(e)).join("")}</div></section>` : ""}</div>`,
     });
     if (lights.length) widgets.push({
       id: "lights",
@@ -1344,7 +1345,7 @@ class SmartHomeProCard extends HTMLElement {
         content: allDeviceRows,
       });
     }
-    // Die Reihenfolge ist bewusst fest vorgegeben: Kamera, Heizung, Licht, Schalter.
+    // Die Reihenfolge ist bewusst fest vorgegeben: Kamera, Heizung/Rollladen, Licht, Schalter.
     // Gespeicherte ältere Widget-Reihenfolgen werden nicht mehr angewendet.
     const orderedWidgets = widgets;
     const widgetMarkup = orderedWidgets.map((widget,index) => this._roomPopupWidgetMarkup(areaId, widget, index, orderedWidgets.length)).join("");
@@ -1443,6 +1444,17 @@ class SmartHomeProCard extends HTMLElement {
     const p=sum(power), kwh=energy.reduce((n,e)=>{const v=Number(e.stateObj?.state); if(!Number.isFinite(v))return n; const u=(e.stateObj?.attributes?.unit_of_measurement||"").toLowerCase(); return n+(u==="wh"?v/1000:v);},0);
     return `<span class="room-head-metrics"><span>${this._icon("mdi:flash",15)} ${p.toLocaleString("de-DE",{maximumFractionDigits:0})} W</span><span>${this._icon("mdi:counter",15)} ${kwh.toLocaleString("de-DE",{maximumFractionDigits:2})} kWh</span></span>`;
   }
+  _coverControl(entity) {
+    const id = entity.entity_id;
+    const state = entity.stateObj || {};
+    const attrs = state.attributes || {};
+    const position = Number.isFinite(Number(attrs.current_position)) ? `${Math.round(Number(attrs.current_position))} %` : "Position nicht verfügbar";
+    const isOpen = state.state === "open";
+    const isClosed = state.state === "closed";
+    const icon = isClosed ? "mdi:blinds" : isOpen ? "mdi:blinds-open" : "mdi:blinds-horizontal";
+    return `<article class="popup-device cover-control ${isOpen ? "is-on" : ""}" data-entity="${this._esc(id)}"><div class="popup-device-top"><span class="popup-device-icon">${this._icon(icon,25)}</span><span class="popup-pill">${this._esc(state.state || "—")}</span></div><strong>${this._esc(this._friendly(entity))}</strong><div class="cover-control-actions"><button type="button" class="quick-action" data-cover-action="open_cover" data-cover-entity="${this._esc(id)}">Öffnen</button><button type="button" class="quick-action" data-cover-action="stop_cover" data-cover-entity="${this._esc(id)}">Stopp</button><button type="button" class="quick-action" data-cover-action="close_cover" data-cover-entity="${this._esc(id)}">Schließen</button></div><small class="cover-position">${this._esc(position)}</small></article>`;
+  }
+
   _popupControl(e) {
     const id = e.entity_id, domain = id.split(".")[0], state = e.stateObj || {}, attrs = state.attributes || {};
     if (domain === "climate") {
@@ -1578,15 +1590,16 @@ class SmartHomeProCard extends HTMLElement {
     const domain = entity => (entity.entity_id || "").split(".")[0];
     const cameras = entities.filter(entity => domain(entity) === "camera");
     const climates = entities.filter(entity => ["climate", "humidifier", "fan"].includes(domain(entity)));
+    const covers = entities.filter(entity => domain(entity) === "cover");
     const lights = entities.filter(entity => domain(entity) === "light");
     const switches = entities.filter(entity => ["switch", "input_boolean"].includes(domain(entity)));
     const contacts = entities.filter(entity => this._isContactEntity(entity));
-    const excluded = new Set([...cameras, ...climates, ...lights, ...switches, ...contacts].map(entity => entity.entity_id));
+    const excluded = new Set([...cameras, ...climates, ...covers, ...lights, ...switches, ...contacts].map(entity => entity.entity_id));
     const grouped = this._roomDeviceGroups(entities.filter(entity => !excluded.has(entity.entity_id)));
     const section = (title, icon, count, content) => `<section class="room-section"><div class="room-section-head"><div class="room-section-icon">${this._icon(icon,22)}</div><div><h3>${title}</h3><small>${count} ${count === 1 ? "Gerät" : "Geräte"}</small></div></div>${content}</section>`;
     const parts = [];
     if (cameras.length) parts.push(section("Kamera", "mdi:camera", cameras.length, `<div class="room-camera-grid">${cameras.map(camera => this._roomCameraCard(camera)).join("")}</div>`));
-    if (climates.length) parts.push(section("Heizung", "mdi:thermostat", climates.length, `<div class="popup-device-grid">${climates.map(entity => this._popupControl(entity)).join("")}</div>`));
+    if (climates.length || covers.length) parts.push(`<div class="room-climate-cover-row">${climates.length ? section("Heizung", "mdi:thermostat", climates.length, `<div class="popup-device-grid">${climates.map(entity => this._popupControl(entity)).join("")}</div>`) : ""}${covers.length ? section("Rollladensteuerung", "mdi:blinds", covers.length, `<div class="popup-device-grid">${covers.map(entity => this._coverControl(entity)).join("")}</div>`) : ""}</div>`);
     const lightSwitchSections = [];
     if (lights.length) lightSwitchSections.push(section("Licht", "mdi:lightbulb", lights.length, `<div class="popup-device-grid">${lights.map(entity => this._popupControl(entity)).join("")}</div>`));
     if (switches.length) lightSwitchSections.push(section("Schalter", "mdi:power", switches.length, `<div class="popup-device-grid">${switches.map(entity => this._popupControl(entity)).join("")}</div>`));
@@ -2428,7 +2441,7 @@ class SmartHomeProCard extends HTMLElement {
   _ensureEnergyBreakdownStatistics(period, entities) {
     if (!this._hass?.callWS) return null;
     const window = this._energyStatisticsWindow(period);
-    const ids = [...new Set((entities || []).filter(entity => entity && !this._isHidden(entity) && this._isEnergyEntity(entity)).map(entity => entity.entity_id).filter(Boolean))].sort();
+    const ids = [...new Set((entities || []).filter(entity => entity && !this._isHidden(entity) && (this._isEnergyEntity(entity) || entity.entity_id === this._energyConfig?.home)).map(entity => entity.entity_id).filter(Boolean))].sort();
     const key = `energy-consumption:${period}:${window.start.getTime()}:${ids.join(",")}`;
     const cached = this._energySummaryStatsCache.get(key);
     if (cached?.expiresAt > Date.now()) return key;
@@ -2447,16 +2460,36 @@ class SmartHomeProCard extends HTMLElement {
       end_time: window.end.toISOString(),
       statistic_ids: ids,
       period: window.bucket,
-      types: ["sum"],
+      types: ["sum", "mean"],
     })).then(result => {
       const values = new Map();
       for (const entity of entities || []) {
         const id = entity?.entity_id;
         if (!ids.includes(id)) continue;
-        const unit = String(entity.stateObj?.attributes?.unit_of_measurement || this._hass.states[id]?.attributes?.unit_of_measurement || "").toLowerCase();
+        const unit = String(entity.stateObj?.attributes?.unit_of_measurement || this._hass.states[id]?.attributes?.unit_of_measurement || "").trim().toLowerCase();
+        const stats = result?.[id] || result?.statistics?.[id] || [];
+        if (id === this._energyConfig?.home && (unit === "w" || unit === "kw")) {
+          const powerMultiplier = unit === "kw" ? 1000 : 1;
+          const points = stats.map(stat => {
+            const rawTime = typeof stat.start === "number" ? stat.start : Date.parse(stat.start);
+            const time = Number.isFinite(rawTime) && rawTime < 1e12 ? rawTime * 1000 : rawTime;
+            const mean = Number(stat.mean);
+            return { time, mean };
+          }).filter(point => Number.isFinite(point.time) && Number.isFinite(point.mean))
+            .filter(point => point.time >= window.start.getTime() && point.time <= window.end.getTime())
+            .sort((a,b) => a.time-b.time);
+          let wattHours = 0;
+          for (let index = 0; index < points.length; index++) {
+            const point = points[index];
+            const nextTime = points[index + 1]?.time || window.end.getTime();
+            const durationHours = Math.max(0, Math.min(nextTime, window.end.getTime()) - point.time) / 3600000;
+            wattHours += Math.max(0, point.mean * powerMultiplier) * durationHours;
+          }
+          if (wattHours > 0) values.set(id, { positiveWh: wattHours, negativeWh: 0, hasData: true });
+          continue;
+        }
         const multiplier = unit === "wh" ? 1 : unit === "kwh" ? 1000 : unit === "mwh" ? 1000000 : null;
         if (multiplier === null) continue;
-        const stats = result?.[id] || result?.statistics?.[id] || [];
         let baseline = null;
         let latest = null;
         for (const stat of stats) {
@@ -2499,13 +2532,10 @@ class SmartHomeProCard extends HTMLElement {
       return Number.isFinite(wh) && wh > 0 ? wh / 1000 : 0;
     };
 
-    // The configured house-consumption entity is the authoritative denominator
-    // for the selected period. The Overall counter is queried using the same
-    // statistics window, so its delta is comparable to day/month/year values.
-    const houseRole = ({ day: "house_energy_day", month: "house_energy_month", year: "house_energy_year" })[period];
-    const houseEntityId = this._energyConfig?.[houseRole] || "";
-    const overallEntityId = this._energyConfig?.house_energy_overall || "";
-    const selectedHouseId = houseEntityId || overallEntityId;
+    // The configured "Hausverbrauch" power source is integrated from its
+    // long-term mean-power statistics into kWh for the selected period.
+    const housePower = this._energyPowerEntity(null, "home");
+    const selectedHouseId = housePower?.id || "";
     const houseTotal = selectedHouseId ? readKwh(selectedHouseId) : 0;
 
     const grouped = new Map();
@@ -2571,7 +2601,7 @@ class SmartHomeProCard extends HTMLElement {
       const shortLabel = item.label.length > labelLimit ? `${item.label.slice(0, labelLimit - 1)}…` : item.label;
       return `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${(centerX + Math.cos(angle) * 91).toFixed(1)} ${(centerY + Math.sin(angle) * 91).toFixed(1)} L ${sideX.toFixed(1)} ${sideY.toFixed(1)}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.5" fill="${color}"/><circle cx="${sideX.toFixed(1)}" cy="${sideY.toFixed(1)}" r="2.5" fill="${color}"/><text x="${tx.toFixed(1)}" y="${(sideY - 3).toFixed(1)}" text-anchor="${anchor}" class="energy-breakdown-callout-name" fill="#f1f1f2"><title>${this._esc(item.label)}</title>${this._esc(shortLabel)}</text><text x="${tx.toFixed(1)}" y="${(sideY + 13).toFixed(1)}" text-anchor="${anchor}" class="energy-breakdown-callout-value" fill="${color}">${shown}</text>`;
     }).join("");
-    const status = !entities?.length ? "Keine Energieverbrauchssensoren ausgewählt." : !selectedHouseId ? "Bitte unter Einstellungen → Energie einen Haus-Gesamtverbrauchssensor für diesen Zeitraum oder den Overall-Zähler auswählen." : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !rows.length ? `Für ${periodLabel} liegen keine Verbrauchswerte vor.` : "";
+    const status = !entities?.length ? "Keine Energieverbrauchssensoren ausgewählt." : !selectedHouseId ? "Bitte unter Einstellungen → Energie eine Leistungsquelle „Hausverbrauch“ auswählen." : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !rows.length ? `Für ${periodLabel} liegen keine Verbrauchswerte vor.` : "";
     return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : `<div class="energy-breakdown-orbit"><svg viewBox="0 0 560 380" role="img" aria-label="Energieverteilung nach ausgewählten Geräten für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}${callouts}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div>`}</section>`;
   }
 
@@ -2605,7 +2635,8 @@ class SmartHomeProCard extends HTMLElement {
     const powerSensors = sharedDeviceGroups.filter(group => selectedDeviceIds.has(group.deviceId)).flatMap(group => group.powerEntities);
     const energyConsumptionSensors = sharedDeviceGroups.filter(group => selectedDeviceIds.has(group.deviceId)).flatMap(group => group.energyEntities);
     const breakdownEntityIds = new Set(this._allEnergySensorEntities().filter(entity => !this._isHidden(entity)).map(entity => entity.entity_id));
-    for (const id of [this._energyConfig.house_energy_day, this._energyConfig.house_energy_month, this._energyConfig.house_energy_year, this._energyConfig.house_energy_overall]) if (id) breakdownEntityIds.add(id);
+    const housePowerEntity = this._energyPowerEntity(null, "home");
+    if (housePowerEntity?.id) breakdownEntityIds.add(housePowerEntity.id);
     const breakdownStatsEntities = [...breakdownEntityIds].map(id => this._entities.find(entity => entity.entity_id === id) || { entity_id: id, stateObj: this._hass?.states?.[id] }).filter(entity => entity.stateObj || this._hass?.states?.[entity.entity_id]);
     const breakdownStatsKey = this._ensureEnergyBreakdownStatistics(this._energyBreakdownPeriod, breakdownStatsEntities);
     const solarProducing = Number.isFinite(Number(solarPower?.state?.state)) && Number(solarPower.state.state) > 0.01;
@@ -2671,16 +2702,6 @@ class SmartHomeProCard extends HTMLElement {
       const choices = [{ value: "", label: "Keine Entität ausgewählt" }, ...options.map(entity => ({ value: entity.entity_id, label: id === "battery_soc" ? this._friendly(entity) : this._entityDeviceName(entity), detail: entity.entity_id }))];
       return `<div class="energy-pref-row"><strong>${label}</strong><div class="energy-select-row">${this._choiceControl(`energy:${id}`, label, this._energyConfig[id], choices, "Keine Entität ausgewählt")}${id!=="battery_soc"&&this._energyConfig[id]?`<label class="energy-invert"><input type="checkbox" data-energy-invert="${this._esc(this._energyConfig[id])}" ${this._energyConfig.invert?.[this._energyConfig[id]]?"checked":""}><span>Vorzeichen umkehren</span></label>`:""}</div></div>`;
     }).join("");
-    const energySensors = sensors.filter(e => this._isEnergyEntity(e));
-    const houseEnergySelectors = [
-      { id: "house_energy_day", label: "Tages-Hausverbrauch" },
-      { id: "house_energy_month", label: "Monats-Hausverbrauch" },
-      { id: "house_energy_year", label: "Jahres-Hausverbrauch" },
-      { id: "house_energy_overall", label: "Overall-Hausverbrauch" },
-    ].map(({ id, label }) => {
-      const choices = [{ value: "", label: "Keine Entität ausgewählt" }, ...energySensors.map(entity => ({ value: entity.entity_id, label: this._entityDeviceName(entity), detail: `${entity.entity_id}${entity.stateObj?.attributes?.unit_of_measurement ? " · " + entity.stateObj.attributes.unit_of_measurement : ""}` }))];
-      return `<div class="energy-pref-row"><strong>${label}</strong>${this._choiceControl(`energy:${id}`, label, this._energyConfig[id] || "", choices, "Keine Entität ausgewählt")}</div>`;
-    }).join("");
     const sharedGroups = this._ensureSharedEnergySelection();
     const selectedCount = sharedGroups.filter(group => this._sharedEnergyDeviceIds.has(group.deviceId)).length;
     const sharedRows = sharedGroups.map(group => {
@@ -2688,7 +2709,7 @@ class SmartHomeProCard extends HTMLElement {
       const types = [group.powerEntities.length ? "Leistung" : "", group.energyEntities.length ? "Energie" : ""].filter(Boolean).join(" · ");
       return `<div class="energy-distribution-setting-row"><label class="setting-row energy-distribution-setting"><span><strong>${this._esc(group.name)}</strong><small>${this._esc(types)} · ${group.powerEntities.length} Leistungssensor(en), ${group.energyEntities.length} Verbrauchssensor(en)</small></span><input type="checkbox" data-shared-energy-device="${this._esc(group.deviceId)}" ${checked ? "checked" : ""} aria-label="${this._esc(group.name)} für Leistungsverteilung und Energieverteilung verwenden"></label>${group.powerEntities.length ? `<label class="energy-device-name-input"><span>Name in Leistungsverteilung</span><input type="text" maxlength="80" data-power-distribution-name="${this._esc(group.deviceId)}" value="${this._esc(this._settings.powerDistributionNames?.[group.deviceId] || "")}" placeholder="${this._esc(group.name)}"></label>` : ""}${group.energyEntities.length ? `<label class="energy-device-name-input"><span>Name in Energieverteilung</span><input type="text" maxlength="80" data-energy-distribution-name="${this._esc(group.deviceId)}" value="${this._esc(this._settings.energyDistributionNames?.[group.deviceId] || "")}" placeholder="${this._esc(group.name)}"></label>` : ""}</div>`;
     }).join("");
-    return `<div class="settings-card"><h2>Leistungsquellen</h2><p>Wähle die Entitäten für Solar, Netz, Hausverbrauch, Batterie und Wallbox direkt aus. Diese Zuordnung ist unabhängig von der gemeinsamen Geräteauswahl der beiden Verteilungsdiagramme.</p>${selectorRows}</div><div class="settings-card"><h2>Gesamtverbrauch Haus</h2><p>Ordne Energiesensoren zu, die den gesamten Hausverbrauch für den jeweiligen Zeitraum abbilden. Diese Werte dienen als Bezugsgröße für „Nicht einzeln erfasst“ im Energiekreis. Die Sensoren müssen passende Langzeitstatistiken besitzen; Overall wird als kumulativer Gesamtzählerstand verwendet.</p>${houseEnergySelectors}</div><div class="settings-card"><h2>Geräte für Leistungsverteilung und Energieverteilung</h2><p>Jedes Gerät erscheint genau einmal. Es wird in der Leistungsverteilung verwendet, wenn es mindestens einen Leistungssensor besitzt, und in der Energieverteilung, wenn es mindestens einen Energiesensor besitzt. Die Auswahl gilt für beide Widgets.</p><div class="energy-distribution-selection-actions"><strong>${selectedCount} von ${sharedGroups.length} Geräten ausgewählt</strong><span><button type="button" class="tile-background-reset" data-shared-energy-select-all>Alle auswählen</button><button type="button" class="tile-background-reset" data-shared-energy-select-none>Auswahl leeren</button></span></div><div class="energy-distribution-selection-list">${sharedRows || `<p>Keine Geräte mit Leistungs- oder Verbrauchssensoren verfügbar.</p>`}</div></div>`;
+    return `<div class="settings-card"><h2>Leistungsquellen</h2><p>Wähle die Entitäten für Solar, Netz, Hausverbrauch, Batterie und Wallbox direkt aus. Diese Zuordnung ist unabhängig von der gemeinsamen Geräteauswahl der beiden Verteilungsdiagramme.</p>${selectorRows}</div><div class="settings-card"><h2>Geräte für Leistungsverteilung und Energieverteilung</h2><p>Jedes Gerät erscheint genau einmal. Es wird in der Leistungsverteilung verwendet, wenn es mindestens einen Leistungssensor besitzt, und in der Energieverteilung, wenn es mindestens einen Energiesensor besitzt. Die Auswahl gilt für beide Widgets.</p><div class="energy-distribution-selection-actions"><strong>${selectedCount} von ${sharedGroups.length} Geräten ausgewählt</strong><span><button type="button" class="tile-background-reset" data-shared-energy-select-all>Alle auswählen</button><button type="button" class="tile-background-reset" data-shared-energy-select-none>Auswahl leeren</button></span></div><div class="energy-distribution-selection-list">${sharedRows || `<p>Keine Geräte mit Leistungs- oder Verbrauchssensoren verfügbar.</p>`}</div></div>`;
   }
 
   _visibilitySettingsView() {
@@ -3230,6 +3251,15 @@ class SmartHomeProCard extends HTMLElement {
       const id=el.dataset.climateAdjust, dial=this.shadowRoot.querySelector(`[data-climate-temp="${CSS.escape(id)}"]`); if(dial){this._setClimateDialValue(dial,Number(dial.dataset.value)+Number(el.dataset.delta));dial.dispatchEvent(new Event("change",{bubbles:true}));}
     }));
     this.shadowRoot.querySelectorAll("[data-climate-off]").forEach(el => el.addEventListener("click", async () => { const entityId=el.dataset.climateOff; try { await this._callAllowedService("climate","set_hvac_mode",{entity_id:entityId,hvac_mode:"off"}); } catch(err){ this._logHomeAssistant("error", `Klimagerät ${entityId} konnte nicht ausgeschaltet werden`, err); } }));
+    this.shadowRoot.querySelectorAll("[data-cover-action][data-cover-entity]").forEach(el => el.addEventListener("click", async () => {
+      const entityId = el.dataset.coverEntity;
+      const service = el.dataset.coverAction;
+      try {
+        await this._callAllowedService("cover", service, { entity_id: entityId });
+      } catch (err) {
+        this._logHomeAssistant("error", `Rollladenaktion cover.${service} für ${entityId} fehlgeschlagen`, err);
+      }
+    }));
     this.shadowRoot.querySelectorAll("[data-toggle]").forEach(el => el.addEventListener("click", async () => {
       const entityId = el.dataset.toggle;
       if (this._isToggleDisabled(entityId)) return;
@@ -4162,6 +4192,13 @@ class SmartHomeProCard extends HTMLElement {
         .app .vehicle-card,.app .vehicle-details{transition:none!important}
         .app *,.app *:before,.app *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
       }
+      .app .room-climate-cover-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+      .app .room-climate-cover-row>.room-section{min-width:0}
+      .app .room-climate-cover-row .room-section{margin:0}
+      .app .cover-control-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:10px}
+      .app .cover-control-actions .quick-action{min-width:0;padding:7px 5px;font-size:11px}
+      .app .cover-position{display:block;margin-top:7px;color:rgba(225,237,244,.65);font-size:11px}
+      @media(max-width:760px){.app .room-climate-cover-row{grid-template-columns:1fr}}
       .top-info .internet-speed-indicator{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#8ce8f2;font-size:13px;font-weight:700;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
       .top-info .internet-speed-indicator ha-icon{color:#35d7ed;--mdc-icon-size:20px}
       .brand .dashboard-refresh,.brand .power-group-button,.topbar .open-contact-alert{box-sizing:border-box;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;flex:0 0 38px!important;display:inline-flex;align-items:center;justify-content:center}

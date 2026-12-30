@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.6**
+**Version 3.1.7**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -233,7 +233,7 @@ Abschnitte ist fest vorgegeben:
 | Raumseite | Raum-Popup |
 | --- | --- |
 | Kamera | Kamera |
-| Heizung | Heizung |
+| Heizung und Rollladensteuerung (nebeneinander) | Heizung und Rollladensteuerung (nebeneinander) |
 | Licht und Schalter (nebeneinander) | Licht und Schalter (nebeneinander) |
 | Leistung & Energie | Fenster und Türen |
 | Fenster und Türen | Leistung & Energie |
@@ -244,8 +244,12 @@ Auf schmalen Displays stehen Licht und Schalter untereinander.
 - **Kategoriefilter (Raumseite):** Über die Schaltflächen oben lässt sich
   die Ansicht auf eine Gerätekategorie einschränken; **Alle** zeigt
   wieder alles.
+- **Rollladensteuerung:** `cover`-Entitäten werden in einem eigenen
+  Bereich rechts neben der Heizungssteuerung angezeigt. Über **Öffnen**,
+  **Stopp** und **Schließen** lassen sich die Rollläden bedienen; eine
+  verfügbare aktuelle Position wird zusätzlich angezeigt.
 - **Weitere Geräte (Raumseite):** Übrige Entitäten, nach Gerät gruppiert,
-  z. B. Rollläden, Medien und Sensoren.
+  z. B. Medien und Sensoren.
 - **Kopfzeile des Popups:** Summe der aktuellen Leistung und Summe der
   Zählerstände aller Energiesensoren (nicht der Tagesverbrauch).
 - **Leistung & Energie:** Aktuelle Leistung und Tages-Energie. Ohne
@@ -422,7 +426,7 @@ Rechteverwaltung von Home Assistant.
 | Block | Zweck |
 | --- | --- |
 | **Leistungsquellen** | Sensoren für **Solar**, **Netz**, **Hausverbrauch**, **Batterie-Leistung**, **Wallbox** und **Batterie-Ladestand** zuordnen, bei Bedarf mit **Vorzeichen umkehren** |
-| **Gesamtverbrauch Haus** | Separate Energiesensoren für **Tages-Hausverbrauch**, **Monats-Hausverbrauch**, **Jahres-Hausverbrauch** und **Overall-Hausverbrauch** zuordnen. Diese Werte bilden die Bezugsgröße für „Nicht einzeln erfasst“ im Energiekreis. |
+
 | **Geräte für Leistungsverteilung und Energieverteilung** | Eine gemeinsame Geräteliste für beide Diagramme. Jedes Gerät erscheint einmal, auch wenn es mehrere Leistungs- oder Energiesensoren besitzt. |
 
 Für die Energieverteilung wird der Haus-Gesamtverbrauch passend zum gewählten Zeitraum verwendet: **Tages-Hausverbrauch** für Tag, **Monats-Hausverbrauch** für Monat und **Jahres-Hausverbrauch** für Jahr. Die Differenz zum Verbrauch der einzeln dargestellten Geräte wird als **Nicht einzeln erfasst** angezeigt. Ist für den jeweiligen Zeitraum kein eigener Sensor ausgewählt, verwendet die Karte den **Overall-Hausverbrauch** als kumulativen Zählerstand; dieser ist dann nur eine Gesamtzähler-Bezugsgröße und kein Zeitraum-Delta. Die Tages-, Monats- und Jahres-Sensoren benötigen passende Langzeitstatistiken in Home Assistant.
@@ -494,11 +498,15 @@ verfügbar, entfällt der Eintrag.
 
 ## Versions- und Funktionshinweise
 
-### Version 3.1.4
-- Unter **Einstellungen → Energie → Gesamtverbrauch Haus** können eigene Energiesensoren für Tages-, Monats-, Jahres- und Overall-Hausverbrauch ausgewählt werden.
-- Der Anteil **Nicht einzeln erfasst** im Energiekreis wird aus dem passenden Haus-Gesamtverbrauch abzüglich der Summe der ausgewählten Einzelgeräte berechnet.
-- Für Tag, Monat und Jahr werden die Langzeitstatistiken des jeweils zugeordneten Hausverbrauchssensors verwendet. Der Overall-Sensor dient als kumulativer Zählerstand, wenn kein Zeitraum-Sensor zugeordnet ist; auch bei ihm wird für den gewählten Zeitraum die passende Statistik-Differenz berechnet.
-- Die Zuordnungen werden gemeinsam mit den übrigen Energieeinstellungen persistent gespeichert.
+### Version 3.1.4 (historisch)
+- Zwischenversion mit separaten Entitätsauswahlen für Tages-, Monats-, Jahres- und Overall-Hausverbrauch. Diese Einstellungen wurden in Version 3.1.7 entfernt und durch die Leistungsquelle **Hausverbrauch** ersetzt.
+
+### Version 3.1.7
+- Raumseiten und Raum-Popups besitzen einen eigenen Bereich **Rollladensteuerung** für `cover`-Entitäten, rechts neben dem Heizungsbereich.
+- Rollläden können dort über **Öffnen**, **Stopp** und **Schließen** bedient werden; eine verfügbare Position wird angezeigt.
+- Der separate Einstellungsbereich **Gesamtverbrauch Haus** wurde entfernt.
+- Die Energieverteilung nutzt jetzt die unter **Leistungsquellen → Hausverbrauch** ausgewählte Leistungsentität als Gesamtverbrauchs-Bezugsgröße.
+- Für Tag, Monat und Jahr wird der Hausverbrauch aus den Langzeitstatistik-Mittelwerten des Leistungssensors (W/kW) über den jeweiligen Zeitraum in kWh integriert. Dafür sind passende Home-Assistant-Statistiken erforderlich.
 
 ### Version 3.1.6
 - Energieverteilung verwendet den eingestellten Tages-, Monats- oder Jahres-Hausverbrauch als Gesamtwert und Bezugsgröße; falls kein Zeitraum-Sensor gesetzt ist, wird der Overall-Zähler verwendet.
