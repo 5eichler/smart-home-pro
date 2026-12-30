@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.11";
+const CARD_VERSION = "3.1.14";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1244,7 +1244,7 @@ class SmartHomeProCard extends HTMLElement {
       <div class="app ${this._settings.compact ? "compact" : ""} ${this._settings.sidebarCollapsed ? "sidebar-collapsed" : ""}">
         <header class="topbar">
           <div class="brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 22.5 24 7l19 15.5v19H5z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/><path d="M19 41V27h10v14M26 13l-7 12h6l-3 9 10-14h-7z" fill="currentColor" stroke="none"/></svg></span><button class="dashboard-refresh ${this._dashboardRefreshRunning ? "is-loading" : ""}" type="button" data-dashboard-refresh title="${this._dashboardRefreshRunning ? "Daten werden neu geladen" : "Alle Geräte und Entitäten neu laden"}" aria-label="Alle Geräte und Entitäten neu laden" ${this._dashboardRefreshRunning ? "disabled" : ""}>${this._icon("mdi:refresh",19)}</button><button type="button" class="power-group-button ${this._powerButtonIsOn() ? "is-on" : ""}" data-power-group-toggle aria-label="${this._powerButtonIsOn() ? "Konfigurierte Geräte ausschalten" : "Konfigurierte Geräte einschalten"}" aria-pressed="${this._powerButtonIsOn()}" title="${this._powerButtonEntities().length ? (this._powerButtonIsOn() ? "Konfigurierte Geräte ausschalten" : "Konfigurierte Geräte einschalten") : "Geräte in den Einstellungen auswählen"}">${this._icon("mdi:power",19)}</button><button type="button" class="open-contact-alert ${openContacts.length ? "is-danger" : "is-safe"}" data-open-contact-alert aria-label="${openContacts.length ? `${openContacts.length} offene Türen oder Fenster anzeigen` : "Keine offenen Türen oder Fenster"}" title="${openContacts.length ? `${openContacts.length} offene Türen oder Fenster` : "Keine offenen Türen oder Fenster"}"><span>${this._icon("mdi:alert-circle-outline",19)}</span><b data-open-contact-count ${openContacts.length ? "" : "hidden"}>${openContacts.length}</b></button></div>
-          <div class="top-info"><span class="internet-speed-indicator" data-internet-speed title="Download-Geschwindigkeit aus dem ausgewählten Home-Assistant-Sensor">${this._icon("mdi:speedometer",20)} <span data-internet-speed-value>${this._esc(this._internetSpeedText())}</span></span><button class="weather header-pop-trigger ${this._hasNinaWarning()?"alert-active":""}" data-header-popup="weather">${this._icon("mdi:weather-partly-cloudy",21)} ${this._esc(this._weatherText())}</button><button class="clock header-pop-trigger" data-header-popup="clock">${this._icon("mdi:clock-outline",20)} <span class="clock-value">${now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span></button><button class="date header-pop-trigger ${this._hasNearCalendarEvent()?"alert-active":""}" data-header-popup="calendar">${this._icon("mdi:calendar-month-outline",20)} <span class="date-value">${now.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"short"})}</span></button><button class="gear" title="Einstellungen" data-page="settings">${this._icon("mdi:cog",23)}</button><button class="fullscreen-toggle" type="button" data-fullscreen-toggle title="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-label="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-pressed="${isFullscreen}">${this._icon(isFullscreen ? "mdi:fullscreen-exit" : "mdi:fullscreen",23)}</button></div>
+          <div class="top-info"><button type="button" class="internet-speed-indicator" data-internet-speed title="Download-Geschwindigkeit · Details in Home Assistant öffnen" aria-label="Internetgeschwindigkeit – Details öffnen">${this._icon("mdi:speedometer",20)} <span data-internet-speed-value>${this._esc(this._internetSpeedText())}</span></button><button class="weather header-pop-trigger ${this._hasNinaWarning()?"alert-active":""}" data-header-popup="weather">${this._icon("mdi:weather-partly-cloudy",21)} ${this._esc(this._weatherText())}</button><button class="clock header-pop-trigger" data-header-popup="clock">${this._icon("mdi:clock-outline",20)} <span class="clock-value">${now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span></button><button class="date header-pop-trigger ${this._hasNearCalendarEvent()?"alert-active":""}" data-header-popup="calendar">${this._icon("mdi:calendar-month-outline",20)} <span class="date-value">${now.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"short"})}</span></button><button class="gear" title="Einstellungen" data-page="settings">${this._icon("mdi:cog",23)}</button><button class="fullscreen-toggle" type="button" data-fullscreen-toggle title="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-label="${isFullscreen ? "Vollbild verlassen" : "Dashboard im Vollbild anzeigen"}" aria-pressed="${isFullscreen}">${this._icon(isFullscreen ? "mdi:fullscreen-exit" : "mdi:fullscreen",23)}</button></div>
         </header>
         <div class="body">
           <aside class="sidebar">
@@ -1357,7 +1357,7 @@ class SmartHomeProCard extends HTMLElement {
     const widgetMarkup = orderedWidgets.map((widget,index) => this._roomPopupWidgetMarkup(areaId, widget, index, orderedWidgets.length)).join("");
     const editButton = orderedWidgets.length > 1 ? `<button type="button" class="room-widget-order-toggle ${this._editingRoomWidgetOrder ? "active" : ""}" data-room-widget-edit aria-label="${this._editingRoomWidgetOrder ? "Anordnung abschließen" : "Reihenfolge der Raum-Widgets anpassen"}" aria-pressed="${this._editingRoomWidgetOrder}">${this._icon(this._editingRoomWidgetOrder ? "mdi:check" : "mdi:sort-variant",17)}<span>${this._editingRoomWidgetOrder ? "Fertig" : "Anordnen"}</span></button>` : "";
     return `<div class="room-modal-backdrop"><section class="room-modal" data-room-area="${this._esc(areaId)}" role="dialog" aria-modal="true">
-      <header class="room-modal-head"><div><h2>${this._esc(area?.name || "Raum")}</h2><p>${this._roomHeaderEnergy(entities)}</p></div><div class="room-popup-actions">${editButton}<button class="modal-close" data-close-room aria-label="Schließen">${this._icon("mdi:close",22)}</button></div></header>
+      <header class="room-modal-head"><div><h2>${this._esc(area?.name || "Raum")}</h2></div><div class="room-popup-actions">${editButton}<button class="modal-close" data-close-room aria-label="Schließen">${this._icon("mdi:close",22)}</button></div></header>
       ${widgetMarkup || `<div class="empty">Keine Geräte in diesem Raum.</div>`}
     </section></div>`;
   }
@@ -2531,7 +2531,7 @@ class SmartHomeProCard extends HTMLElement {
     return key;
   }
 
-  _energyBreakdownMarkup(entities, statsKey) {
+  _energyBreakdownMarkup(entities, statsKey, selectedGroups = []) {
     const period = this._energyBreakdownPeriod;
     const stats = statsKey ? this._energySummaryStatsCache.get(statsKey) : null;
     const loading = statsKey && this._energySummaryStatsLoading.has(statsKey);
@@ -2549,16 +2549,20 @@ class SmartHomeProCard extends HTMLElement {
     const selectedHouseId = housePower?.id || "";
     const houseTotal = selectedHouseId ? readKwh(selectedHouseId) : 0;
 
-    // Apply the 1% threshold to each selected, visible energy sensor
-    // independently (not to a device-level sum).
-    const selectedRows = (entities || [])
-      .filter(entity => entity?.device_id && !this._isHidden(entity))
-      .map(entity => ({
-        id: entity.entity_id,
-        label: entity.stateObj?.attributes?.friendly_name || entity.name || entity.entity_id,
-        kwh: readKwh(entity)
-      }))
-      .filter(item => item.kwh > 0);
+    // Keep the shared selected-device list as the source of truth. Devices
+    // remain visible even when they have no energy sensor or no positive
+    // statistics for the selected period; only measured positive values
+    // contribute to the ring and the consumption totals.
+    const deviceRows = (selectedGroups || [])
+      .filter(group => this._sharedEnergyDeviceIds.has(group.deviceId))
+      .map(group => {
+        const energyEntities = (group.energyEntities || []).filter(entity => !this._isHidden(entity));
+        const kwh = energyEntities.reduce((sum, entity) => sum + readKwh(entity), 0);
+        const label = (this._settings.powerDistributionNames?.[group.deviceId] || group.name || "Gerät").trim();
+        const status = !energyEntities.length ? "Kein Energiesensor vorhanden" : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Statistik wird geladen" : kwh <= 0 ? "Kein positiver Verbrauchswert im gewählten Zeitraum" : "";
+        return { id: group.deviceId, label, kwh, status, hasEnergySensor: energyEntities.length > 0 };
+      });
+    const selectedRows = deviceRows.filter(item => item.kwh > 0);
     const individuallyVisible = selectedRows.filter(item =>
       houseTotal > 0 && (item.kwh / houseTotal) * 100 > 1
     );
@@ -2603,15 +2607,21 @@ class SmartHomeProCard extends HTMLElement {
       offset += length;
       return ring;
     }).join("");
-    const legend = rows.map((item, index) => {
+    const legendRows = rows.map((item, index) => {
       const share = total > 0 ? item.kwh / total : 0;
       const color = item.id === "__not_individually_measured__" ? "#596575" : palette[index % palette.length];
       const shown = mode === "percent" ? `${(share * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : `${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
       const tooltip = item.tooltip || `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
       return `<div class="distribution-legend-row" title="${this._esc(tooltip)}"><i style="--segment-color:${color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown)}</strong></div>`;
-    }).join("");
-    const status = !entities?.length ? "Keine Energieverbrauchssensoren ausgewählt." : !selectedHouseId ? "Bitte unter Einstellungen → Energie eine Leistungsquelle „Hausverbrauch“ auswählen." : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !rows.length ? `Für ${periodLabel} liegen keine Verbrauchswerte vor.` : "";
-    return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : `<div class="distribution-content"><div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div><div class="distribution-legend">${legend}</div></div>`}</section>`;
+    });
+    const statusRows = deviceRows.filter(item => item.status).map((item, index) => {
+      const color = "#738196";
+      const tooltip = `${item.label}: ${item.status}`;
+      return `<div class="distribution-legend-row distribution-legend-unavailable" title="${this._esc(tooltip)}"><i style="--segment-color:${color}"></i><span>${this._esc(item.label)}</span><strong>–</strong></div>`;
+    });
+    const legend = [...legendRows, ...statusRows].join("");
+    const status = !deviceRows.length ? "Keine Geräte ausgewählt." : !selectedHouseId ? "Bitte unter Einstellungen → Energie eine Leistungsquelle „Hausverbrauch“ auswählen." : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !rows.length ? `Für ${periodLabel} liegen keine Verbrauchswerte vor.` : "";
+    return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : ""}${deviceRows.length ? `<div class="distribution-content"><div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div><div class="distribution-legend">${legend}</div></div>` : ""}</section>`;
   }
 
   _energyView() {
@@ -2672,7 +2682,7 @@ class SmartHomeProCard extends HTMLElement {
         </div>
       </div>
       <div class="energy-comparison-grid">${this._powerDistributionMarkup(homePower)}
-      ${this._energyBreakdownMarkup(energyConsumptionSensors, breakdownStatsKey)}</div>
+      ${this._energyBreakdownMarkup(energyConsumptionSensors, breakdownStatsKey, sharedDeviceGroups.filter(group => selectedDeviceIds.has(group.deviceId)))}</div>
       <section class="energy-summary"><header class="energy-summary-head"><h2>Weitere Informationen</h2>${this._choiceControl("energy-summary-period","Zeitraum",this._energySummaryPeriod,summaryPeriodOptions)}</header><div class="energy-summary-grid">
         ${this._summaryTile("solar","Solarerzeugung",summaryEntities,"mdi:solar-power")}
         ${this._summaryTile("grid","Netzbezug",summaryEntities,"mdi:transmission-tower-import")}
@@ -2838,9 +2848,14 @@ class SmartHomeProCard extends HTMLElement {
     try {
       const weather = this._weatherEntity();
       if (weather) {
-        const result = await this._hass.callWS({type:"call_service",domain:"weather",service:"get_forecasts",target:{entity_id:weather.entity_id},service_data:{type:"daily"},return_response:true});
-        const data = result?.response?.[weather.entity_id] || result?.[weather.entity_id] || {};
-        this._headerForecast = Array.isArray(data.forecast) ? data.forecast.slice(0,5) : [];
+        const [dailyResult, hourlyResult] = await Promise.all([
+          this._hass.callWS({type:"call_service",domain:"weather",service:"get_forecasts",target:{entity_id:weather.entity_id},service_data:{type:"daily"},return_response:true}),
+          this._hass.callWS({type:"call_service",domain:"weather",service:"get_forecasts",target:{entity_id:weather.entity_id},service_data:{type:"hourly"},return_response:true}).catch(err => { this._logHomeAssistant("warning", "Stündliche Wettervorhersage nicht abrufbar", err); return null; })
+        ]);
+        const dailyData = dailyResult?.response?.[weather.entity_id] || dailyResult?.[weather.entity_id] || {};
+        const hourlyData = hourlyResult?.response?.[weather.entity_id] || hourlyResult?.[weather.entity_id] || {};
+        this._headerForecast = Array.isArray(dailyData.forecast) ? dailyData.forecast.slice(0,5) : [];
+        this._headerHourlyForecast = Array.isArray(hourlyData.forecast) ? hourlyData.forecast.slice(0,12) : [];
       }
     } catch(e) { this._logHomeAssistant("warning", "Wettervorhersage nicht abrufbar", e); }
     await this._loadNinaWarningDetails();
@@ -2934,7 +2949,19 @@ class SmartHomeProCard extends HTMLElement {
     const clockEntityId=["sensor.time","sensor.date_time","sensor.date_time_iso","sensor.date"].find(entityId=>this._hass.states[entityId]);
     const calendars=Object.values(this._hass.states).filter(entity=>entity.entity_id.startsWith("calendar."));
     const calendarEntityId=calendars[0]?.entity_id;
-    const weatherBody=this._headerForecast.length ? `<div class="forecast-grid">${this._headerForecast.map(day=>{const date=new Date(day.datetime||day.datetime_local||day.date);const icon=day.condition||"cloudy";return `<div class="forecast-day" ${weatherEntityId?`data-entity="${this._esc(weatherEntityId)}"`:""}><small>${date.toLocaleDateString("de-DE",{weekday:"short"})}</small>${this._icon(`mdi:weather-${icon.replaceAll("-","-")}`,28)}<b>${day.temperature==null?"–":Math.round(day.temperature)+"°"}</b><span>${day.templow==null?"":Math.round(day.templow)+"°"}</span></div>`;}).join("")}</div>` : `<p ${weatherEntityId?`data-entity="${this._esc(weatherEntityId)}"`:""}>${w?"Die Wettervorhersage wird geladen oder von dieser Wetterintegration nicht bereitgestellt.":"Keine Wetter-Entität gefunden. Lege in der Kartenkonfiguration eine Wetter-Entität fest."}</p>`;
+    const weatherAttrs = w?.attributes || {};
+    const hourly = Array.isArray(this._headerHourlyForecast) ? this._headerHourlyForecast : [];
+    const hourlyValues = hourly.map(item => Number(item.temperature)).filter(Number.isFinite);
+    const minHourly = hourlyValues.length ? Math.min(...hourlyValues) : 0;
+    const maxHourly = hourlyValues.length ? Math.max(...hourlyValues) : 0;
+    const hourlyChart = hourly.length ? `<div class="weather-hourly-chart">${hourly.map(item => { const date=new Date(item.datetime||item.datetime_local); const temp=Number(item.temperature); const pct=Number.isFinite(temp)&&maxHourly!==minHourly?Math.max(12,Math.min(100,((temp-minHourly)/(maxHourly-minHourly))*72+20)):55; const rain=Number(item.precipitation_probability??item.precipitation_probability_percent); return `<div class="weather-hour"><small>${isNaN(date)?"–":date.toLocaleTimeString("de-DE",{hour:"2-digit"})}</small><span class="weather-hour-bar" style="--bar-height:${pct}%" title="${Number.isFinite(temp)?Math.round(temp)+" °C":"Temperatur –"}"><b>${Number.isFinite(temp)?Math.round(temp)+"°":"–"}</b></span><i>${Number.isFinite(rain)?Math.round(rain)+"%":""}</i></div>`; }).join("")}</div>` : `<p class="weather-muted">Keine stündlichen Daten von der Wetterintegration verfügbar.</p>`;
+    const metric = (icon,label,value,sub="") => `<div class="weather-metric">${this._icon(icon,22)}<span><small>${label}</small><b>${value}</b>${sub?`<em>${sub}</em>`:""}</span></div>`;
+    const wind = Number(weatherAttrs.wind_speed), humidity = Number(weatherAttrs.humidity), pressure = Number(weatherAttrs.pressure);
+    const rain = hourly.map(x=>Number(x.precipitation_probability??x.precipitation_probability_percent)).filter(Number.isFinite);
+    const rainText = rain.length ? `${Math.round(Math.max(...rain))} %` : (weatherAttrs.precipitation_probability!=null?`${Math.round(Number(weatherAttrs.precipitation_probability))} %`:"–");
+    const details = `<div class="weather-metrics">${metric("mdi:weather-windy","Wind",Number.isFinite(wind)?`${Math.round(wind*10)/10} ${weatherAttrs.wind_speed_unit||"km/h"}`:"–",weatherAttrs.wind_bearing!=null?`Richtung ${Math.round(Number(weatherAttrs.wind_bearing))}°`:"")}${metric("mdi:weather-rainy","Regenwahrscheinlichkeit",rainText)}${metric("mdi:water-percent","Luftfeuchtigkeit",Number.isFinite(humidity)?`${Math.round(humidity)} %`:"–")}${metric("mdi:gauge","Luftdruck",Number.isFinite(pressure)?`${Math.round(pressure)} hPa`:"–")}</div>`;
+    const weatherBody=this._headerForecast.length ? `<h3>Weitere Aussichten</h3><div class="forecast-grid">${this._headerForecast.map(day=>{const date=new Date(day.datetime||day.datetime_local||day.date);const icon=day.condition||"cloudy";return `<div class="forecast-day"><small>${date.toLocaleDateString("de-DE",{weekday:"short"})}</small>${this._icon(`mdi:weather-${icon}`,28)}<b>${day.temperature==null?"–":Math.round(day.temperature)+"°"}</b><span>${day.templow==null?"":Math.round(day.templow)+"°"}</span></div>`;}).join("")}</div>` : `<p>${w?"Die Tagesvorhersage wird nicht bereitgestellt.":"Keine Wetter-Entität gefunden. Lege in der Kartenkonfiguration eine Wetter-Entität fest."}</p>`;
+    const weatherExtra = `<h3>Stündliche Vorhersage</h3>${hourlyChart}<h3>Wetterdetails</h3>${details}`;
     const events=this._calendarEvents.map(ev=>{const start=ev.start?.dateTime||ev.start?.date||ev.start;const date=start?new Date(start):null;return `<article class="calendar-event" ${ev.calendar_entity_id?`data-entity="${this._esc(ev.calendar_entity_id)}"`:""}><small>${date&&!isNaN(date)?date.toLocaleString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",hour:ev.start?.dateTime?"2-digit":undefined,minute:ev.start?.dateTime?"2-digit":undefined}):"Termin"} · ${this._esc(ev.calendar_name||"Kalender")}</small><strong>${this._esc(ev.summary||"(Ohne Titel)")}</strong>${ev.description?`<p>${this._esc(ev.description)}</p>`:""}</article>`;}).join("");
     const ninaState = this._hass.states[this._ninaEntity];
     const ninaDetails = this._ninaWarningDetails.length ? this._ninaWarningDetails : [{
@@ -2944,7 +2971,7 @@ class SmartHomeProCard extends HTMLElement {
       severity: ninaState?.attributes?.warning_level,
     }];
     const ninaWarning=this._hasNinaWarning()?`<div class="nina-warning-list">${ninaDetails.map(warning=>`<div class="nina-warning" ${warning.entity_id?`data-entity="${this._esc(warning.entity_id)}"`:""}>${this._icon("mdi:alert",24)} <div><strong>${this._esc(warning.headline||"Amtliche Warnmeldung (NINA)")}</strong>${warning.severity?`<small>Warnstufe: ${this._esc(warning.severity)}</small>`:""}${warning.affected_areas?`<small class="nina-warning-areas"><b>Betroffene Regionen:</b> ${this._esc(warning.affected_areas)}</small>`:""}</div></div>`).join("")}</div>`:"";
-    const body=this._headerPopup==="weather" ? `${ninaWarning}<h3>Wettervorhersage</h3><div class="weather-current" ${weatherEntityId?`data-entity="${this._esc(weatherEntityId)}"`:""}><strong>${this._esc(this._weatherText())}</strong><span>${this._esc(w?.attributes?.condition||"")}</span></div>${weatherBody}` : this._headerPopup==="clock" ? `<h3>Uhrzeit</h3><strong class="header-popup-time" ${clockEntityId?`data-entity="${this._esc(clockEntityId)}"`:""}>${now.toLocaleTimeString("de-DE")}</strong><p ${clockEntityId?`data-entity="${this._esc(clockEntityId)}"`:""}>${now.toLocaleDateString("de-DE",{weekday:"long",day:"2-digit",month:"long",year:"numeric"})}</p>` : `<h3>Kalender</h3><p class="calendar-range" ${calendarEntityId?`data-entity="${this._esc(calendarEntityId)}"`:""}>Termine der nächsten 14 Tage</p>${events||`<p ${calendarEntityId?`data-entity="${this._esc(calendarEntityId)}"`:""}>${calendars.length?"Keine Termine gefunden.":"Keine Kalender-Entität in Home Assistant gefunden. Füge zuerst eine Kalenderintegration hinzu."}</p>`}`;
+    const body=this._headerPopup==="weather" ? `${ninaWarning}<h3>Wettervorhersage</h3><div class="weather-current" ${weatherEntityId?`data-entity="${this._esc(weatherEntityId)}"`:""}><strong>${this._esc(this._weatherText())}</strong><span>${this._esc(w?.attributes?.condition||"")}</span></div>${weatherExtra}${weatherBody}` : this._headerPopup==="clock" ? `<h3>Uhrzeit</h3><strong class="header-popup-time" ${clockEntityId?`data-entity="${this._esc(clockEntityId)}"`:""}>${now.toLocaleTimeString("de-DE")}</strong><p ${clockEntityId?`data-entity="${this._esc(clockEntityId)}"`:""}>${now.toLocaleDateString("de-DE",{weekday:"long",day:"2-digit",month:"long",year:"numeric"})}</p>` : `<h3>Kalender</h3><p class="calendar-range" ${calendarEntityId?`data-entity="${this._esc(calendarEntityId)}"`:""}>Termine der nächsten 14 Tage</p>${events||`<p ${calendarEntityId?`data-entity="${this._esc(calendarEntityId)}"`:""}>${calendars.length?"Keine Termine gefunden.":"Keine Kalender-Entität in Home Assistant gefunden. Füge zuerst eine Kalenderintegration hinzu."}</p>`}`;
     return `<div class="header-popup-backdrop"><section class="header-popup">${body}<button class="modal-close" data-close-header>${this._icon("mdi:close",20)}</button></section></div>`;
   }
   _vehicleDevices() {
@@ -3018,6 +3045,7 @@ class SmartHomeProCard extends HTMLElement {
       this._render();
     }));
     this.shadowRoot.querySelectorAll("[data-header-popup]").forEach(el=>el.addEventListener("click",()=>{this._headerPopup=el.dataset.headerPopup;this._render();if(!this._headerDataLoaded)this._loadHeaderData();}));
+    this.shadowRoot.querySelectorAll("[data-internet-speed]").forEach(el=>el.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();if(this._internetSpeedEntity)this.dispatchEvent(new CustomEvent("hass-more-info",{bubbles:true,composed:true,detail:{entityId:this._internetSpeedEntity}}));}));
     this.shadowRoot.querySelectorAll("[data-open-contact-alert]").forEach(el=>el.addEventListener("click",()=>{
       this._activeOverviewPopup = "open-contact";
       this._render();
@@ -3762,6 +3790,18 @@ class SmartHomeProCard extends HTMLElement {
       .overview-mini:after{content:"";position:absolute;inset:0;z-index:-1}
       .overview-mini .mini-chevron{margin-left:auto;color:#35d7ed!important}
       .header-popup{max-height:80vh;overflow:auto}
+      .weather-hourly-chart{display:flex;align-items:stretch;gap:7px;overflow-x:auto;padding:12px 2px 6px;min-height:132px}
+      .weather-hour{min-width:42px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;color:#c5d5e8;font-size:10px}
+      .weather-hour-bar{height:88px;width:25px;display:flex;align-items:flex-start;justify-content:center;padding-top:5px;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,#38d7ef,#2674b8);position:relative;align-self:center;margin-top:auto}
+      .weather-hour-bar b{font-size:10px;color:#fff;text-shadow:0 1px 3px #001}
+      .weather-hour-bar:before{content:"";position:absolute;bottom:0;left:0;right:0;height:var(--bar-height);border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,#46d9ef,#2876bd);z-index:0}
+      .weather-hour-bar b{position:relative;z-index:1}
+      .weather-hour i{font-style:normal;color:#7ed9f0;min-height:12px}
+      .weather-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0 18px}
+      .weather-metric{display:flex;align-items:center;gap:10px;padding:13px;border:1px solid #ffffff20;border-radius:13px;background:linear-gradient(145deg,#1b3045,#132337)}
+      .weather-metric ha-icon{color:#47d5ec;flex:none}.weather-metric span{display:grid;gap:3px;min-width:0}.weather-metric small,.weather-metric em{font-size:10px;color:#a9bfd3;font-style:normal}.weather-metric b{font-size:15px;color:#fff}
+      .weather-muted{color:#a9bfd3;font-size:12px}
+      .top-info .internet-speed-indicator{border:0;background:transparent;padding:0;cursor:pointer;font:inherit}
       .forecast-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:18px}
       .forecast-day{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border:1px solid #ffffff20;border-radius:12px;background:#1a2a3d;text-align:center}
       .forecast-day small,.forecast-day span{color:#b6c8da;font-size:11px}
@@ -3790,6 +3830,7 @@ class SmartHomeProCard extends HTMLElement {
       @media(max-width:520px){
         .brand-mark{width:35px;height:35px}
         .forecast-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+        .weather-metrics{grid-template-columns:1fr}
         .energy-pref-row{grid-template-columns:1fr;gap:6px}
       }
       .choice-control{position:relative;min-width:0}

@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.11**
+**Version 3.1.14**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -143,8 +143,8 @@ Inhaltsbereich. Die Übersicht ist der zentrale Einstieg.
 | **Aktualisieren (Kreispfeil)** | Lädt Bereiche, Geräte und Entitäten sowie Wetter-, Warn- und Kalenderdaten neu. Die Einstellungen bleiben erhalten. |
 | **Power-Button** | Schaltet die in den Einstellungen ausgewählten und freigegebenen Lichter, Schalter und `input_boolean`-Entitäten gemeinsam. Ist mindestens eines davon eingeschaltet, schaltet ein Klick alle aus, andernfalls alle ein. Er leuchtet gelb, solange ein ausgewähltes Gerät eingeschaltet ist. |
 | **Warn-Symbol (Türen/Fenster)** | Wird mit einer Zahl hervorgehoben, wenn Türen oder Fenster offen sind. Ein Klick zeigt ausschließlich die offenen Kontakte. Ausgeblendete Entitäten zählen nicht mit. |
-| **Internetgeschwindigkeit** | Messwert des ausgewählten Download-Sensors, umgerechnet in Mbit/s. |
-| **Wetter** | Wetterzustand und Temperatur. Ein Klick öffnet NINA-Warnungen und die 5-Tage-Vorhersage. Bei einer aktiven Warnung ist die Anzeige hervorgehoben. |
+| **Internetgeschwindigkeit** | Messwert des ausgewählten Download-Sensors, umgerechnet in Mbit/s. Ein Klick öffnet den nativen Home-Assistant-Detaildialog des Sensors. |
+| **Wetter** | Wetterzustand und Temperatur. Ein Klick öffnet das erweiterte Wetter-Popup mit stündlicher Vorhersage, Tagesausblick, Wind, Regenwahrscheinlichkeit, Luftfeuchtigkeit und Luftdruck sowie NINA-Warnungen. Bei einer aktiven Warnung ist die Anzeige hervorgehoben. |
 | **Uhrzeit** | Öffnet das Uhrzeit-Popup. |
 | **Datum** | Öffnet die Kalendertermine (bis zu 20 Termine der nächsten 14 Tage). Bei einem Termin heute oder morgen ist die Anzeige hervorgehoben. |
 | **Zahnrad** | Öffnet die Einstellungen. |
@@ -335,14 +335,14 @@ die Summe der erfassten Sensorleistung.
 
 Ein Ringdiagramm zeigt links die Verbrauchswerte der ausgewählten Geräte für
 **Tag** (heute), **Monat** (laufender Monat) oder **Jahr** (laufendes Jahr).
-Rechts daneben steht eine scrollbare Liste mit den Gerätebezeichnungen und
-den zugehörigen Anteilen bzw. Verbrauchswerten. Beschriftungen und
-Verbindungslinien rund um den Kreis werden nicht mehr angezeigt.
-Mehrere Energiesensoren desselben Geräts werden zu einem Gerätewert
-addiert. Als Gesamtwert und Bezugsgröße dient der unter **Einstellungen →
-Energie → Gesamtverbrauch Haus** für den Zeitraum ausgewählte Sensor
-(ersatzweise der Overall-Zähler). In der Kreismitte steht dieser
-Haus-Gesamtverbrauch in kWh.
+Rechts daneben steht eine scrollbare Liste mit denselben ausgewählten Geräten
+wie in der **Leistungsverteilung**. Geräte bleiben auch dann in der Liste,
+wenn kein Energiesensor oder für den gewählten Zeitraum kein positiver
+Verbrauchswert vorhanden ist. Mehrere Energiesensoren desselben Geräts werden
+zu einem Gerätewert addiert. Als Gesamtwert und Bezugsgröße dient der aus dem
+unter **Einstellungen → Energie → Leistungsquellen → Hausverbrauch**
+ausgewählten Leistungssensor anhand der Langzeitstatistiken integrierte
+Hausverbrauch. In der Kreismitte steht dieser Haus-Gesamtverbrauch in kWh.
 
 Einzelne Geräte werden separat am Kreis beschriftet, wenn ihr Verbrauch
 **mehr als 1 %** des Haus-Gesamtverbrauchs beträgt. Es gibt zwei getrennte
@@ -521,6 +521,11 @@ verfügbar, entfällt der Eintrag.
 
 ### Version 3.x.x
 
+- Die beiden Kennzahlen-Badges für aktuelle Leistung und Verbrauch wurden aus der Kopfzeile der Raum-Popups entfernt. Die separaten Leistungs- und Energieanzeigen im Popup-Inhalt bleiben unverändert.
+- Das Badge **Internetgeschwindigkeit** in der Kopfzeile öffnet beim Anklicken den nativen Home-Assistant-Detaildialog des ausgewählten Sensors.
+- Das Wetter-Popup wurde um eine stündliche Vorhersage mit Temperatur-Säulendiagramm und Regenwahrscheinlichkeit ergänzt.
+- Zusätzliche Wetterkennzahlen zeigen Windgeschwindigkeit und – sofern verfügbar – Windrichtung, Regenwahrscheinlichkeit, Luftfeuchtigkeit und Luftdruck.
+- Die Tagesvorhersage bleibt als kompakter Mehrtages-Ausblick erhalten; nicht von der Wetterintegration gelieferte Werte werden als „–“ angezeigt.
 - Einzelsteuerung der Rollläden in Raumseiten und
   Raum-Popups modernisiert. Jede `cover`-Kachel zeigt Status und – sofern
   vorhanden – die aktuelle Position in Prozent, bietet einen Slider zur
@@ -542,6 +547,9 @@ verfügbar, entfällt der Eintrag.
 - Für Tag, Monat und Jahr wird der Hausverbrauch aus den Langzeitstatistik-Mittelwerten des Leistungssensors (W/kW) über den jeweiligen Zeitraum in kWh integriert. Dafür sind passende Home-Assistant-Statistiken erforderlich.
 - Energieverteilung verwendet den eingestellten Tages-, Monats- oder Jahres-Hausverbrauch als Gesamtwert und Bezugsgröße; falls kein Zeitraum-Sensor gesetzt ist, wird der Overall-Zähler verwendet.
 - In der Energieverteilung werden Geräte nur einzeln beschriftet, wenn ihr Verbrauch mehr als 1 % des Haus-Gesamtverbrauchs beträgt.
+- Die Energieverteilung verwendet dieselbe ausgewählte Geräteliste wie die Leistungsverteilung. Jedes ausgewählte Gerät bleibt rechts in der Liste sichtbar, auch wenn kein Energiesensor vorhanden ist oder im gewählten Zeitraum kein positiver Verbrauchswert vorliegt.
+- Im Mouse-over eines Geräts wird bei fehlenden Messdaten ausdrücklich **Kein Energiesensor vorhanden** oder **Kein positiver Verbrauchswert im gewählten Zeitraum** angezeigt. Während des Ladens bzw. bei Statistikfehlern wird dies entsprechend als Ladezustand bzw. Statistikfehler gekennzeichnet.
+- Geräte ohne positiven Verbrauchswert fließen nicht in die Ringsegmente und nicht in die Summe der gemessenen Einzelverbräuche ein.
 - Die übrigen ausgewählten Geräte werden als **Weitere Verbraucher** zusammengefasst. Der Sammelanteil enthält außerdem die Differenz zum eingestellten Haus-Gesamtverbrauch, damit der Ring den Gesamtverbrauch abbildet.
 - Hintergrund und Badge-Fläche der Internetgeschwindigkeitsanzeige in der Kopfzeile entfernt.
 - Titeltext aus der Kopfzeile entfernt; das Logo und die übrigen Kopfzeilenelemente bleiben erhalten.
@@ -568,8 +576,12 @@ verfügbar, entfällt der Eintrag.
 - Aktualisieren-Button, Power-Button für eine Gerätegruppe und
   Warnanzeige für offene Türen und Fenster.
 - Internetgeschwindigkeit in schlichter Darstellung ohne Rahmen.
-- Wetter mit 5-Tage-Vorhersage und NINA-Warnungen samt betroffener
-  Regionen; Kalender mit Terminen der nächsten 14 Tage.
+- Wetter mit stündlicher Vorhersage als Säulendiagramm, Tagesausblick,
+  Windgeschwindigkeit/-richtung, Regenwahrscheinlichkeit, Luftfeuchtigkeit
+  und Luftdruck sowie NINA-Warnungen samt betroffener Regionen; Kalender
+  mit Terminen der nächsten 14 Tage.
+- Internetgeschwindigkeits-Badge öffnet per Klick den nativen
+  Home-Assistant-Detaildialog des ausgewählten Sensors.
 - Vollbildmodus.
 - Energiefluss mit Hintergrundbildern, Illustrationen, animierten
   Verbindungen, farbigen Rahmen und Akkustandsanzeige.
