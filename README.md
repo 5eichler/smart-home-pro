@@ -498,30 +498,22 @@ verfügbar, entfällt der Eintrag.
 
 ## Versions- und Funktionshinweise
 
-### Version 3.1.4 (historisch)
-- Zwischenversion mit separaten Entitätsauswahlen für Tages-, Monats-, Jahres- und Overall-Hausverbrauch. Diese Einstellungen wurden in Version 3.1.7 entfernt und durch die Leistungsquelle **Hausverbrauch** ersetzt.
+### Version 3.x.x
 
-### Version 3.1.7
+- Zwischenversion mit separaten Entitätsauswahlen für Tages-, Monats-, Jahres- und Overall-Hausverbrauch. Diese Einstellungen wurden in Version 3.1.7 entfernt und durch die Leistungsquelle **Hausverbrauch** ersetzt.
 - Raumseiten und Raum-Popups besitzen einen eigenen Bereich **Rollladensteuerung** für `cover`-Entitäten, rechts neben dem Heizungsbereich.
 - Rollläden können dort über **Öffnen**, **Stopp** und **Schließen** bedient werden; eine verfügbare Position wird angezeigt.
 - Der separate Einstellungsbereich **Gesamtverbrauch Haus** wurde entfernt.
 - Die Energieverteilung nutzt jetzt die unter **Leistungsquellen → Hausverbrauch** ausgewählte Leistungsentität als Gesamtverbrauchs-Bezugsgröße.
 - Für Tag, Monat und Jahr wird der Hausverbrauch aus den Langzeitstatistik-Mittelwerten des Leistungssensors (W/kW) über den jeweiligen Zeitraum in kWh integriert. Dafür sind passende Home-Assistant-Statistiken erforderlich.
-
-### Version 3.1.6
 - Energieverteilung verwendet den eingestellten Tages-, Monats- oder Jahres-Hausverbrauch als Gesamtwert und Bezugsgröße; falls kein Zeitraum-Sensor gesetzt ist, wird der Overall-Zähler verwendet.
 - In der Energieverteilung werden Geräte nur einzeln beschriftet, wenn ihr Verbrauch mehr als 1 % des Haus-Gesamtverbrauchs beträgt.
 - Die übrigen ausgewählten Geräte werden als **Weitere Verbraucher** zusammengefasst. Der Sammelanteil enthält außerdem die Differenz zum eingestellten Haus-Gesamtverbrauch, damit der Ring den Gesamtverbrauch abbildet.
-
-## Version 3.1.5
 - Hintergrund und Badge-Fläche der Internetgeschwindigkeitsanzeige in der Kopfzeile entfernt.
 - Titeltext aus der Kopfzeile entfernt; das Logo und die übrigen Kopfzeilenelemente bleiben erhalten.
 - Die Kopfzeilen-Buttons **Geräte neu laden**, **Geräte ein/ausschalten** und **Offene Fenster und Türen** haben einheitliche Abmessungen.
 - Die Kachel **Hausverbrauch** aus dem Bereich **Weitere Informationen** entfernt.
 - Abschnitt **Zusammenfassung** in **Weitere Informationen** umbenannt.
-
-## Version 3.x.x
-
 - Widgets **Aktuelle Leistungsverteilung** und **Energieverbrauch** in **Leistungsverteilung** und **Energieverteilung** umbenannt.
 - Leistungsverteilung zeigt Gerätenamen und Messwerte rund um den Kreis; Verbindungslinien verweisen auf den jeweiligen Kreisanteil.
 - Beide Verteilungsdiagramme verwenden eine gemeinsame, gerätebasierte Auswahl unter **Einstellungen → Energie**.
