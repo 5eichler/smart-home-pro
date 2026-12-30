@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.10**
+**Version 3.1.11**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -245,9 +245,16 @@ Auf schmalen Displays stehen Licht und Schalter untereinander.
   die Ansicht auf eine Gerätekategorie einschränken; **Alle** zeigt
   wieder alles.
 - **Rollladensteuerung:** `cover`-Entitäten werden in einem eigenen
-  Bereich rechts neben der Heizungssteuerung angezeigt. Über **Öffnen**,
-  **Stopp** und **Schließen** lassen sich die Rollläden bedienen; eine
-  verfügbare aktuelle Position wird zusätzlich angezeigt.
+  Bereich rechts neben der Heizungssteuerung angezeigt. Jede Rollladen-Kachel
+  besitzt eine grafisch hervorgehobene Statusanzeige, den Raumnamen bzw.
+  Entitätsnamen, die aktuelle Öffnungsposition in Prozent und – sofern
+  `current_position` bereitgestellt wird – einen Positionsregler von 0 bis
+  100 %. Die drei großen Bedienelemente **Öffnen**, **Stopp** und
+  **Schließen** rufen die entsprechenden Home-Assistant-Dienste auf.
+  Der Positionsregler übermittelt die gewählte Position über
+  `cover.set_cover_position`. Ist keine Position verfügbar, bleibt die
+  Bedienung über Öffnen, Stopp und Schließen möglich; der Regler wird dann
+  nicht angezeigt.
 - **Weitere Geräte (Raumseite):** Übrige Entitäten, nach Gerät gruppiert,
   z. B. Medien und Sensoren.
 - **Kopfzeile des Popups:** Summe der aktuellen Leistung und Summe der
@@ -514,6 +521,13 @@ verfügbar, entfällt der Eintrag.
 
 ### Version 3.x.x
 
+- Einzelsteuerung der Rollläden in Raumseiten und
+  Raum-Popups modernisiert. Jede `cover`-Kachel zeigt Status und – sofern
+  vorhanden – die aktuelle Position in Prozent, bietet einen Slider zur
+  direkten Positionswahl sowie große Schaltflächen für **Öffnen**,
+  **Stopp** und **Schließen**. Die Positionswahl nutzt
+  `cover.set_cover_position`; fehlende Positionsattribute blenden nur den
+  Slider aus, nicht die drei Fahrbefehle.
 - Die Mitte des Rings **Leistungsverteilung** zeigt den aktuellen Wert des in den Einstellungen ausgewählten Hausverbrauchs-Leistungssensors statt der Summe der ausgewählten Einzelgeräte.
 - Leistungsverteilung und Energieverteilung zeigen die Anteile als Liste rechts neben dem Ringdiagramm.
 - Beschriftungen und Verbindungslinien rund um die Kreise wurden entfernt. Auf schmalen Displays wechselt die Darstellung untereinander.

@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.10";
+const CARD_VERSION = "3.1.11";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -290,6 +290,7 @@ class SmartHomeProCard extends HTMLElement {
     const allowed = {
       system_log: ["write"],
       climate: ["set_temperature", "set_hvac_mode"],
+      cover: ["open_cover", "stop_cover", "close_cover", "set_cover_position"],
       light: ["turn_on", "turn_off"],
       switch: ["turn_on", "turn_off"],
       input_boolean: ["turn_on", "turn_off"],
@@ -303,6 +304,11 @@ class SmartHomeProCard extends HTMLElement {
       if (!this._isValidEntityId(input.entity_id)) throw new Error("Ungültige Entity-ID.");
       if (input.entity_id.split(".")[0] !== domain) throw new Error("Service-Domain und Entity-Domain stimmen nicht überein.");
       payload = { entity_id: input.entity_id };
+      if (domain === "cover" && service === "set_cover_position") {
+        const position = Number(input.position);
+        if (!Number.isFinite(position) || position < 0 || position > 100) throw new Error("Ungültige Rollladenposition.");
+        payload.position = Math.round(position);
+      }
       if (domain === "climate" && service === "set_temperature") {
         const temperature = Number(input.temperature);
         if (!Number.isFinite(temperature) || temperature < -50 || temperature > 100) throw new Error("Ungültige Solltemperatur.");
@@ -1448,11 +1454,27 @@ class SmartHomeProCard extends HTMLElement {
     const id = entity.entity_id;
     const state = entity.stateObj || {};
     const attrs = state.attributes || {};
-    const position = Number.isFinite(Number(attrs.current_position)) ? `${Math.round(Number(attrs.current_position))} %` : "Position nicht verfügbar";
+    const rawPosition = Number(attrs.current_position);
+    const hasPosition = attrs.current_position !== null && attrs.current_position !== undefined && attrs.current_position !== "" && Number.isFinite(rawPosition) && rawPosition >= 0 && rawPosition <= 100;
+    const position = hasPosition ? Math.round(rawPosition) : null;
     const isOpen = state.state === "open";
     const isClosed = state.state === "closed";
     const icon = isClosed ? "mdi:blinds" : isOpen ? "mdi:blinds-open" : "mdi:blinds-horizontal";
-    return `<article class="popup-device cover-control ${isOpen ? "is-on" : ""}" data-entity="${this._esc(id)}"><div class="popup-device-top"><span class="popup-device-icon">${this._icon(icon,25)}</span><span class="popup-pill">${this._esc(state.state || "—")}</span></div><strong>${this._esc(this._friendly(entity))}</strong><div class="cover-control-actions"><button type="button" class="quick-action" data-cover-action="open_cover" data-cover-entity="${this._esc(id)}">Öffnen</button><button type="button" class="quick-action" data-cover-action="stop_cover" data-cover-entity="${this._esc(id)}">Stopp</button><button type="button" class="quick-action" data-cover-action="close_cover" data-cover-entity="${this._esc(id)}">Schließen</button></div><small class="cover-position">${this._esc(position)}</small></article>`;
+    const positionText = hasPosition ? `${position} % geöffnet` : "Position nicht verfügbar";
+    const safeId = this._esc(id);
+    return `<article class="popup-device cover-control ${isOpen ? "is-on" : ""} ${isClosed ? "is-closed" : ""}" data-entity="${safeId}">
+      <div class="cover-control-visual"><span class="cover-control-window">${this._icon(icon,42)}</span><span class="cover-control-status">${this._esc(state.state || "—")}</span></div>
+      <div class="cover-control-main">
+        <div class="cover-control-heading"><strong>${this._esc(this._friendly(entity))}</strong><span class="cover-control-percent">${hasPosition ? `${position} %` : "—"}</span></div>
+        <div class="cover-control-position-label">${this._icon("mdi:blinds-horizontal",16)}<span>${this._esc(positionText)}</span></div>
+        ${hasPosition ? `<input class="cover-position-slider" type="range" min="0" max="100" step="1" value="${position}" aria-label="Position ${this._esc(this._friendly(entity))}" data-cover-position="${safeId}">` : `<div class="cover-position-unavailable">Positionssteuerung nicht verfügbar</div>`}
+        <div class="cover-control-actions">
+          <button type="button" class="cover-command" data-cover-action="open_cover" data-cover-entity="${safeId}" aria-label="Rollladen öffnen" title="Öffnen">${this._icon("mdi:chevron-up",23)}<span>Öffnen</span></button>
+          <button type="button" class="cover-command cover-stop" data-cover-action="stop_cover" data-cover-entity="${safeId}" aria-label="Rollladen stoppen" title="Stopp">${this._icon("mdi:stop",19)}<span>Stopp</span></button>
+          <button type="button" class="cover-command" data-cover-action="close_cover" data-cover-entity="${safeId}" aria-label="Rollladen schließen" title="Schließen">${this._icon("mdi:chevron-down",23)}<span>Schließen</span></button>
+        </div>
+      </div>
+    </article>`;
   }
 
   _popupControl(e) {
@@ -3238,6 +3260,19 @@ class SmartHomeProCard extends HTMLElement {
       const id=el.dataset.climateAdjust, dial=this.shadowRoot.querySelector(`[data-climate-temp="${CSS.escape(id)}"]`); if(dial){this._setClimateDialValue(dial,Number(dial.dataset.value)+Number(el.dataset.delta));dial.dispatchEvent(new Event("change",{bubbles:true}));}
     }));
     this.shadowRoot.querySelectorAll("[data-climate-off]").forEach(el => el.addEventListener("click", async () => { const entityId=el.dataset.climateOff; try { await this._callAllowedService("climate","set_hvac_mode",{entity_id:entityId,hvac_mode:"off"}); } catch(err){ this._logHomeAssistant("error", `Klimagerät ${entityId} konnte nicht ausgeschaltet werden`, err); } }));
+    this.shadowRoot.querySelectorAll("[data-cover-position]").forEach(el => el.addEventListener("change", async () => {
+      const entityId = el.dataset.coverPosition;
+      const position = Number(el.value);
+      if (!Number.isFinite(position) || position < 0 || position > 100) return;
+      el.disabled = true;
+      try {
+        await this._callAllowedService("cover", "set_cover_position", { entity_id: entityId, position });
+      } catch (err) {
+        this._logHomeAssistant("error", `Rollladenposition für ${entityId} konnte nicht gesetzt werden`, err);
+      } finally {
+        el.disabled = false;
+      }
+    }));
     this.shadowRoot.querySelectorAll("[data-cover-action][data-cover-entity]").forEach(el => el.addEventListener("click", async () => {
       const entityId = el.dataset.coverEntity;
       const service = el.dataset.coverAction;
@@ -4189,9 +4224,27 @@ class SmartHomeProCard extends HTMLElement {
       .app .room-climate-cover-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
       .app .room-climate-cover-row>.room-section{min-width:0}
       .app .room-climate-cover-row .room-section{margin:0}
-      .app .cover-control-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:10px}
-      .app .cover-control-actions .quick-action{min-width:0;padding:7px 5px;font-size:11px}
-      .app .cover-position{display:block;margin-top:7px;color:rgba(225,237,244,.65);font-size:11px}
+      .app .cover-control{display:grid;grid-template-columns:76px minmax(0,1fr);gap:13px;align-items:center;padding:13px!important;border:1px solid rgba(151,184,207,.2);border-radius:16px;background:linear-gradient(145deg,rgba(35,55,72,.72),rgba(17,30,43,.88));box-shadow:inset 0 1px 0 rgba(255,255,255,.035);min-width:0}
+      .app .cover-control.is-on{border-color:rgba(63,190,244,.55);box-shadow:inset 0 0 0 1px rgba(63,190,244,.08),0 0 18px rgba(40,170,230,.08)}
+      .app .cover-control-visual{height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(160,194,218,.25);border-radius:12px;background:linear-gradient(180deg,rgba(111,143,166,.18),rgba(7,18,29,.48));color:#a9d8f3}
+      .app .cover-control.is-on .cover-control-visual{color:#56c9fa;border-color:rgba(72,194,247,.4)}
+      .app .cover-control.is-closed .cover-control-visual{color:#9aaebe}
+      .app .cover-control-status{font-size:10px;line-height:1;text-transform:capitalize;color:rgba(224,239,249,.68)}
+      .app .cover-control-main{min-width:0}
+      .app .cover-control-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+      .app .cover-control-heading strong{font-size:14px;min-width:0;overflow-wrap:anywhere}
+      .app .cover-control-percent{flex:0 0 auto;color:#65d0fb;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+      .app .cover-control-position-label{display:flex;align-items:center;gap:6px;margin-top:7px;color:rgba(225,237,244,.7);font-size:11px}
+      .app .cover-position-slider{display:block;width:100%;height:22px;margin:7px 0 8px;accent-color:#36bdf2;cursor:pointer}
+      .app .cover-position-slider:disabled{opacity:.55;cursor:wait}
+      .app .cover-position-unavailable{margin:12px 0;color:rgba(225,237,244,.48);font-size:11px}
+      .app .cover-control-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
+      .app .cover-command{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:48px;padding:5px 3px;border:1px solid rgba(151,184,207,.2);border-radius:10px;background:rgba(72,96,116,.32);color:#e6f3fb;font-size:10px;font-weight:700;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+      .app .cover-command:hover{background:rgba(48,143,190,.25);border-color:rgba(72,194,247,.5)}
+      .app .cover-command:active{transform:scale(.97)}
+      .app .cover-command.cover-stop{background:rgba(48,116,157,.25);border-color:rgba(68,176,226,.3)}
+      .app .cover-command ha-icon{--mdc-icon-size:21px}
+      @media(max-width:520px){.app .cover-control{grid-template-columns:58px minmax(0,1fr);gap:9px;padding:10px!important}.app .cover-control-visual{height:92px}.app .cover-control-heading strong{font-size:13px}.app .cover-command{min-height:44px;font-size:9px}}
       @media(max-width:760px){.app .room-climate-cover-row{grid-template-columns:1fr}}
       .top-info .internet-speed-indicator{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#8ce8f2;font-size:13px;font-weight:700;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
       .top-info .internet-speed-indicator ha-icon{color:#35d7ed;--mdc-icon-size:20px}
