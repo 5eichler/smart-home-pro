@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.1**
+**Version 3.1.2**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -31,10 +31,10 @@ einer eigenen Dashboard-Oberfläche.
 
 -   Eine laufende Home-Assistant-Installation mit Lovelace.
 -   Zugriff auf die Home-Assistant-Bereiche, Geräte und Entitäten.
--   Für die Energieansicht Leistungssensoren (W oder kW). Für Summen und
-    Verbrauchswerte zusätzlich von Home Assistant erfasste
-    Langzeitstatistiken.
--   Für die Tages-Energie der Räume und das Diagramm **Energieverbrauch**
+-   Für Energiefluss und Leistungsverteilung Leistungssensoren (W oder kW). Für
+    Energieverteilungen zusätzlich Energiesensoren (Wh, kWh oder MWh) mit
+    von Home Assistant erfassten Langzeitstatistiken.
+-   Für die Tages-Energie der Räume und das Diagramm **Energieverteilung**
     Energiesensoren (Wh, kWh oder MWh) mit Langzeitstatistik.
 -   Optional: Wetter-, NINA-, Kalender- und Fahrzeug-Integrationen.
 
@@ -158,7 +158,7 @@ ist; prüfe zunächst die zugehörige Entität in Home Assistant.
 - **Einklappen / Ausklappen:** Verkleinert bzw. vergrößert die
   Navigation. Der Zustand wird gespeichert.
 - **Übersicht:** Status- und Raumkacheln.
-- **Energie:** Energiefluss, Diagramme, Leistungssensoren und
+- **Energie:** Energiefluss, Leistungsverteilung, Energieverteilung und
   Zusammenfassung.
 - **Fahrzeuge:** Ausgewählte Fahrzeuggeräte und deren Werte.
 - **Räume:** Jeder Eintrag öffnet die Raumseite des Bereichs. Die Zahl
@@ -263,9 +263,9 @@ Auf schmalen Displays stehen Licht und Schalter untereinander.
 
 ## Energie
 
-Die Energieseite zeigt von oben nach unten: **Energiefluss**, **Aktuelle
-Leistungsverteilung** und **Energieverbrauch**, **Leistungssensoren** und
-**Zusammenfassung**.
+Die Energieseite zeigt von oben nach unten: **Energiefluss**, die beiden
+nebeneinander angeordneten Diagramme **Leistungsverteilung** und
+**Energieverteilung** sowie die **Zusammenfassung**.
 
 ### Energiefluss
 
@@ -303,53 +303,28 @@ Ist die Darstellung vertauscht, aktiviere unter **Einstellungen →
 Energie** beim betreffenden Sensor **Vorzeichen umkehren**. Leistungswerte
 werden ohne Minuszeichen angezeigt.
 
-### Aktuelle Leistungsverteilung
+### Leistungsverteilung
 
-Ein Ringdiagramm mit Legende zeigt, wie sich die aktuelle Leistung auf die
-Sensoren verteilt. In der Mitte steht die Summe der Sensorleistung,
-darüber der Hausverbrauch.
+Ein Ringdiagramm zeigt die aktuelle Leistung der ausgewählten Geräte.
+Gerätenamen und Messwerte stehen rund um den Kreis; Verbindungslinien
+verweisen auf den jeweiligen Kreisanteil. In der Kreismitte steht die
+Summe der erfassten Sensorleistung.
 
-- Berücksichtigt werden alle `sensor.*`-Leistungssensoren (W/kW) mit
-  einem Wert über 0 W, sofern sie in den Einstellungen nicht abgewählt
-  wurden. Anfangs sind alle ausgewählt.
-- **%** bzw. **Wert** wechselt zwischen Prozent und Watt. Diese Wahl wird
-  nicht gespeichert.
-- Anteile bis 2 % werden als **Weitere Verbraucher** zusammengefasst.
-- Liegt der Hausverbrauch über der Sensorsumme, erscheint der Rest grau
-  als **Nicht einzeln erfasst**. Andernfalls beziehen sich die Anteile
-  auf die Sensorsumme.
+- **%** bzw. **Wert** wechselt zwischen Anteilen und Watt.
+- Geräte mit einem Anteil bis einschließlich 2 % werden als **Weitere
+  Verbraucher** zusammengefasst.
+- Der Hausverbrauch wird nur als Bezugsgröße für den nicht einzeln
+  erfassten Anteil verwendet, nicht als zusätzliches Gerät gezählt.
 - Das Widget aktualisiert sich einmal pro Minute.
 
-> **Tipp:** Wähle die Sensoren für Solar, Netz, Hausverbrauch und Batterie
-> in dieser Liste ab, damit sie nicht als Verbraucher mitgezählt werden.
+### Energieverteilung
 
-### Energieverbrauch
-
-Ein Ringdiagramm zeigt den Verbrauch der ausgewählten **Energiesensoren**
-für **Tag** (heute), **Monat** (laufender Monat) oder **Jahr** (laufendes
-Jahr). In der Mitte steht die Gesamtsumme in kWh. **%** und **Wert**
-wechseln die Beschriftung; Anteile bis 2 % erscheinen als **Weitere
-Verbraucher**. Zeitraum und Darstellung werden gespeichert.
-
-Die Sensoren wählst du unter **Einstellungen → Energie →
-Energieverbrauch-Kreis**. Ein Gesamtzähler des Hauses sollte dort
-abgewählt werden, sonst wird der Verbrauch doppelt gezählt.
-
-### Leistungssensoren
-
-Hier erscheinen die ausgewählten Verbraucher als Kacheln mit aktueller
-Leistung und dem Verbrauch des gewählten Zeitraums (**Tag**, **Monat**,
-**Jahr**). Der Verbrauch wird aus den Mittelwert-Statistiken des
-Leistungssensors berechnet.
-
-- Das Symbol leuchtet, wenn ein demselben Gerät zugeordneter Schalter
-  eingeschaltet ist. Ohne eindeutige Zuordnung bleibt es dunkel.
-- Sensoren, deren Titel auf eine Wallbox oder ein Fahrzeug hindeutet,
-  erhalten ein Ladestationssymbol.
-- Ein Klick öffnet den Home-Assistant-Detaildialog.
-
-Auswahl und eigene Titel legst du unter **Einstellungen → Energie →
-Zusätzliche Leistungssensoren** fest.
+Ein Ringdiagramm zeigt die Verbrauchswerte der ausgewählten Geräte für
+**Tag** (heute), **Monat** (laufender Monat) oder **Jahr** (laufendes Jahr).
+Mehrere Energiesensoren desselben Geräts werden zu einem Gerätewert
+addiert. In der Kreismitte steht die Gesamtsumme in kWh. **%** und
+**Wert** wechseln die Beschriftung; Anteile bis 2 % erscheinen als
+**Weitere Verbraucher**. Zeitraum und Darstellung werden gespeichert.
 
 ### Zusammenfassung
 
@@ -436,13 +411,17 @@ Rechteverwaltung von Home Assistant.
 
 | Block | Zweck |
 | --- | --- |
-| **Leistungssensoren** | Sensoren für **Solar**, **Netz**, **Hausverbrauch**, **Batterie-Leistung**, **Wallbox** und **Batterie-Ladestand** zuordnen, bei Bedarf mit **Vorzeichen umkehren** |
-| **Zusätzliche Leistungssensoren** | Kacheln der Energieseite auswählen (**Anzeigen**) und benennen |
-| **Energieverbrauch-Kreis** | Energiesensoren für das Diagramm **Energieverbrauch** auswählen |
-| **Aktuelle Leistungsverteilung** | Leistungssensoren für die Verteilung auswählen |
+| **Leistungsquellen** | Sensoren für **Solar**, **Netz**, **Hausverbrauch**, **Batterie-Leistung**, **Wallbox** und **Batterie-Ladestand** zuordnen, bei Bedarf mit **Vorzeichen umkehren** |
+| **Geräte für Leistungsverteilung und Energieverteilung** | Eine gemeinsame Geräteliste für beide Diagramme. Jedes Gerät erscheint einmal, auch wenn es mehrere Leistungs- oder Energiesensoren besitzt. |
 
-Die letzten drei Blöcke bieten **Alle auswählen** und **Auswahl leeren**.
-Die Zuordnung wird nicht aus dem Home-Assistant-Energie-Dashboard
+Die gemeinsame Geräteliste bietet **Alle auswählen** und **Auswahl leeren**.
+Ein ausgewähltes Gerät wird in der Leistungsverteilung verwendet, wenn es
+mindestens einen Leistungssensor (W/kW) besitzt, und in der
+Energieverteilung, wenn es mindestens einen Energiesensor (Wh/kWh/MWh)
+besitzt. Geräte ohne den jeweils benötigten Sensortyp werden im
+entsprechenden Diagramm automatisch ausgelassen. Ausgeblendete Geräte und
+Entitäten werden nicht angeboten. Die Zuordnung der Leistungsquellen wird
+weiterhin separat gepflegt und nicht aus dem Home-Assistant-Energie-Dashboard
 übernommen.
 
 ## Speicherung und Datenschutz
@@ -504,6 +483,14 @@ verfügbar, entfällt der Eintrag.
 
 ### Version 3.x.x
 
+- Widgets **Aktuelle Leistungsverteilung** und **Energieverbrauch** in **Leistungsverteilung** und **Energieverteilung** umbenannt.
+- Leistungsverteilung zeigt Gerätenamen und Messwerte rund um den Kreis; Verbindungslinien verweisen auf den jeweiligen Kreisanteil.
+- Beide Verteilungsdiagramme verwenden eine gemeinsame, gerätebasierte Auswahl unter **Einstellungen → Energie**.
+- Jedes Gerät erscheint in der Auswahlliste nur einmal, auch wenn mehrere Leistungs- oder Energiesensoren vorhanden sind.
+- Die Leistungsverteilung verwendet ausschließlich Leistungssensoren ausgewählter Geräte; die Energieverteilung ausschließlich Energiesensoren ausgewählter Geräte.
+- Der separate Bereich **Leistungssensoren** mit Einzelkacheln auf der Energieseite sowie die dazugehörige Auswahl **Zusätzliche Leistungssensoren** wurden entfernt.
+- Mehrere Sensoren desselben Geräts werden im jeweiligen Diagramm zu einem Gerätewert zusammengefasst.
+- Vorhandene getrennte Sensor-Auswahlen werden bei der ersten Verwendung nach Möglichkeit in die gemeinsame Geräteauswahl überführt.
 - Status- und Raumkacheln; Raumkacheln per Ziehen und Ablegen sortierbar.
 - Statussymbole für eingeschaltete Lichter und Schalter sowie offene Türen
   und Fenster.
@@ -521,13 +508,12 @@ verfügbar, entfällt der Eintrag.
 - Vollbildmodus.
 - Energiefluss mit Hintergrundbildern, Illustrationen, animierten
   Verbindungen, farbigen Rahmen und Akkustandsanzeige.
-- **Aktuelle Leistungsverteilung** als Ringdiagramm mit Umschaltung
-  zwischen Prozent und Watt; Anteile bis 2 % werden als **Weitere
-  Verbraucher** zusammengefasst.
-- Neues Diagramm **Energieverbrauch** nach Geräten für Tag, Monat und
-  Jahr mit eigener Sensorauswahl.
-- **Leistungssensoren** mit eigener Zeitraum-Auswahl für den Verbrauch je
-  Kachel.
+- **Leistungsverteilung** und **Energieverteilung** als Ringdiagramme mit
+  umschaltbarer Prozent- und Wertanzeige; Anteile bis 2 % werden als
+  **Weitere Verbraucher** zusammengefasst.
+- Gemeinsame gerätebasierte Auswahl für beide Verteilungsdiagramme; jedes
+  Gerät wird nur einmal angeboten und je Diagramm nur mit passendem
+  Sensor verwendet.
 - **Zusammenfassung** für Tag, Monat und Jahr mit Vergleich zu Vortag,
   Vormonat oder Vorjahr. Die Auswahl **Aktuell** wurde entfernt.
 - Fuhrpark mit Fahrzeugkarten; der Kopfbereich „Deine Fahrzeuge“ wurde
