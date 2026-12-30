@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.0.79";
+const CARD_VERSION = "3.1.0";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -3339,140 +3339,375 @@ class SmartHomeProCard extends HTMLElement {
 
   _styles(assetDirectoryUrl) {
     return `
-      :host{display:block;color:var(--primary-text-color);font-family:var(--paper-font-body1_-_font-family,Roboto,Arial,sans-serif)}
-      .header-pop-trigger{border:0;background:transparent;color:#35d7ef;display:flex;align-items:center;gap:9px;font-size:16px;font-weight:650;cursor:pointer}.brand strong{font-size:27px}.nav.selected{border-left:4px solid #35d7ef!important;background:#35d7ef18!important;color:#35d7ef!important}.room-badge.lit{color:#35d7ef;text-shadow:0 0 12px #35d7ef;filter:drop-shadow(0 0 5px #35d7ef)}.header-popup-backdrop{position:absolute;inset:0;z-index:30;background:#0008;display:grid;place-items:start end;padding:76px 24px}.header-popup{position:relative;min-width:260px;padding:24px;border:1px solid #35d7ef66;border-radius:18px;background:var(--ha-card-background,#172233);box-shadow:0 18px 50px #0008}.header-popup h3{margin:0 0 14px;color:#35d7ef}.header-popup strong{font-size:20px}.header-popup p{color:var(--secondary-text-color)}.header-popup .modal-close{position:absolute;right:8px;top:8px}.vehicle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.vehicle-card{border:1px solid var(--divider-color);border-radius:18px;padding:18px;background:var(--ha-card-background,var(--card-background-color))}.vehicle-card header{display:flex;align-items:center;gap:12px;color:#35d7ef}.vehicle-card h2{margin:0;color:var(--primary-text-color)}.vehicle-card small{color:var(--secondary-text-color)}.vehicle-entity{width:100%;display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border:0;border-bottom:1px solid var(--divider-color);background:none;color:var(--primary-text-color);text-align:left}.vehicle-entity strong{color:#35d7ef}
-      .energy-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:8px 0 18px}.energy-toolbar h2{margin:0 0 4px;font-size:19px}.energy-toolbar p,.energy-note,.muted{color:var(--secondary-text-color);font-size:12px}
-      .energy-scene{border:1px solid rgba(115,140,180,.16);border-radius:22px;overflow:hidden;background:radial-gradient(ellipse at 52% 50%,#122338 0%,#0b1423 46%,#080e19 100%);box-shadow:0 18px 55px rgba(0,0,0,.24);color:#e8eefb}
-      .energy-scene-head{height:58px;display:flex;align-items:center;gap:10px;padding:0 20px;font-size:13px;color:#aab8d0}.energy-scene-head strong{font-size:16px;color:#eef4ff}.live-dot{width:7px;height:7px;border-radius:50%;background:#32d6a0;box-shadow:0 0 12px #32d6a0}.energy-badges{margin-left:auto;display:flex;gap:8px}.energy-badges span{padding:7px 11px;border-radius:20px;background:#ffffff0b;border:1px solid #ffffff12;font-size:11px}
+
+      /* Version 2.0 – cyan header, overview popups and energy photo cards */
+      :host{display:block;color:var(--primary-text-color);font-family:var(--paper-font-body1_-_font-family,Roboto,Arial,sans-serif);--shp-cyan:#27d7ed;--shp-glass-surface:rgba(5,6,8,.7);--shp-glass-border:rgba(255,255,255,.13);--shp-glass-highlight:rgba(255,255,255,.07)}
+      .header-pop-trigger{border:0;background:transparent;color:#35d7ef;display:flex;align-items:center;gap:9px;font-size:16px;font-weight:650;cursor:pointer}
+      .header-popup-backdrop{position:absolute;inset:0;z-index:30;display:grid;place-items:start end;padding:76px 24px}
+      .header-popup{position:relative;padding:24px;border:1px solid #35d7ef66;border-radius:18px;box-shadow:0 18px 50px #0008}
+      .header-popup h3{margin:0 0 14px;color:#35d7ef}
+      .header-popup strong{font-size:20px}
+      .header-popup p{color:var(--secondary-text-color)}
+      .header-popup .modal-close{position:absolute;right:8px;top:8px}
+      .energy-scene{color:#e8eefb}
+      .energy-scene-head{display:flex;align-items:center;gap:10px;font-size:13px}
       .energy-canvas{position:relative;min-height:550px;padding:22px 18px 18px;display:grid;grid-template-columns:minmax(210px,1fr) minmax(230px,1.15fr) minmax(210px,1fr);grid-template-rows:1fr auto;gap:16px;align-items:center}
-      .flow-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.72}.wire{fill:none;stroke-width:2}.wire-solar{stroke:#d9a83b}.wire-grid{stroke:#ff527c;stroke-dasharray:2 9;stroke-width:3}.wire-battery{stroke:#4c9aff}.wire-devices{stroke:#a77bff;stroke-dasharray:3 7}
-      .flow-source{position:relative;z-index:1;display:flex;align-items:center;gap:14px;min-height:142px;padding:18px;border:1px solid #7d91b51c;border-radius:19px;background:linear-gradient(145deg,#1b2638e8,#111a29f2);box-shadow:0 12px 32px #0003}.solar-source{grid-column:1;grid-row:1;align-self:start}.grid-source{grid-column:1;grid-row:1;align-self:end;border-color:#ff527c88;box-shadow:0 0 22px #ff527c1b}.battery-source{grid-column:3;grid-row:1;align-self:center}
-      .flow-illustration{width:86px;height:86px;display:grid;place-items:center;flex:none;border-radius:18px;background:#ffffff08}.solar-art{color:#e5b34b}.grid-art{color:#ff527c}.battery-art{color:#73aaff}.wallbox-art{color:#7ed7ff}.flow-source-info{display:flex;flex-direction:column;gap:7px;min-width:0}.flow-source-info small{font-size:11px;letter-spacing:1.6px;color:#8392ad;font-weight:700}.flow-source-info strong{font-size:27px;color:#e9f1ff}.flow-source-info strong:after{content:" W";font-size:10px;color:#8291aa}.flow-status{align-self:flex-start;border-radius:20px;padding:5px 9px;background:#e5b34b22;color:#e5b34b;font-size:10px;font-weight:800;letter-spacing:.8px}.grid-status{background:#ff527c22;color:#ff527c}.flow-percent{margin-left:auto;color:#c5d0e4;font-size:20px}
-      .house-core{position:relative;z-index:1;grid-column:2;grid-row:1;display:flex;align-items:center;flex-direction:column;gap:7px}.flow-legend{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;color:#b8c5dc;font-size:10px}.house-ring{width:220px;height:190px;border:8px solid #ff527c;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 24px #ff527c26;background:#0e1928}.house-art{width:130px;height:130px;display:grid;place-items:center;border-radius:28px;background:linear-gradient(145deg,#18334b,#101c2c);color:#3bd5ef}.house-core>strong{font-size:30px;color:#35d4e9}.house-core>strong:after{content:" W";font-size:11px;color:#91a3bd}.house-core>small{font-size:10px;letter-spacing:2px;color:#8192ae;font-weight:800}
-      .flow-device-strip{position:relative;z-index:1;grid-column:1/4;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.flow-device{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:3px 8px;padding:9px 11px;border-radius:14px;border:1px solid #7d91b51a;background:#111b2bd9;min-width:0}.flow-device>span{grid-row:1/3;color:#b69aff}.flow-device small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8999b5;font-size:10px;letter-spacing:.8px}.flow-device b{font-size:12px;color:#d9caff}.flow-device em{grid-column:2/4;font-size:10px;color:#8f9db5;font-style:normal}
-      .energy-flow{display:none}
-      .energy-node,.energy-hub{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:18px 10px;border:1px solid var(--divider-color);border-radius:14px;background:var(--primary-background-color);text-align:center;min-width:0}
-      .energy-node span{color:var(--state-icon-color,var(--primary-color))}.energy-node small,.energy-hub small{color:var(--secondary-text-color);font-size:12px}.energy-node strong,.energy-hub strong{font-size:19px}.energy-node.pv span{color:#d6a52c}.energy-node.ev span{color:var(--primary-color)}
-      .energy-flow-center{display:flex;flex-direction:column;align-items:center;gap:10px}.energy-hub{width:100%;border-color:var(--primary-color)}.energy-hub ha-icon{color:var(--primary-color)}.energy-branches{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.energy-branches span{font-size:11px;color:var(--secondary-text-color);padding:6px 9px;border-radius:20px;background:var(--secondary-background-color,var(--primary-background-color))}
-      .energy-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0}.energy-stat{display:flex;flex-direction:column;gap:7px;padding:16px;border:1px solid var(--divider-color);border-radius:14px;background:var(--ha-card-background,var(--card-background-color))}.energy-stat small,.energy-stat span{font-size:11px;color:var(--secondary-text-color)}.energy-stat strong{font-size:21px}.energy-note{padding:14px}
-      .energy-setting{display:grid;grid-template-columns:minmax(180px,1fr) minmax(200px,1.3fr) minmax(140px,.8fr);align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--divider-color)}.energy-setting:last-child{border-bottom:0}.energy-setting strong,.energy-setting small{display:block}.energy-setting small{font-size:11px;color:var(--secondary-text-color);margin-top:3px}.energy-setting select,.setting-row select{width:100%;min-width:0;padding:9px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:var(--primary-text-color)}.energy-setting code{font-size:10px;overflow-wrap:anywhere;color:var(--secondary-text-color)}
-      .room-modal-backdrop{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:22px}.room-modal{width:min(900px,100%);max-height:88%;overflow:auto;background:var(--primary-background-color);border:1px solid var(--divider-color);border-radius:18px;padding:22px;box-shadow:0 20px 70px rgba(0,0,0,.35)}.room-modal-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--divider-color);padding-bottom:14px}.room-modal-head h2{margin:0;font-size:21px}.room-modal-head p{margin:4px 0 0;color:var(--secondary-text-color);font-size:12px}.modal-close{border:0;background:var(--secondary-background-color);border-radius:10px;padding:8px;cursor:pointer}.popup-section{margin-top:18px}.popup-section h3,.energy-room-group h3{font-size:14px;margin:0 0 10px}.popup-device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.popup-device{border:1px solid var(--divider-color);background:var(--ha-card-background,var(--card-background-color));border-radius:13px;padding:14px;min-width:0}.popup-device.is-on{border-color:var(--primary-color)}.popup-device-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.popup-device-icon{color:var(--primary-color)}.popup-device strong{display:block;font-size:13px}.popup-device small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:5px}.toggle-switch{width:42px;height:24px;border:0;border-radius:20px;background:var(--disabled-text-color);padding:3px;cursor:pointer}.toggle-switch i{display:block;width:18px;height:18px;background:white;border-radius:50%;transition:transform .15s}.toggle-switch.checked{background:var(--primary-color)}.toggle-switch.checked i{transform:translateX(18px)}.popup-pill{font-size:10px;color:var(--secondary-text-color);background:var(--secondary-background-color);padding:4px 7px;border-radius:20px}.climate-temperatures{display:flex;justify-content:space-between;margin:12px 0}.climate-temperatures span{display:grid;gap:4px}.climate-temperatures small{font-size:10px}.climate-temperatures b{font-size:21px}.temp-slider{width:100%;accent-color:var(--primary-color)}.climate-actions{display:flex;gap:6px;align-items:center;margin-top:10px}.climate-actions select{min-width:0;flex:1;background:var(--secondary-background-color);color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:8px;padding:7px}.popup-all-list{border:1px solid var(--divider-color);border-radius:12px;overflow:hidden}.popup-list-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--divider-color);font-size:12px}.popup-list-row:last-child{border-bottom:0}.popup-list-row>span:first-child{display:flex;align-items:center;gap:8px;flex:1;min-width:0}.popup-list-row>span:nth-child(2){color:var(--secondary-text-color)}.room-pv-flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:center;margin-bottom:12px;padding:12px;border:1px solid var(--divider-color);border-radius:13px;background:var(--ha-card-background,var(--card-background-color))}.pv-flow-node{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-width:0}.pv-flow-node ha-icon{color:var(--primary-color)}.pv-flow-node small,.pv-flow-node b{font-size:11px;overflow-wrap:anywhere}.pv-flow-node b{font-size:12px}.pv-flow-node.central{border:1px solid var(--primary-color);border-radius:10px;padding:8px}.pv-flow-arrows{text-align:center;color:var(--primary-color);font-size:18px}.pv-flow-arrows small{display:block;font-size:9px;color:var(--secondary-text-color)}.room-energy-grid,.energy-room-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:9px}.energy-room-group{margin:14px 0}.energy-room-group .energy-stat{padding:12px}.energy-room-group .energy-stat strong{font-size:17px}
-      .room-performance-energy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 14px;border:1px solid var(--divider-color);border-radius:13px;background:var(--ha-card-background,var(--card-background-color))}.room-performance-metric{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}.room-performance-metric>span{display:flex;align-items:center;gap:8px;min-width:0;color:var(--secondary-text-color)}.room-performance-metric ha-icon{color:var(--primary-color);flex:none}.room-performance-metric small{font-size:11px}.room-performance-metric strong{font-size:18px;white-space:nowrap}@media(max-width:520px){.room-performance-energy{grid-template-columns:1fr}}
-      *{box-sizing:border-box}.app{position:relative;display:flex;flex-direction:column;background:var(--primary-background-color);border:1px solid var(--divider-color);border-radius:18px;overflow:hidden;min-height:720px}.version-footer{padding:8px 16px 10px;text-align:right;font-size:10px;letter-spacing:.2px;color:var(--secondary-text-color);background:var(--primary-background-color);border-top:1px solid var(--divider-color);opacity:.85}
+      .flow-source{position:relative;z-index:1;display:flex;align-items:center;gap:14px;min-height:142px;padding:18px}
+      .solar-source{grid-column:1;grid-row:1;align-self:start}
+      .grid-source{grid-column:1;grid-row:1;align-self:end;border-color:#ff527c88;box-shadow:0 0 22px #ff527c1b}
+      .battery-source{grid-column:3;grid-row:1;align-self:center}
+      .flow-illustration{width:86px;height:86px;display:grid;place-items:center;flex:none;border-radius:18px;background:#ffffff08}
+      .solar-art{color:#e5b34b}
+      .grid-art{color:#ff527c}
+      .battery-art{color:#73aaff}
+      .wallbox-art{color:#7ed7ff}
+      .flow-source-info{display:flex;flex-direction:column;gap:7px;min-width:0}
+      .flow-source-info small{font-size:11px;letter-spacing:1.6px;color:#8392ad;font-weight:700}
+      .flow-source-info strong{font-size:27px;color:#e9f1ff}
+      .flow-source-info strong:after{content:" W";font-size:10px;color:#8291aa}
+      .flow-status{align-self:flex-start;border-radius:20px;padding:5px 9px;background:#e5b34b22;color:#e5b34b;font-size:10px;font-weight:800;letter-spacing:.8px}
+      .flow-percent{margin-left:auto;color:#c5d0e4;font-size:20px}
+      .energy-stat{display:flex;flex-direction:column;gap:7px;padding:16px}
+      .energy-stat small,.energy-stat span{font-size:11px;color:var(--secondary-text-color)}
+      .energy-stat strong{font-size:21px}
+      .setting-row select{width:100%;min-width:0;padding:9px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:var(--primary-text-color)}
+      .room-modal-backdrop{position:absolute;inset:0;z-index:20;display:flex;justify-content:center}
+      .room-modal{overflow:auto;border:1px solid var(--divider-color);border-radius:18px;padding:22px;box-shadow:0 20px 70px rgba(0,0,0,.35);max-height:min(88%,calc(100% - 48px))!important}
+      .room-modal-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--divider-color);padding-bottom:14px}
+      .room-modal-head h2{margin:0;font-size:21px}
+      .room-modal-head p{margin:4px 0 0;color:var(--secondary-text-color);font-size:12px}
+      .modal-close{border:0;background:var(--secondary-background-color);border-radius:10px;padding:8px;cursor:pointer}
+      .popup-section{margin-top:18px}
+      .popup-section h3,.energy-room-group h3{font-size:14px;margin:0 0 10px}
+      .popup-device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+      .popup-device{padding:14px;min-width:0}
+      .popup-device.is-on{border-color:var(--primary-color)}
+      .popup-device-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+      .popup-device-icon{color:var(--primary-color)}
+      .popup-device strong{display:block;font-size:13px}
+      .popup-device small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:5px}
+      .toggle-switch{width:42px;height:24px;border:0;border-radius:20px;background:var(--disabled-text-color);padding:3px;cursor:pointer}
+      .toggle-switch i{display:block;width:18px;height:18px;background:white;border-radius:50%;transition:transform .15s}
+      .toggle-switch.checked{background:var(--primary-color)}
+      .toggle-switch.checked i{transform:translateX(18px)}
+      .popup-pill{font-size:10px;color:var(--secondary-text-color);background:var(--secondary-background-color);padding:4px 7px;border-radius:20px}
+      .climate-actions{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}
+      .climate-actions select{min-width:0;flex:1;background:var(--secondary-background-color);color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:8px;padding:7px}
+      .popup-all-list{border:1px solid var(--divider-color);border-radius:12px;overflow:hidden}
+      .popup-list-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--divider-color);font-size:12px}
+      .popup-list-row:last-child{border-bottom:0}
+      .popup-list-row>span:first-child{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+      .room-energy-grid,.energy-room-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:9px}
+      .energy-room-group{margin:14px 0}
+      .energy-room-group .energy-stat{padding:12px}
+      .energy-room-group .energy-stat strong{font-size:17px}
+      .room-performance-energy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 14px;border:1px solid var(--divider-color);border-radius:13px;background:var(--ha-card-background,var(--card-background-color))}
+      .room-performance-metric{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+      .room-performance-metric>span{display:flex;align-items:center;gap:8px;min-width:0;color:var(--secondary-text-color)}
+      .room-performance-metric ha-icon{color:var(--primary-color);flex:none}
+      .room-performance-metric small{font-size:11px}
+      .room-performance-metric strong{font-size:18px;white-space:nowrap}
+      @media(max-width:520px){
+        .room-performance-energy{grid-template-columns:1fr}
+      }
+      *{box-sizing:border-box}
+      .app{position:relative;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;min-height:720px}
+      .version-footer{padding:8px 16px 10px;text-align:right;font-size:10px;letter-spacing:.2px;color:var(--secondary-text-color);background:var(--primary-background-color);border-top:1px solid var(--divider-color);opacity:.85}
       .topbar{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:var(--ha-card-background,var(--card-background-color));border-bottom:1px solid var(--divider-color);gap:16px}
-      .brand,.top-info,.user,.weather{display:flex;align-items:center;gap:10px}.brand strong{font-size:18px}.brand small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:3px}
-      .top-info{gap:18px;color:var(--secondary-text-color);font-size:13px}.gear,.refresh,.nav,.area-card,.entity-card,.filters button{font:inherit;cursor:pointer}
-      button{color:inherit}.gear,.fullscreen-toggle{border:0;background:transparent;border-radius:10px;padding:9px}.gear:hover,.fullscreen-toggle:hover,.refresh:hover{background:var(--secondary-background-color)}
-      .body{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:644px}.sidebar{background:var(--secondary-background-color);padding:18px 12px;display:flex;flex-direction:column;gap:5px;border-right:1px solid var(--divider-color)}
+      .brand,.top-info,.user,.weather{display:flex;align-items:center;gap:10px}
+      .brand small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:3px}
+      .top-info{color:var(--secondary-text-color);font-size:13px}
+      .gear,.refresh,.nav,.area-card,.entity-card,.filters button{font:inherit;cursor:pointer}
+      button{color:inherit}
+      .gear,.fullscreen-toggle{border:0;background:transparent;border-radius:10px;padding:9px}
+      .gear:hover,.fullscreen-toggle:hover,.refresh:hover{background:var(--secondary-background-color)}
+      .body{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:644px}
+      .sidebar{background:var(--secondary-background-color);padding:18px 12px;display:flex;flex-direction:column;gap:5px;border-right:1px solid var(--divider-color)}
       .nav{border:0;background:transparent;border-radius:10px;padding:11px 12px;display:flex;align-items:center;gap:11px;text-align:left;color:var(--secondary-text-color);width:100%;min-width:0}
-      .nav span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.nav small{font-size:11px;opacity:.7}.nav:hover,.nav.selected{border-left:4px solid #35d7ef!important;background:color-mix(in srgb,#35d7ef 13%,var(--secondary-background-color))!important;color:#35d7ef!important}background:var(--primary-background-color);color:var(--primary-text-color)}.nav.selected{border-left:4px solid #35d7ef!important;background:color-mix(in srgb,#35d7ef 13%,var(--secondary-background-color))!important;color:#35d7ef!important}box-shadow:inset 3px 0 var(--primary-color)}
-      .nav-label{font-size:10px;letter-spacing:1.2px;color:var(--secondary-text-color);padding:17px 12px 6px}.nav-divider{height:1px;flex:none;background:var(--divider-color);margin:8px 8px 5px;opacity:.9}.nav-divider-settings{margin:8px 8px 8px}.nav-spacer{flex:1}
-      .main{padding:26px;min-width:0}.page-title,.section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.page-title h1{font-size:25px;margin:0 0 5px}.page-title p,.section-head p{margin:0;color:var(--secondary-text-color);font-size:13px}
+      .nav span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+      .nav small{font-size:11px;opacity:.7}
+      .nav:hover,.nav.selected{border-left:4px solid #35d7ef!important;background:color-mix(in srgb,#35d7ef 13%,var(--secondary-background-color))!important;color:#35d7ef!important}
+      .nav-divider{height:1px;flex:none;background:var(--divider-color);margin:8px 8px 5px;opacity:.9}
+      .nav-divider-settings{margin:8px 8px 8px}
+      .nav-spacer{flex:1}
+      .main{padding:26px;min-width:0}
+      .page-title,.section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+      .page-title h1{font-size:25px;margin:0 0 5px}
+      .page-title p,.section-head p{margin:0;color:var(--secondary-text-color);font-size:13px}
       .refresh,.primary{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--divider-color);background:var(--ha-card-background,var(--card-background-color));border-radius:10px;padding:9px 12px}
-      .overview-mini-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 24px}.overview-mini{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid var(--divider-color);border-radius:13px;background:var(--ha-card-background,var(--card-background-color));min-width:0}.overview-mini .mini-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:11px;background:color-mix(in srgb,var(--primary-color) 14%,transparent);color:var(--primary-color)}.overview-mini small{display:block;color:var(--secondary-text-color);font-size:11px}.overview-mini strong{display:block;font-size:17px}.overview-mini em{font-size:11px;font-style:normal;color:var(--secondary-text-color);font-weight:400}.overview-mini.is-warning{border-color:var(--error-color,#e35b65)}.overview-mini.is-warning .mini-icon{color:var(--error-color,#e35b65);background:color-mix(in srgb,var(--error-color,#e35b65) 14%,transparent)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:28px}.stat{display:flex;align-items:center;gap:14px;padding:17px;background:var(--ha-card-background,var(--card-background-color));border:1px solid var(--divider-color);border-radius:14px}.stat ha-icon{color:var(--primary-color)}.stat strong{font-size:22px;display:block}.stat small{color:var(--secondary-text-color)}
-      .section-head{margin:26px 0 14px}.section-head h2{font-size:17px;margin:0 0 4px}.filters{display:flex;gap:6px;flex-wrap:wrap}.filters button{border:1px solid var(--divider-color);background:var(--ha-card-background,var(--card-background-color));border-radius:18px;padding:7px 10px;font-size:12px;display:flex;align-items:center;gap:5px}.filters button.active{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
-      .area-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}.area-card{text-align:left;padding:18px;border:1px solid var(--divider-color);background:var(--ha-card-background,var(--card-background-color));border-radius:15px;min-height:145px}.area-card:hover,.entity-card:hover{border-color:var(--primary-color);transform:translateY(-1px)}.area-icon{color:var(--primary-color);margin-bottom:13px}.area-title{font-weight:650;font-size:15px}.area-count{font-size:12px;color:var(--secondary-text-color);margin-top:4px}.area-stats{display:flex;gap:12px;margin-top:16px;color:var(--secondary-text-color);font-size:12px}.area-stats span{display:flex;align-items:center;gap:4px}
-      .room-section{margin:22px 0 28px}.room-section-head{display:flex;align-items:center;gap:11px;margin-bottom:12px}.room-section-icon{width:38px;height:38px;border-radius:11px;background:var(--secondary-background-color);display:grid;place-items:center;color:var(--primary-color)}.room-section-head h3{font-size:15px;margin:0 0 3px}.room-section-head small{font-size:11px;color:var(--secondary-text-color)}
-      .entity-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.entity-card{border:1px solid var(--divider-color);background:var(--ha-card-background,var(--card-background-color));border-radius:13px;padding:13px;min-width:0;transition:.15s}.entity-card:hover{border-color:var(--primary-color)}.entity-details{display:block;text-align:left;width:100%;border:0;background:transparent;padding:0;cursor:pointer;color:inherit}.entity-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.entity-icon{color:var(--secondary-text-color)}.entity-card.is-on .entity-icon{color:var(--state-active-color,var(--primary-color))}.entity-state{font-size:11px;color:var(--secondary-text-color);background:var(--secondary-background-color);border-radius:20px;padding:5px 8px}.entity-card strong{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.entity-card small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .entity-actions{display:flex;align-items:center;justify-content:space-between;gap:7px;border-top:1px solid var(--divider-color);margin-top:12px;padding-top:10px}.detail-action,.quick-action{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:8px;padding:7px 9px;font-size:11px;cursor:pointer;background:var(--secondary-background-color);color:var(--primary-text-color)}.quick-action{background:var(--primary-color);color:white}.quick-action.active{background:var(--secondary-background-color);color:var(--primary-text-color)}.action-hint{font-size:10px;color:var(--secondary-text-color)}
-      .empty,.warning,.settings-card{padding:18px;border:1px solid var(--divider-color);border-radius:13px;background:var(--ha-card-background,var(--card-background-color));color:var(--secondary-text-color)}.warning{border-color:var(--error-color);margin-bottom:16px}.settings-card{margin-bottom:14px}.settings-card h2{font-size:16px;color:var(--primary-text-color);margin:0 0 12px}.settings-card p{font-size:13px;line-height:1.6}.settings-disclosure{padding:0;overflow:hidden}.settings-disclosure-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;cursor:pointer;list-style:none;user-select:none}.settings-disclosure-heading::-webkit-details-marker{display:none}.settings-disclosure-heading::after{content:"";width:8px;height:8px;flex:none;border-right:2px solid var(--secondary-text-color);border-bottom:2px solid var(--secondary-text-color);transform:rotate(45deg);transition:transform .18s ease;margin:0 3px 4px 0}.settings-disclosure[open]>.settings-disclosure-heading::after{transform:rotate(225deg);margin-bottom:-4px}.settings-disclosure-heading h2{margin:0}.settings-disclosure-content{padding:0 18px 18px}.setting-row{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-top:1px solid var(--divider-color);gap:16px}.setting-row strong,.setting-row small{display:block}.setting-row small{font-size:12px;color:var(--secondary-text-color);margin-top:4px}.setting-row input{width:18px;height:18px;accent-color:var(--primary-color)}
+      .overview-mini-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+      .overview-mini{display:flex;align-items:center;gap:12px;min-width:0}
+      .overview-mini .mini-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:11px}
+      .overview-mini small{display:block;font-size:11px}
+      .overview-mini strong{display:block;font-size:17px}
+      .overview-mini em{font-size:11px;font-style:normal;font-weight:400}
+      .overview-mini.is-warning .mini-icon{color:var(--error-color,#e35b65);background:color-mix(in srgb,var(--error-color,#e35b65) 14%,transparent)}
+      .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:28px}
+      .stat{display:flex;align-items:center;gap:14px;padding:17px}
+      .stat ha-icon{color:var(--primary-color)}
+      .stat strong{font-size:22px;display:block}
+      .popup-list-row>span:nth-child(2),.stat small{color:var(--secondary-text-color)}
+      .section-head{margin:26px 0 14px}
+      .section-head h2{font-size:17px;margin:0 0 4px}
+      .filters{display:flex;gap:6px;flex-wrap:wrap}
+      .filters button{border:1px solid var(--divider-color);background:var(--ha-card-background,var(--card-background-color));border-radius:18px;padding:7px 10px;font-size:12px;display:flex;align-items:center;gap:5px}
+      .filters button.active{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
+      .area-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+      .area-icon{color:var(--primary-color);margin-bottom:13px}
+      .area-title{font-weight:650;font-size:15px}
+      .room-section{margin:22px 0 28px}
+      .room-section-head{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+      .room-section-icon{width:38px;height:38px;border-radius:11px;background:var(--secondary-background-color);display:grid;place-items:center;color:var(--primary-color)}
+      .room-section-head h3{font-size:15px;margin:0 0 3px}
+      .room-section-head small{font-size:11px;color:var(--secondary-text-color)}
+      .entity-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+      .entity-card{min-width:0;transition:.15s}
+      .entity-details{display:block;text-align:left;width:100%;border:0;background:transparent;padding:0;cursor:pointer;color:inherit}
+      .entity-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+      .entity-icon{color:var(--secondary-text-color)}
+      .entity-card.is-on .entity-icon{color:var(--state-active-color,var(--primary-color))}
+      .entity-state{font-size:11px;color:var(--secondary-text-color);background:var(--secondary-background-color);border-radius:20px;padding:5px 8px}
+      .entity-card strong{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .entity-card small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .entity-actions{display:flex;align-items:center;justify-content:space-between;gap:7px;border-top:1px solid var(--divider-color);margin-top:12px;padding-top:10px}
+      .detail-action,.quick-action{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:8px;padding:7px 9px;font-size:11px;cursor:pointer;background:var(--secondary-background-color);color:var(--primary-text-color)}
+      .quick-action{background:var(--primary-color);color:white}
+      .quick-action.active{background:var(--secondary-background-color);color:var(--primary-text-color)}
+      .action-hint{font-size:10px;color:var(--secondary-text-color)}
+      .empty,.warning,.settings-card{padding:18px;border:1px solid var(--divider-color);border-radius:13px;background:var(--ha-card-background,var(--card-background-color));color:var(--secondary-text-color)}
+      .warning{border-color:var(--error-color);margin-bottom:16px}
+      .settings-card,.settings-tab-content .settings-card{margin-bottom:14px}
+      .settings-card h2{font-size:16px;color:var(--primary-text-color);margin:0 0 12px}
+      .settings-card p{font-size:13px;line-height:1.6}
+      .settings-disclosure{padding:0;overflow:hidden}
+      .settings-disclosure-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;cursor:pointer;list-style:none;user-select:none}
+      .settings-disclosure-heading::-webkit-details-marker{display:none}
+      .settings-disclosure-heading::after{content:"";width:8px;height:8px;flex:none;border-right:2px solid var(--secondary-text-color);border-bottom:2px solid var(--secondary-text-color);transform:rotate(45deg);transition:transform .18s ease;margin:0 3px 4px 0}
+      .settings-disclosure[open]>.settings-disclosure-heading::after{transform:rotate(225deg);margin-bottom:-4px}
+      .settings-disclosure-heading h2{margin:0}
+      .settings-disclosure-content{padding:0 18px 18px}
+      .setting-row{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-top:1px solid var(--divider-color);gap:16px}
       .room-tile-settings-list{display:grid;gap:0}
       .room-tile-settings-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0;border-top:1px solid var(--divider-color)}
       .room-tile-settings-heading{flex:0 0 150px;min-width:110px}
-      .room-tile-settings-heading strong,.room-tile-settings-heading small{display:block}
-      .room-tile-settings-heading small{font-size:12px;color:var(--secondary-text-color);margin-top:4px}
       .room-tile-settings-controls{display:flex;align-items:end;justify-content:flex-end;gap:12px;flex:1;min-width:0}
       .room-tile-control{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;color:var(--secondary-text-color)}
       .room-tile-control>span{white-space:nowrap}
       .room-tile-title-control{flex:1 1 180px}
       .room-tile-title-control .room-title-input{box-sizing:border-box;width:100%!important;max-width:none;height:36px!important}
-
-      .background-media-backdrop{position:fixed;inset:0;z-index:1000;display:grid;align-items:start;justify-items:center;overflow-y:auto;padding:24px 20px;background:#0009}
-      .background-media-dialog{display:flex;flex-direction:column;width:min(620px,96vw);max-height:min(760px,88vh);overflow:hidden;border:1px solid var(--divider-color);border-radius:16px;background:var(--card-background-color);color:var(--primary-text-color);box-shadow:0 24px 70px #0005}
-      .background-media-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:18px 20px;border-bottom:1px solid var(--divider-color)}
-      .background-media-header h2{margin:0;font-size:18px}.background-media-header p{margin:5px 0 0;color:var(--secondary-text-color);font-size:12px}
-      .background-media-close{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:var(--secondary-background-color);color:var(--primary-text-color);cursor:pointer}
-      .background-media-toolbar{display:flex;align-items:center;gap:12px;min-height:44px;padding:7px 16px;border-bottom:1px solid var(--divider-color);font-size:12px;color:var(--secondary-text-color)}
-      .background-media-list{min-height:100px;overflow:auto;padding:8px 12px}.background-media-entry{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:var(--primary-text-color);text-align:left;cursor:pointer}.background-media-entry:hover{background:var(--secondary-background-color)}
-      .background-media-icon{display:grid;place-items:center;color:var(--primary-color);flex:none}.background-media-entry-name{min-width:0;flex:1;overflow-wrap:anywhere}.background-media-loading{font-size:11px;color:var(--secondary-text-color)}
-      .background-media-message{padding:18px 10px;color:var(--secondary-text-color);font-size:13px}.background-media-message.is-error{color:var(--error-color,#c62828)}
-      .tile-background-foreground{position:absolute!important;inset:0!important;z-index:0!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;border-radius:inherit;pointer-events:none;filter:brightness(.64) saturate(.9)}
-      .app .main[data-room-view]{position:relative;isolation:isolate}.app .main[data-room-view]>*:not(.tile-background-foreground){position:relative;z-index:1}
-      .app .room-modal[data-room-area]{position:relative;isolation:isolate}.app .room-modal[data-room-area]>*:not(.tile-background-foreground){position:relative;z-index:1}
-      .app .summary-tile{position:relative;isolation:isolate;overflow:hidden}.app .summary-tile>*:not(.tile-background-foreground){position:relative;z-index:1}
-      .tile-background-preview-wrap{display:flex;align-items:center;gap:8px;flex:none;min-width:0}.tile-background-preview{width:62px;height:44px;flex:none;border:1px solid var(--divider-color);border-radius:8px;background-color:var(--secondary-background-color);background-image:var(--tile-preview-background,none);background-size:cover;background-position:center;box-shadow:0 2px 6px #0002}.tile-background-preview.is-unavailable{display:grid;place-items:center;color:var(--secondary-text-color);background-image:none}.tile-background-preview-wrap>small{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--secondary-text-color);font-size:11px}
+      .app .main[data-room-view],.app .room-modal[data-room-area]{position:relative;isolation:isolate}
+      .app .summary-tile{position:relative;isolation:isolate;overflow:hidden}
+      .app .main[data-room-view]>*:not(.tile-background-foreground),.app .room-modal[data-room-area]>*:not(.tile-background-foreground),.app .summary-tile>*:not(.tile-background-foreground){position:relative;z-index:1}
       .tile-background-reset{flex:none;padding:8px 10px;border:1px solid var(--divider-color);border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:11px;cursor:pointer}
       .room-tile-hide-control{flex:0 0 auto;flex-direction:row;align-items:center;gap:7px;padding:0 4px 9px;color:var(--primary-text-color);white-space:nowrap}
-      .room-tile-hide-control input{width:18px;height:18px;accent-color:var(--primary-color)}
-      @media(max-width:700px){.room-tile-settings-row{align-items:stretch;flex-direction:column;gap:10px}.room-tile-settings-heading{flex:auto}.room-tile-settings-controls{justify-content:stretch;flex-wrap:wrap}.room-tile-title-control{flex:1 1 180px}.room-tile-hide-control{padding:0 4px 5px}}.hide-group{border-top:1px solid var(--divider-color);margin-top:8px}.hide-device-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}.hide-device-toggle{display:flex;align-items:center;gap:9px;flex:1;min-width:0;text-align:left;border:0;background:transparent;color:var(--primary-text-color);padding:5px 0;cursor:pointer}.hide-device-toggle ha-icon{color:var(--secondary-text-color);flex:none}.hide-device-toggle span{min-width:0}.hide-device-toggle strong,.hide-device-toggle small{display:block}.hide-device-toggle small{font-size:12px;color:var(--secondary-text-color);margin-top:4px}.hide-device-check{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--secondary-text-color);white-space:nowrap}.hide-device-check input{width:18px;height:18px;accent-color:var(--primary-color)}.hide-entities{padding-left:27px}.hide-entities .setting-row{padding:9px 0}.hide-entities strong{font-weight:500}.hide-group.collapsed .hide-entities{display:none}.primary{background:var(--primary-color);color:white;border:0}
-      .compact .entity-card{padding:10px}.compact .area-card{min-height:125px;padding:14px}
-      @media(max-width:700px){.room-pv-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.room-modal-backdrop{padding:8px}.room-modal{padding:14px;max-height:94%}.popup-list-row{flex-wrap:wrap}.energy-flow{grid-template-columns:1fr}.energy-setting{grid-template-columns:1fr}.energy-toolbar{align-items:flex-start;flex-direction:column}}
-      @media(max-width:850px){.body{grid-template-columns:64px minmax(0,1fr)}.sidebar{padding:14px 7px}.nav{justify-content:center;padding:12px 6px}.nav span,.nav small,.nav-label{display:none}.nav-spacer{min-height:10px}.main{padding:18px}.top-info{gap:9px}.date,.user{display:none}}
-      @media(max-width:560px){.app{border-radius:10px}.topbar{padding:0 13px;height:65px}.brand strong{font-size:15px}.weather{display:none}.main{padding:14px}.page-title h1{font-size:21px}.stats{grid-template-columns:1fr}.section-head{align-items:flex-start;flex-direction:column}.entity-grid{grid-template-columns:1fr 1fr}.area-grid{grid-template-columns:minmax(0,1fr)}.entity-card{padding:11px}.entity-card strong{font-size:12px}}
+      @media(max-width:700px){
+        .room-tile-settings-row{align-items:stretch;flex-direction:column;gap:10px}
+        .room-tile-settings-heading{flex:auto}
+        .room-tile-settings-controls{justify-content:stretch;flex-wrap:wrap}
+        .room-tile-title-control{flex:1 1 180px}
+        .room-tile-hide-control{padding:0 4px 5px}
+      }
+      .hide-group{border-top:1px solid var(--divider-color);margin-top:8px}
+      .hide-device-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+      .hide-device-toggle{display:flex;align-items:center;gap:9px;flex:1;min-width:0;text-align:left;border:0;background:transparent;color:var(--primary-text-color);padding:5px 0;cursor:pointer}
+      .hide-device-toggle ha-icon{color:var(--secondary-text-color);flex:none}
+      .setting-row strong,.setting-row small,.room-tile-settings-heading strong,.room-tile-settings-heading small,.hide-device-toggle strong,.hide-device-toggle small,.choice-dialog header small,.choice-dialog header strong{display:block}
+      .setting-row small,.room-tile-settings-heading small,.hide-device-toggle small{font-size:12px;color:var(--secondary-text-color);margin-top:4px}
+      .hide-device-check{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--secondary-text-color);white-space:nowrap}
+      .setting-row input,.room-tile-hide-control input,.hide-device-check input{width:18px;height:18px;accent-color:var(--primary-color)}
+      .hide-entities{padding-left:27px}
+      .hide-entities .setting-row{padding:9px 0}
+      .hide-entities strong{font-weight:500}
+      .primary{background:var(--primary-color);color:white;border:0}
+      .compact .entity-card{padding:10px}
+      .compact .area-card{min-height:125px;padding:14px}
+      @media(max-width:700px){
+        .room-modal{padding:14px;max-height:calc(100% - 32px)!important}
+        .popup-list-row{flex-wrap:wrap}
+      }
+      @media(max-width:850px){
+        .body{grid-template-columns:64px minmax(0,1fr)}
+        .sidebar{padding:14px 7px}
+        .nav{justify-content:center;padding:12px 6px}
+        .nav-spacer{min-height:10px}
+        .main{padding:18px}
+        .nav span,.nav small,.nav-label,.date,.user{display:none}
+      }
+      @media(max-width:560px){
+        .app{border-radius:10px}
+        .topbar{padding:0 13px;height:65px}
+        .weather{display:none}
+        .main{padding:14px}
+        .page-title h1{font-size:21px}
+        .stats{grid-template-columns:1fr}
+        .section-head{align-items:flex-start;flex-direction:column}
+        .entity-grid{grid-template-columns:1fr 1fr}
+        .area-grid{grid-template-columns:minmax(0,1fr)}
+        .entity-card strong{font-size:12px}
+      }
+      .area-card{text-align:left;color:#fff!important}
+      .area-card-content{display:flex;flex-direction:column;align-items:flex-start}
+      .area-card .area-icon{background:#ffffff20;color:#fff;backdrop-filter:blur(8px)}
+      @media(max-width:850px){
+        .energy-canvas{grid-template-columns:1fr 1fr;min-height:auto}
+        .solar-source{grid-column:1;grid-row:2}
+        .grid-source{grid-column:2;grid-row:2}
+        .battery-source{grid-column:1/3;grid-row:3}
+      }
+      @media(max-width:520px){
+        .flow-source{padding:10px;gap:8px;min-height:110px}
+        .flow-illustration{width:48px;height:48px}
+        .flow-source-info strong{font-size:19px}
+      }
+      .power-group-button{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex:none;border:1px solid rgba(123,216,239,.28);border-radius:10px;background:rgba(22,52,70,.55);color:#9ce7f1;cursor:pointer;transition:background .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease}
+      .power-group-button ha-icon{--mdc-icon-size:20px}
+      .power-group-button.is-on{color:#ffd54f;background:rgba(255,193,7,.18);border-color:#ffd54f;box-shadow:0 0 8px rgba(255,213,79,.65),0 0 18px rgba(255,193,7,.35)}
+      .power-group-button:disabled{opacity:.55;cursor:wait}
+      .power-group-entity-list{max-height:360px;overflow:auto;border-top:1px solid var(--divider-color);margin-top:10px;padding-top:4px}
+      .power-group-entity-list .setting-row{padding:8px 0}
+      .power-group-entity-list .setting-row small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:3px}
 
-      .area-card{position:relative;overflow:hidden;min-height:190px!important;background-size:cover!important;background-position:center!important;border:1px solid #ffffff24!important;box-shadow:0 12px 28px #0003!important;color:#fff!important;isolation:isolate}
-      .area-card-content{position:relative;display:flex;flex-direction:column;align-items:flex-start;height:100%;min-height:150px;justify-content:flex-end}
-      .area-card .area-icon{background:#ffffff20;color:#fff;backdrop-filter:blur(8px)}.area-card .area-title{color:#fff;font-size:19px;text-shadow:0 2px 8px #0008}.area-card .area-count,.area-card .area-stats{color:#e1e9f7}.area-card .area-stats span{background:#ffffff20;border:1px solid #ffffff20;backdrop-filter:blur(8px)}
-      @media(max-width:850px){.energy-canvas{grid-template-columns:1fr 1fr;min-height:auto}.house-core{grid-column:1/3;grid-row:1}.solar-source{grid-column:1;grid-row:2}.grid-source{grid-column:2;grid-row:2}.battery-source{grid-column:1/3;grid-row:3}.flow-device-strip{grid-column:1/3;grid-row:4;grid-template-columns:repeat(2,minmax(0,1fr))}.energy-badges{display:none}}
-      @media(max-width:520px){.flow-source{padding:10px;gap:8px;min-height:110px}.flow-illustration{width:48px;height:48px}.flow-source-info strong{font-size:19px}.house-ring{width:170px;height:150px}.flow-device-strip{grid-template-columns:1fr}.energy-scene-head{padding:0 12px}}
-
-      .power-group-button{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex:none;border:1px solid rgba(123,216,239,.28);border-radius:10px;background:rgba(22,52,70,.55);color:#9ce7f1;cursor:pointer;transition:background .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease}.power-group-button ha-icon{--mdc-icon-size:20px}.power-group-button.is-on{color:#ffd54f;background:rgba(255,193,7,.18);border-color:#ffd54f;box-shadow:0 0 8px rgba(255,213,79,.65),0 0 18px rgba(255,193,7,.35)}.power-group-button:disabled{opacity:.55;cursor:wait}.power-group-entity-list{max-height:360px;overflow:auto;border-top:1px solid var(--divider-color);margin-top:10px;padding-top:4px}.power-group-entity-list .setting-row{padding:8px 0}.power-group-entity-list .setting-row small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:3px}
       /* Smart Home Pro 1.8 – klares Energieflusslayout und persistente Einstellungen */
-      .energy-canvas-v2{position:relative;display:grid;grid-template-columns:minmax(240px,1fr) minmax(270px,1fr) minmax(240px,1fr);grid-template-rows:1fr auto;gap:18px;align-items:center;min-height:500px;padding:24px 18px 18px;isolation:isolate}
-      .flow-wires-v2{position:absolute;inset:0;width:100%;height:100%;z-index:1;opacity:.95;overflow:visible;pointer-events:none}
-      .flow-line{fill:none;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:3 12;opacity:.18}
-      .solar-line{stroke:#e8b94f}.grid-line{stroke:#ff5c83}.battery-line{stroke:#69aaff}
-      .flow-line.flow-active{opacity:1;animation:energyDash 1.15s linear infinite;filter:drop-shadow(0 0 4px currentColor)}
-      .flow-line.reverse{animation-direction:reverse}.flow-line.flow-idle{opacity:.13;stroke-dasharray:2 11;animation:none}
-      @keyframes energyDash{to{stroke-dashoffset:-30}}
-      .energy-canvas-v2 .flow-source{z-index:2;min-height:142px;backdrop-filter:blur(12px)}
-      .energy-canvas-v2{grid-template-columns:minmax(210px,1fr) minmax(230px,1.15fr) minmax(210px,1fr);grid-template-rows:1fr 1fr;min-height:560px}.energy-canvas-v2 .solar-source{grid-column:1;grid-row:1;align-self:stretch}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1;grid-row:2;align-self:stretch}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantgrid-column:2;grid-row:1 / span 2;align-self:stretch;display:flex;flex-direction:column;justify-content:center}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3;grid-row:1;align-self:stretch}.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3;grid-row:2;align-self:stretch}.energy-canvas-v2 .flow-device-strip{grid-column:1 / span 3;grid-row:3}
-      .energy-canvas-v2 .solar-source{grid-column:1;grid-row:1;align-self:start}
-      .energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1;grid-row:1;align-self:end}
-      .energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3;grid-row:1;align-self:center}
-      .house-tile{position:relative;z-index:2;grid-column:2;grid-row:1;display:flex;align-items:center;gap:16px;min-height:164px;padding:20px;border:1px solid #35d4e988;border-radius:20px;background:linear-gradient(145deg,#173448f2,#101b2bf5);box-shadow:0 0 28px #35d4e91c,0 16px 35px #0005}
+      .energy-canvas-v2{position:relative;display:grid;align-items:center;isolation:isolate}
+      .flow-wires-v2{overflow:visible}
+      .energy-canvas-v2 .flow-source{z-index:2;min-height:142px}
+      .energy-canvas-v2 .house-tile{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+      .house-tile{position:relative;z-index:2;grid-column:2;grid-row:1;display:flex;align-items:center;gap:16px;min-height:164px;padding:20px}
       .house-tile-icon{width:82px;height:82px;flex:none;display:grid;place-items:center;border-radius:18px;background:#35d4e91a;color:#35d4e9}
-      .house-tile-info{display:flex;flex-direction:column;gap:7px;min-width:0}.house-tile-info small{font-size:10px;letter-spacing:1.5px;color:#8da4bd;font-weight:800}.house-tile-info strong{font-size:29px;color:#35d4e9}.house-tile-info strong:after{content:" W";font-size:11px;color:#91a3bd}.house-tile-info>span{font-size:11px;color:#a6b5ca}.house-tile-shares{display:flex;gap:7px;flex-wrap:wrap}.house-tile-shares span{font-size:10px;color:#c2d2e8;padding:4px 7px;border-radius:12px;background:#ffffff0b}
-      .energy-canvas-v2 .flow-device-strip{grid-column:1/4;grid-row:2}
-      .settings-tabs{display:flex;gap:8px;flex-wrap:wrap;padding:5px;margin:0 0 16px;border:1px solid var(--divider-color);border-radius:13px;background:var(--ha-card-background,var(--card-background-color))}
+      .house-tile-info{display:flex;flex-direction:column;gap:7px;min-width:0}
+      .house-tile-info small{font-size:10px;letter-spacing:1.5px;color:#8da4bd;font-weight:800}
+      .house-tile-info strong{font-size:29px;color:#35d4e9}
+      .house-tile-info strong:after{content:" W";font-size:11px;color:#91a3bd}
+      .house-tile-info>span{font-size:11px;color:#a6b5ca}
+      .house-tile-shares{display:flex;gap:7px;flex-wrap:wrap}
+      .house-tile-shares span{font-size:10px;color:#c2d2e8;padding:4px 7px;border-radius:12px;background:#ffffff0b}
+      .settings-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
       .settings-tab{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:0;border-radius:9px;background:transparent;color:var(--secondary-text-color);font:inherit;font-size:13px;cursor:pointer}
-      .settings-tab.active{background:var(--primary-color);color:white;box-shadow:0 3px 12px #0002}.settings-tab ha-icon{--mdc-icon-size:17px}
-      .settings-tab-content{min-width:0}.settings-tab-content .settings-card{margin-bottom:14px}
-      @media(max-width:850px){.energy-canvas-v2{grid-template-columns:1fr 1fr;min-height:0}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantgrid-column:1/3;grid-row:1}.energy-canvas-v2 .solar-source{grid-column:1;grid-row:2}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:2;grid-row:2}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1/3;grid-row:3}.energy-canvas-v2 .flow-device-strip{grid-column:1/3;grid-row:4}}
-      @media(max-width:520px){.energy-canvas-v2{gap:10px;padding:12px}.energy-canvas-v2 .flow-source{min-height:104px;padding:10px}.energy-canvas-v2 .flow-illustration{width:42px;height:42px}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantpadding:13px;gap:10px}.house-tile-icon{width:54px;height:54px}.house-tile-info strong{font-size:23px}.settings-tab{flex:1;justify-content:center;padding:9px 7px;font-size:11px}}
+      .settings-tab.active{background:var(--primary-color);color:white;box-shadow:0 3px 12px #0002}
+      .settings-tab ha-icon{--mdc-icon-size:17px}
+      .hide-device-toggle span,.settings-tab-content{min-width:0}
+      @media(max-width:520px){
+        .energy-canvas-v2 .house-tile{gap:10px}
+        .house-tile-icon{width:54px;height:54px}
+        .house-tile-info strong{font-size:23px}
+        .settings-tab{flex:1;justify-content:center;padding:9px 7px;font-size:11px}
+      }
+      .brand{gap:11px}
+      .brand-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#123b50,#0c2334);color:var(--shp-cyan);box-shadow:0 0 22px #27d7ed30;border:1px solid #27d7ed45}
+      .brand-mark svg{width:29px;height:29px}
+      .brand strong{font-size:20px;letter-spacing:.2px}
+      .dashboard-refresh{width:38px;height:38px;display:grid;place-items:center;flex:none;border:1px solid #27d7ed55;border-radius:11px;background:#27d7ed12;color:var(--shp-cyan);cursor:pointer}
+      .dashboard-refresh:hover{background:#27d7ed25}
+      .dashboard-refresh:disabled{opacity:.6;cursor:wait}
+      .dashboard-refresh.is-loading ha-icon{animation:dashboard-refresh-spin .8s linear infinite}
+      .top-info{gap:18px}
+      .top-info>span{display:flex;align-items:center;gap:8px;color:var(--shp-cyan);font-size:15px;font-weight:650}
+      .top-info ha-icon{--mdc-icon-size:21px;color:var(--shp-cyan)}
+      .gear,.fullscreen-toggle{color:var(--shp-cyan)!important;border-color:#27d7ed55!important}
+      .top-info .weather,.top-info .user,.gear ha-icon,.fullscreen-toggle ha-icon{color:var(--shp-cyan)}
+      .overview-mini{cursor:pointer;text-align:left;font:inherit;color:#fff!important}
+      .energy-scene{position:relative}
+      .energy-canvas-v2 .solar-source{position:relative;isolation:isolate;background:transparent!important;grid-column:1!important;grid-row:1!important;align-self:stretch!important}
+      .energy-canvas-v2 .solar-source:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#091521ed 0%,#091521b8 72%,#09152166),url('${assetDirectoryUrl}energy-solar.webp') center/cover no-repeat;pointer-events:none;display:none}
+      .wallbox-source{grid-column:3;grid-row:2;min-height:142px;background-image:linear-gradient(90deg,#091521e8 0%,#091521b8 75%,#09152166),url('${assetDirectoryUrl}energy-wallbox.webp')!important;background-size:cover!important;background-position:center!important}
+      .energy-directions{display:grid;gap:5px;margin-top:3px}
+      .energy-directions span{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#c5d5e8}
+      .energy-directions b{color:#fff}
+      @media(max-width:520px){
+        .top-info{gap:9px}
+        .top-info .weather{display:none}
+        .brand strong{font-size:16px}
+      }
 
-      /* Version 2.0 – cyan header, overview popups and energy photo cards */
-      :host{--shp-cyan:#27d7ed}
-      .brand{gap:11px}.brand-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#123b50,#0c2334);color:var(--shp-cyan);box-shadow:0 0 22px #27d7ed30;border:1px solid #27d7ed45}.brand-mark svg{width:29px;height:29px}.brand strong{font-size:20px;letter-spacing:.2px}
-      .dashboard-refresh{width:38px;height:38px;display:grid;place-items:center;flex:none;border:1px solid #27d7ed55;border-radius:11px;background:#27d7ed12;color:var(--shp-cyan);cursor:pointer}.dashboard-refresh:hover{background:#27d7ed25}.dashboard-refresh:disabled{opacity:.6;cursor:wait}.dashboard-refresh.is-loading ha-icon{animation:dashboard-refresh-spin .8s linear infinite}@keyframes dashboard-refresh-spin{to{transform:rotate(360deg)}}
-      .top-info{gap:18px}.top-info>span{display:flex;align-items:center;gap:8px;color:var(--shp-cyan);font-size:15px;font-weight:650}.top-info ha-icon{--mdc-icon-size:21px;color:var(--shp-cyan)}.top-info .weather{color:var(--shp-cyan)}.top-info .user{color:var(--shp-cyan)}.gear,.fullscreen-toggle{color:var(--shp-cyan)!important;border-color:#27d7ed55!important}.gear ha-icon,.fullscreen-toggle ha-icon{color:var(--shp-cyan)}
-      .overview-mini-grid{margin:0 0 26px}.overview-mini{cursor:pointer;text-align:left;color:var(--primary-text-color);font:inherit}.overview-mini:hover{border-color:var(--shp-cyan);transform:translateY(-1px)}.overview-mini .mini-icon{color:var(--shp-cyan);background:#27d7ed17}.overview-mini .mini-chevron{margin-left:auto;color:var(--shp-cyan)}.overview-mini.is-warning{border-color:#ff657d}
-      .overview-modal{max-width:620px}.overview-popup-list{display:flex;flex-direction:column;gap:3px}.overview-popup-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--divider-color)}.overview-popup-icon{color:var(--shp-cyan)}.overview-popup-name{min-width:0;flex:1}.overview-popup-name strong,.overview-popup-name small{display:block}.overview-popup-name small{margin-top:4px;color:var(--secondary-text-color);font-size:12px}.hide-popup-item{border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--shp-cyan);border-radius:9px;padding:8px;cursor:pointer}
-      .energy-scene{position:relative}.energy-scene-head-min{position:absolute;z-index:5;top:14px;right:16px;height:auto;padding:0;justify-content:flex-end}.energy-scene-head-min .energy-badges{display:none!important}.energy-canvas-v2{grid-template-rows:1fr auto auto;min-height:600px}.energy-canvas-v2 .solar-source{position:relative;isolation:isolate;background:transparent!important}.energy-canvas-v2 .solar-source:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#091521ed 0%,#091521b8 72%,#09152166),url('${assetDirectoryUrl}energy-solar.webp') center/cover no-repeat;pointer-events:none}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantbackground-image:linear-gradient(90deg,#091521ed 0%,#091521b8 72%,#09152166),url('${assetDirectoryUrl}energy-grid.webp');background-size:cover;background-position:center}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantbackground-image:linear-gradient(90deg,#091521e8 0%,#091521b8 75%,#09152166),url('${assetDirectoryUrl}energy-house.webp');background-size:cover;background-position:center}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantbackground-image:linear-gradient(90deg,#091521e8 0%,#091521b8 75%,#09152166),url('${assetDirectoryUrl}energy-battery.webp');background-size:cover;background-position:center}.wallbox-source{grid-column:3;grid-row:2;min-height:142px;background-image:linear-gradient(90deg,#091521e8 0%,#091521b8 75%,#09152166),url('${assetDirectoryUrl}energy-wallbox.webp')!important;background-size:cover!important;background-position:center!important}.energy-directions{display:grid;gap:5px;margin-top:3px}.energy-directions span{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#c5d5e8}.energy-directions b{color:#fff}.energy-canvas-v2 .flow-device-strip{grid-column:1/4;grid-row:3}.energy-device-setting{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--divider-color)}.energy-device-setting strong,.energy-device-setting small{display:block}.energy-device-setting small{color:var(--secondary-text-color);font-size:11px;margin-top:4px}.energy-device-action{width:34px;height:34px;border-radius:10px;border:1px solid var(--divider-color);display:grid;place-items:center;cursor:pointer}.energy-device-action.add{color:var(--shp-cyan);background:#27d7ed15}.energy-device-action.remove{color:#ff7189;background:#ff718915}
-      @media(max-width:850px){.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1/3;grid-row:4}.energy-canvas-v2 .flow-device-strip{grid-column:1/3;grid-row:5}}
-      @media(max-width:520px){.top-info{gap:9px}.top-info .weather{display:none}.brand strong{font-size:16px}.brand-mark{width:35px;height:35px}.overview-mini-grid{grid-template-columns:1fr}.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1/3;grid-row:4}}
       /* Version 2.2.0 – opaque popups, media tiles, revised energy and explicit vehicles */
       .room-modal,.header-popup{background:#101c2b!important;background-color:#101c2b!important;opacity:1!important;backdrop-filter:none!important}
       .room-modal-backdrop,.header-popup-backdrop{background:rgba(0,0,0,.72)!important}
-      .room-head-metrics{display:flex;gap:14px;flex-wrap:wrap;color:var(--shp-cyan);font-weight:650}.room-head-metrics span{display:inline-flex;align-items:center;gap:5px}
-      .overview-mini{position:relative;overflow:hidden;isolation:isolate;min-height:110px;color:#fff!important;border-color:#ffffff30!important;background-size:cover!important;background-position:center!important}
+      .room-head-metrics{display:flex;gap:14px;flex-wrap:wrap;color:var(--shp-cyan);font-weight:650}
+      .room-head-metrics span{display:inline-flex;align-items:center;gap:5px}
       .overview-mini:before{content:"";position:absolute;inset:0;z-index:-2;background-size:cover;background-position:center;transition:transform .35s ease}
-      .overview-mini:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071321ed,#0713219c 72%,#07132175)}
-      .overview-mini:hover:before{transform:scale(1.05)}.overview-mini small,.overview-mini strong,.overview-mini em{color:#fff!important}.overview-mini .mini-icon{background:#ffffff20!important;color:#35d7ed!important}.overview-mini .mini-chevron{color:#35d7ed!important}
-      .header-popup{min-width:min(420px,calc(100vw - 32px));max-width:560px;max-height:80vh;overflow:auto}.forecast-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:18px}.forecast-day{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border:1px solid #ffffff20;border-radius:12px;background:#1a2a3d;text-align:center}.forecast-day small,.forecast-day span{color:#b6c8da;font-size:11px}.forecast-day ha-icon{color:#35d7ed}.forecast-day b{font-size:17px;color:#fff}.calendar-range{color:#b6c8da}.calendar-event{display:grid;gap:5px;padding:12px 0;border-bottom:1px solid #ffffff22}.calendar-event small{color:#35d7ed}.calendar-event strong{color:#fff}.calendar-event p{margin:0;color:#b6c8da;font-size:12px}
-      .energy-canvas-v2{grid-template-rows:minmax(150px,1fr) minmax(150px,1fr) auto!important;min-height:620px!important}.energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:1!important;align-self:stretch!important}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:2!important;align-self:stretch!important}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantgrid-column:2!important;grid-row:1 / span 2!important}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3!important;grid-row:1!important;align-self:stretch!important}.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:3!important;grid-row:2!important;align-self:stretch!important}.energy-canvas-v2 .flow-device-strip{grid-column:1/4!important;grid-row:3!important}.energy-pref-row{display:grid;grid-template-columns:minmax(100px,160px) minmax(220px,1fr);align-items:center;gap:18px}.energy-select-row{display:flex;align-items:center;gap:12px;min-width:0}.energy-select-row select{flex:1;min-width:0;width:100%;padding:9px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:var(--primary-text-color)}.energy-invert{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:var(--secondary-text-color)}.energy-invert input{width:18px;height:18px;accent-color:var(--primary-color)}
-      .vehicle-toolbar{display:flex;align-items:end;gap:12px;margin:18px 0 0;flex-wrap:wrap}.vehicle-toolbar label{display:grid;gap:6px;min-width:240px;color:var(--secondary-text-color);font-size:12px}.vehicle-toolbar select{padding:10px 12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--ha-card-background,var(--card-background-color));color:var(--primary-text-color);min-width:260px}.vehicle-add,.vehicle-remove{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #27d7ed66;border-radius:10px;padding:9px 13px;background:#27d7ed18;color:#27d7ed;cursor:pointer}.vehicle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.vehicle-card{position:relative;overflow:hidden;isolation:isolate;min-height:230px;padding:18px;border:1px solid #ffffff28;border-radius:18px;background:linear-gradient(90deg,#081522ed,#081522a8),url('${assetDirectoryUrl}vehicle.webp') center/cover!important;color:#fff}.vehicle-card header{display:flex;align-items:center;gap:12px;color:#35d7ef}.vehicle-card h2{margin:0;color:#fff}.vehicle-card small{color:#c2d2e8}.vehicle-remove{margin-left:auto;padding:7px}.vehicle-entity{width:100%;display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border:0;border-bottom:1px solid #ffffff26;background:#07132170;color:#fff;text-align:left;cursor:pointer}.vehicle-entity strong{color:#35d7ef}
-      @media(max-width:850px){.energy-canvas-v2{grid-template-columns:1fr!important;min-height:0!important}.energy-canvas-v2 .house-tile{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:1!important}.energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:2!important}.energy-canvas-v2 .grid-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:3!important}.energy-canvas-v2 .battery-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:4!important}.energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;background:transparent!importantgrid-column:1!important;grid-row:5!important}.energy-canvas-v2 .flow-device-strip{grid-column:1!important;grid-row:6!important}}
-      @media(max-width:520px){.forecast-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.energy-pref-row{grid-template-columns:1fr;gap:6px}.energy-canvas-v2 .flow-source{min-height:120px}}
-
-
-       .choice-control{position:relative;min-width:0}.choice-pool{display:none}.choice-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;padding:10px 12px;border:1px solid #35d7ed45;border-radius:10px;background:linear-gradient(145deg,#172b3b,#101c2a);color:var(--primary-text-color);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}.choice-trigger:hover,.choice-trigger:focus-visible{border-color:#35d7ed;background:#163246;outline:none}.choice-trigger>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.choice-trigger ha-icon{flex:none;color:#35d7ed}.choice-trigger:disabled{opacity:.55;cursor:not-allowed}.choice-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:#020914bd;backdrop-filter:blur(8px)}.choice-dialog{width:min(520px,100%);max-height:min(80vh,680px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #35d7ed66;border-radius:18px;background:linear-gradient(155deg,#14283a,#0c1725);box-shadow:0 24px 80px #000b;color:#eaf4ff}.choice-dialog header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid #ffffff16}.choice-dialog header small,.choice-dialog header strong{display:block}.choice-dialog header small{margin-bottom:4px;color:#35d7ed;font-size:10px;letter-spacing:1.2px;text-transform:uppercase}.choice-dialog header strong{font-size:17px}.choice-close{display:grid;place-items:center;width:36px;height:36px;border:1px solid #ffffff1c;border-radius:10px;background:#ffffff09;color:#c5d5e8;cursor:pointer}.choice-search{display:flex;align-items:center;gap:10px;margin:14px 14px 4px;padding:0 12px;border:1px solid #ffffff20;border-radius:10px;background:#ffffff09;color:#35d7ed}.choice-search input{width:100%;padding:11px 0;border:0;outline:0;background:transparent;color:#fff;font:inherit}.choice-search input::placeholder{color:#94a9bf}.choice-options{overflow:auto;padding:10px}.choice-option{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;padding:12px 13px;border:1px solid transparent;border-radius:11px;background:transparent;color:#eaf4ff;text-align:left;cursor:pointer}.choice-option:hover,.choice-option:focus-visible{border-color:#35d7ed55;background:#35d7ed14;outline:none}.choice-option.selected{border-color:#35d7ed66;background:#35d7ed1c}.choice-option>span{grid-column:1;font-size:13px;font-weight:600}.choice-option small{grid-column:1;color:#92a8bd;font-size:11px;overflow-wrap:anywhere}.choice-option ha-icon{grid-column:2;grid-row:1 / span 2;color:#35d7ed}.choice-option[hidden]{display:none}.choice-empty{padding:18px;color:#92a8bd;text-align:center}.choice-setting-row{align-items:flex-start;flex-direction:column}.choice-setting-row>.choice-control{width:100%;max-width:480px}.energy-select-row .choice-control{flex:1}.energy-invert{flex:none}.vehicle-picker{display:grid;gap:6px;min-width:min(360px,100%)}.vehicle-picker>span{font-size:12px;color:var(--secondary-text-color)}
-       .climate-device-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}.climate-actions{flex-wrap:wrap}.climate-actions .choice-control{flex:1 1 160px;min-width:min(160px,100%)}.vehicle-picker{flex:1}.vehicle-toolbar .choice-control{width:100%;min-width:240px}
-       .alert-active{color:#ff647c!important;filter:drop-shadow(0 0 8px #ff647c88)}.open-contact-alert{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:34px;min-height:34px;padding:5px 8px;border:1px solid rgba(160,174,192,.28);border-radius:11px;background:rgba(125,139,158,.10);color:#8290a3;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:color .2s ease,background .2s ease,border-color .2s ease,filter .2s ease,box-shadow .2s ease}.open-contact-alert span{display:flex;color:inherit}.open-contact-alert ha-icon{color:inherit!important}.open-contact-alert.is-safe{color:#8793a4;border-color:rgba(160,174,192,.24);background:rgba(125,139,158,.08)}.open-contact-alert.is-danger{color:#fff;border-color:rgba(255,77,105,.9);background:linear-gradient(145deg,rgba(170,28,55,.96),rgba(92,16,35,.96));box-shadow:0 0 0 1px rgba(255,77,105,.14),0 0 15px rgba(255,55,85,.42);filter:drop-shadow(0 0 5px rgba(255,65,95,.35));animation:contact-alert-pulse 1.8s ease-in-out infinite}.open-contact-alert.is-danger span,.open-contact-alert.is-danger ha-icon{color:#fff!important}.open-contact-alert b{font-size:11px;line-height:1}.open-contact-alert:hover{filter:brightness(1.15)}@keyframes contact-alert-pulse{0%,100%{box-shadow:0 0 0 1px rgba(255,77,105,.12),0 0 10px rgba(255,55,85,.28)}50%{box-shadow:0 0 0 1px rgba(255,77,105,.28),0 0 19px rgba(255,55,85,.58)}}.open-contact-alert[hidden]{display:none!important}.nina-warning-list{display:grid;gap:10px;margin-bottom:14px}.nina-warning{display:flex;align-items:flex-start;gap:12px;padding:14px;border:1px solid #ff647c;border-radius:13px;background:#57202b;color:#fff}.nina-warning>div{min-width:0}.nina-warning small{display:block;color:#ffd9df;margin-top:5px}.nina-warning-areas{line-height:1.45;overflow-wrap:anywhere}
-       .area-energy{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;min-width:0;margin-top:10px;font-size:11px;color:#d4e5f4}.area-energy>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;min-width:0}
-       .area-card[draggable=true]{cursor:grab}.area-card[draggable=true]:active{cursor:grabbing}
-       .contact-device-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.contact-device{display:grid;gap:7px;text-align:left;padding:14px;border:1px solid var(--divider-color);border-radius:13px;background:linear-gradient(145deg,#193448,#111d2b);color:#fff}.contact-device-icon{color:#35d7ed}.contact-device.is-open .contact-device-icon{color:#ffb86b;filter:drop-shadow(0 0 8px #ff8a2b)}
- 
+      .overview-mini:after{content:"";position:absolute;inset:0;z-index:-1}
+      .overview-mini .mini-chevron{margin-left:auto;color:#35d7ed!important}
+      .header-popup{max-height:80vh;overflow:auto}
+      .forecast-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:18px}
+      .forecast-day{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border:1px solid #ffffff20;border-radius:12px;background:#1a2a3d;text-align:center}
+      .forecast-day small,.forecast-day span{color:#b6c8da;font-size:11px}
+      .forecast-day ha-icon{color:#35d7ed}
+      .forecast-day b{font-size:17px;color:#fff}
+      .calendar-range{color:#b6c8da}
+      .calendar-event{display:grid;gap:5px;padding:12px 0;border-bottom:1px solid #ffffff22}
+      .calendar-event small{color:#35d7ed}
+      .calendar-event strong{color:#fff}
+      .calendar-event p{margin:0;color:#b6c8da;font-size:12px}
+      .energy-pref-row{display:grid;grid-template-columns:minmax(100px,160px) minmax(220px,1fr);align-items:center;gap:18px}
+      .energy-select-row{display:flex;align-items:center;gap:12px;min-width:0}
+      .energy-select-row select{flex:1;min-width:0;width:100%;padding:9px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:var(--primary-text-color)}
+      .energy-invert{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:var(--secondary-text-color);flex:none}
+      .energy-invert input{width:18px;height:18px;accent-color:var(--primary-color)}
+      .vehicle-toolbar{display:flex;gap:12px;flex-wrap:wrap}
+      .vehicle-toolbar label{display:grid;gap:6px;min-width:240px;color:var(--secondary-text-color);font-size:12px}
+      .vehicle-toolbar select{padding:10px 12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--ha-card-background,var(--card-background-color));color:var(--primary-text-color);min-width:260px}
+      .vehicle-add,.vehicle-remove{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #27d7ed66;border-radius:10px;padding:9px 13px;background:#27d7ed18;color:#27d7ed;cursor:pointer}
+      .vehicle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+      .vehicle-card{min-height:230px;color:#fff}
+      .vehicle-card header{display:flex;align-items:center;gap:12px}
+      .vehicle-card h2{margin:0}
+      .vehicle-card small{color:#c2d2e8}
+      .vehicle-remove{margin-left:auto;padding:7px}
+      @media(max-width:520px){
+        .brand-mark{width:35px;height:35px}
+        .forecast-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+        .energy-pref-row{grid-template-columns:1fr;gap:6px}
+      }
+      .choice-control{position:relative;min-width:0}
+      .hide-group.collapsed .hide-entities,.choice-pool,.choice-option[hidden]{display:none}
+      .choice-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;padding:10px 12px;border:1px solid #35d7ed45;border-radius:10px;background:linear-gradient(145deg,#172b3b,#101c2a);color:var(--primary-text-color);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+      .choice-trigger:hover,.choice-trigger:focus-visible{border-color:#35d7ed;background:#163246;outline:none}
+      .choice-trigger>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .choice-trigger ha-icon{flex:none;color:#35d7ed}
+      .choice-trigger:disabled{opacity:.55;cursor:not-allowed}
+      .choice-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:#020914bd;backdrop-filter:blur(8px)}
+      .choice-dialog{max-height:min(80vh,680px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #35d7ed66;border-radius:18px;background:linear-gradient(155deg,#14283a,#0c1725);box-shadow:0 24px 80px #000b;color:#eaf4ff}
+      .choice-dialog header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid #ffffff16}
+      .choice-dialog header small{margin-bottom:4px;color:#35d7ed;font-size:10px;letter-spacing:1.2px;text-transform:uppercase}
+      .choice-dialog header strong{font-size:17px}
+      .choice-close{display:grid;place-items:center;width:36px;height:36px;border:1px solid #ffffff1c;border-radius:10px;background:#ffffff09;color:#c5d5e8;cursor:pointer}
+      .choice-search{display:flex;align-items:center;gap:10px;margin:14px 14px 4px;padding:0 12px;border:1px solid #ffffff20;border-radius:10px;background:#ffffff09;color:#35d7ed}
+      .choice-search input{width:100%;padding:11px 0;border:0;outline:0;background:transparent;color:#fff;font:inherit}
+      .choice-search input::placeholder{color:#94a9bf}
+      .choice-options{overflow:auto;padding:10px}
+      .choice-option{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;padding:12px 13px;border:1px solid transparent;border-radius:11px;background:transparent;color:#eaf4ff;text-align:left;cursor:pointer}
+      .choice-option:hover,.choice-option:focus-visible{border-color:#35d7ed55;background:#35d7ed14;outline:none}
+      .choice-option.selected{border-color:#35d7ed66;background:#35d7ed1c}
+      .choice-option>span{grid-column:1;font-size:13px;font-weight:600}
+      .choice-option small{grid-column:1;color:#92a8bd;font-size:11px;overflow-wrap:anywhere}
+      .choice-option ha-icon{grid-column:2;grid-row:1 / span 2;color:#35d7ed}
+      .choice-empty{padding:18px;color:#92a8bd;text-align:center}
+      .choice-setting-row{align-items:flex-start;flex-direction:column}
+      .choice-setting-row>.choice-control{width:100%;max-width:480px}
+      .energy-select-row .choice-control{flex:1}
+      .climate-device-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+      .climate-actions .choice-control{flex:1 1 160px;min-width:min(160px,100%)}
+      .alert-active{color:#ff647c!important;filter:drop-shadow(0 0 8px #ff647c88)}
+      .open-contact-alert{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:34px;min-height:34px;padding:5px 8px;border:1px solid rgba(160,174,192,.28);border-radius:11px;background:rgba(125,139,158,.10);color:#8290a3;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:color .2s ease,background .2s ease,border-color .2s ease,filter .2s ease,box-shadow .2s ease}
+      .open-contact-alert span{display:flex;color:inherit}
+      .open-contact-alert ha-icon{color:inherit!important}
+      .open-contact-alert.is-safe{color:#8793a4;border-color:rgba(160,174,192,.24);background:rgba(125,139,158,.08)}
+      .open-contact-alert.is-danger{color:#fff;border-color:rgba(255,77,105,.9);background:linear-gradient(145deg,rgba(170,28,55,.96),rgba(92,16,35,.96));box-shadow:0 0 0 1px rgba(255,77,105,.14),0 0 15px rgba(255,55,85,.42);filter:drop-shadow(0 0 5px rgba(255,65,95,.35));animation:contact-alert-pulse 1.8s ease-in-out infinite}
+      .open-contact-alert.is-danger span,.open-contact-alert.is-danger ha-icon{color:#fff!important}
+      .open-contact-alert b{font-size:11px;line-height:1}
+      .open-contact-alert:hover{filter:brightness(1.15)}
+      .nina-warning-list{display:grid;gap:10px;margin-bottom:14px}
+      .nina-warning{display:flex;align-items:flex-start;gap:12px;padding:14px;border:1px solid #ff647c;border-radius:13px;background:#57202b;color:#fff}
+      .nina-warning>div,.header-popup,.app .vehicle-toolbar .choice-control{min-width:0}
+      .nina-warning small{display:block;color:#ffd9df;margin-top:5px}
+      .nina-warning-areas{line-height:1.45;overflow-wrap:anywhere}
+      .area-energy{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;min-width:0;margin-top:10px;font-size:11px;color:#d4e5f4}
+      .area-energy>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;min-width:0}
+      .area-card[draggable=true]{cursor:grab}
+      .contact-device-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+      .contact-device{display:grid;gap:7px;text-align:left;padding:14px}
+      .contact-device-icon{color:#35d7ed}
+      .contact-device.is-open .contact-device-icon{color:#ffb86b;filter:drop-shadow(0 0 8px #ff8a2b)}
       .energy-breakdown-panel{margin:14px 0;padding:14px;border:1px solid rgba(180,218,248,.24);border-radius:20px;background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40));color:#f1f7ff}
       .energy-comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:14px;margin:16px 0 24px}
       .energy-comparison-grid>.energy-distribution-panel,.energy-comparison-grid>.energy-breakdown-panel{min-width:0;margin:0;height:100%;box-sizing:border-box}
@@ -3487,33 +3722,51 @@ class SmartHomeProCard extends HTMLElement {
       .power-distribution-legend-row i{width:8px;height:8px;border-radius:50%;background:var(--segment-color)}
       .power-distribution-legend-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .power-distribution-legend-row strong{font-size:11px;color:#f1f7ff;font-variant-numeric:tabular-nums}
-      @media(max-width:900px){.energy-comparison-grid{grid-template-columns:1fr}}
-      @media(max-width:560px){.power-distribution-content{grid-template-columns:1fr;gap:8px}.power-distribution-donut{width:min(100%,190px)}.power-distribution-legend{max-height:none}}
+      @media(max-width:900px){
+        .energy-comparison-grid{grid-template-columns:1fr}
+      }
+      @media(max-width:560px){
+        .power-distribution-content{grid-template-columns:1fr;gap:8px}
+      }
       .energy-breakdown-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-      .energy-breakdown-head h2{margin:0;font-size:16px;color:#f1f7ff}.energy-breakdown-head p{margin:3px 0 0;color:rgba(255,255,255,.65);font-size:12px}
-      .energy-breakdown-controls{display:flex;align-items:center;gap:8px}.energy-breakdown-controls .choice-control{width:125px;flex:none}
+      .energy-breakdown-head h2{margin:0;font-size:16px;color:#f1f7ff}
+      .energy-breakdown-head p{margin:3px 0 0;color:rgba(255,255,255,.65);font-size:12px}
+      .energy-breakdown-controls{display:flex;align-items:center;gap:8px}
+      .energy-breakdown-controls .choice-control{width:125px;flex:none}
       .energy-breakdown-mode{display:flex;padding:3px;border:1px solid rgba(255,255,255,.13);border-radius:10px;background:rgba(255,255,255,.04)}
       .energy-breakdown-mode button{min-width:42px;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:rgba(255,255,255,.72);font:inherit;cursor:pointer}
       .energy-breakdown-mode button.selected{background:rgba(255,255,255,.14);color:#fff}
-      .energy-breakdown-content{display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1fr);align-items:center;gap:18px}
-      .energy-breakdown-chart{position:relative;width:min(100%,190px);aspect-ratio:1;margin:auto}.energy-breakdown-chart svg{display:block;width:100%;height:100%}
-      .energy-breakdown-total{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}.energy-breakdown-total strong{font-size:clamp(17px,3vw,23px);color:#fff;font-variant-numeric:tabular-nums}.energy-breakdown-total small{font-size:11px;color:rgba(255,255,255,.65)}
-      .energy-breakdown-legend{display:grid;gap:8px;list-style:none;padding:0;margin:0}.energy-breakdown-legend li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:9px;font-size:13px}.energy-breakdown-dot{width:9px;height:9px;border-radius:50%;background:var(--breakdown-color)}.energy-breakdown-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(255,255,255,.82)}.energy-breakdown-legend strong{font-variant-numeric:tabular-nums;color:#fff}.energy-breakdown-status{margin:10px 0 2px;color:rgba(255,255,255,.68);font-size:13px}
-      @media(max-width:560px){.energy-breakdown-head{align-items:flex-start;flex-direction:column}.energy-breakdown-controls{width:100%}.energy-breakdown-controls .choice-control{flex:1}.energy-breakdown-content{grid-template-columns:1fr;gap:12px}.energy-breakdown-chart{width:160px}}
-      .energy-summary{margin-top:24px}.energy-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.summary-tile{display:grid;gap:8px;padding:16px;border:1px solid #35d7ed35;border-radius:14px;background:linear-gradient(145deg,#193448,#111d2b);color:#fff}.summary-tile>span{color:#35d7ed}.summary-tile small{color:#b6c8da}.summary-tile strong{font-size:21px;color:#35d7ed}
-       .vehicle-card{cursor:default;position:relative;isolation:isolate;overflow:hidden;background:transparent!important}.vehicle-card:before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,#091521e8,#0915219c),url('${assetDirectoryUrl}vehicle.webp') center/cover no-repeat;pointer-events:none}.vehicle-card>*{position:relative}.vehicle-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:18px 0}.vehicle-metrics span{display:grid;gap:4px;padding:10px;border-radius:10px;background:#ffffff16}.vehicle-metrics small{font-size:10px;color:#b9c9d8}.vehicle-metrics b{font-size:14px;color:#fff}.vehicle-details{border:1px solid #35d7ed55;background:#102b3b;color:#35d7ed;border-radius:9px;padding:8px 11px;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
-       .energy-device-choice{display:flex;align-items:center;gap:8px}.energy-device-choice input[type=text]{margin-left:auto;max-width:210px}
-       @media(max-width:650px){.vehicle-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-      /* v2.5.0 */
-      .area-card{min-height:132px!important;padding:12px!important}.area-card-content{height:auto;min-height:104px!important;justify-content:flex-start}
-      .area-heading{display:flex;align-items:center;gap:10px;margin-bottom:8px}.area-card .area-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;margin:0;flex:none}.area-card .area-title{font-size:16px!important;line-height:1.2}.area-card .area-stats{margin-top:8px!important;gap:7px;flex-wrap:wrap}.area-card .area-energy{margin-top:7px!important;gap:6px!important;flex-wrap:nowrap!important}
-      .energy-canvas-v2{grid-template-columns:minmax(210px,1fr) minmax(230px,1.15fr) minmax(210px,1fr)!important;grid-template-rows:minmax(150px,1fr) minmax(150px,1fr) auto!important}
-      .energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:1!important;align-self:stretch!important}
-      .energy-canvas-v2 .grid-source{grid-column:1!important;grid-row:2!important;align-self:stretch!important}
-      .energy-canvas-v2 .house-tile{grid-column:2!important;grid-row:1 / span 2!important}
-      .energy-canvas-v2 .battery-source{grid-column:3!important;grid-row:1!important;align-self:stretch!important}
-      .energy-canvas-v2 .wallbox-source{grid-column:3!important;grid-row:2!important;align-self:stretch!important}
-      .energy-canvas-v2 .flow-device-strip{grid-column:1/4!important;grid-row:3!important}
+      .energy-breakdown-total{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+      .energy-breakdown-total strong{font-size:clamp(17px,3vw,23px);color:#fff;font-variant-numeric:tabular-nums}
+      .energy-breakdown-total small{font-size:11px;color:rgba(255,255,255,.65)}
+      .energy-breakdown-status{margin:10px 0 2px;color:rgba(255,255,255,.68);font-size:13px}
+      @media(max-width:560px){
+        .power-distribution-donut{width:min(100%,190px)}
+        .power-distribution-legend{max-height:none}
+        .energy-breakdown-head{align-items:flex-start;flex-direction:column}
+        .energy-breakdown-controls{width:100%}
+        .energy-breakdown-controls .choice-control{flex:1}
+      }
+      .energy-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+      .summary-tile{display:grid;gap:8px;padding:16px}
+      .summary-tile>span{color:#35d7ed}
+      .summary-tile small{color:#b6c8da}
+      .summary-tile strong{font-size:21px;color:#35d7ed}
+      .vehicle-card{cursor:default}
+      .vehicle-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:18px 0}
+      .vehicle-metrics span{display:grid}
+      .vehicle-metrics b{font-size:14px;font-variant-numeric:tabular-nums}
+      .vehicle-details{border:1px solid #35d7ed55;border-radius:9px;padding:8px 11px;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+      @media(max-width:650px){
+        .vehicle-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+      }
+      .area-heading{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+      .area-card .area-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;margin:0;flex:none}
+      .area-card .area-energy{margin-top:7px!important;gap:6px!important;flex-wrap:nowrap!important}
+      .energy-canvas-v2 .grid-source{position:relative;isolation:isolate;grid-column:1!important;grid-row:2!important;align-self:stretch!important}
+      .energy-canvas-v2 .house-tile{position:relative;isolation:isolate;grid-column:2!important;grid-row:1 / span 2!important}
+      .energy-canvas-v2 .battery-source{position:relative;isolation:isolate;grid-column:3!important;grid-row:1!important;align-self:stretch!important}
+      .energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;grid-column:3!important;grid-row:2!important;align-self:stretch!important}
       .energy-canvas-v2 .grid-source,.energy-canvas-v2 .house-tile,.energy-canvas-v2 .battery-source{background:transparent!important}
       .energy-canvas-v2 .grid-source:before,.energy-canvas-v2 .house-tile:before,.energy-canvas-v2 .battery-source:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background-size:cover;background-position:center;background-repeat:no-repeat;pointer-events:none}
       .energy-canvas-v2 .grid-source:before{background-image:linear-gradient(90deg,#091521ed 0%,#091521b8 72%,#09152166),url('${assetDirectoryUrl}energy-grid.webp')}
@@ -3523,133 +3776,96 @@ class SmartHomeProCard extends HTMLElement {
       .energy-canvas-v2 .grid-source.direction-bad .flow-source-info>strong,.energy-canvas-v2 .grid-source.direction-bad .energy-directions span:nth-child(1) b{color:#ff647c!important}
       .energy-canvas-v2 .battery-source.direction-good .flow-source-info>strong,.energy-canvas-v2 .battery-source.direction-good .energy-directions span:nth-child(1) b{color:#39d98a!important}
       .energy-canvas-v2 .battery-source.direction-bad .flow-source-info>strong,.energy-canvas-v2 .battery-source.direction-bad .energy-directions span:nth-child(2) b{color:#ff647c!important}
-      @media(max-width:850px){.energy-canvas-v2{grid-template-columns:1fr!important;grid-template-rows:auto!important}.energy-canvas-v2 .house-tile{grid-column:1!important;grid-row:1!important}.energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:2!important}.energy-canvas-v2 .grid-source{grid-column:1!important;grid-row:3!important}.energy-canvas-v2 .battery-source{grid-column:1!important;grid-row:4!important}.energy-canvas-v2 .wallbox-source{grid-column:1!important;grid-row:5!important}.energy-canvas-v2 .flow-device-strip{grid-column:1!important;grid-row:6!important}}
-      .energy-canvas-v2{grid-template-columns:minmax(170px,.92fr) minmax(210px,1.16fr) minmax(170px,.92fr)!important;column-gap:40px!important}
-      .energy-canvas-v2>.flow-source{width:min(100%,250px);justify-self:center}
-      .energy-canvas-v2>.house-tile{width:min(100%,290px);justify-self:center}
-      .energy-canvas-v2>.flow-device-strip{width:min(100%,900px);justify-self:center;z-index:2}
-      .energy-canvas-v2 .flow-device{width:100%;max-width:215px;justify-self:center}
+      @media(max-width:850px){
+        .energy-canvas-v2 .house-tile{position:relative;isolation:isolate;grid-column:1!important;grid-row:1!important}
+        .energy-canvas-v2 .solar-source{grid-column:1!important;grid-row:2!important}
+        .energy-canvas-v2 .grid-source{position:relative;isolation:isolate;grid-column:1!important;grid-row:3!important}
+        .energy-canvas-v2 .battery-source{position:relative;isolation:isolate;grid-column:1!important;grid-row:4!important}
+        .energy-canvas-v2 .wallbox-source{position:relative;isolation:isolate;grid-column:1!important;grid-row:5!important}
+      }
       .flow-wires-v2{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;opacity:.95}
-      .flow-wires-mobile{display:none}
+      .flow-wires-mobile,.hide-room-group.collapsed .hide-room-content{display:none}
       .flow-line{fill:none;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:3 12;opacity:.18;vector-effect:non-scaling-stroke}
-      .solar-line{stroke:#e8b94f}.grid-line{stroke:#ff5c83}.battery-line{stroke:#69aaff}.wallbox-line{stroke:#35d7ed}
+      .solar-line{stroke:#e8b94f}
+      .grid-line{stroke:#ff5c83}
+      .battery-line{stroke:#69aaff}
+      .wallbox-line{stroke:#35d7ed}
       .flow-line.flow-active{opacity:1;animation:energyDash 1.15s linear infinite;filter:drop-shadow(0 0 4px currentColor)}
-      .flow-line.reverse{animation-direction:reverse}.flow-line.flow-idle{opacity:.13;stroke-dasharray:2 11;animation:none}
-      @media(max-width:850px){.energy-canvas-v2>.flow-source{width:min(100%,420px)}.energy-canvas-v2>.house-tile{width:min(100%,420px)}.energy-canvas-v2>.flow-device-strip{width:min(100%,420px);grid-template-columns:repeat(2,minmax(0,1fr))}}
-      @media(max-width:520px){.energy-canvas-v2>.flow-device-strip{grid-template-columns:1fr}.energy-canvas-v2 .flow-device{max-width:340px}}
-      @media(prefers-reduced-motion:reduce){.flow-line.flow-active{animation:none}}
-      .energy-canvas-v2{min-height:430px!important;grid-template-rows:minmax(110px,1fr) minmax(110px,1fr) auto!important}
-      .energy-canvas-v2>.flow-source{align-self:center!important;min-height:112px;padding:12px;gap:9px}
-      .energy-canvas-v2>.house-tile{align-self:center!important;height:max-content;min-height:126px;padding:10px;gap:10px;flex-direction:row!important}
-      .energy-canvas-v2 .flow-illustration,.energy-canvas-v2 .house-tile-icon{width:56px;height:56px}
-      .energy-canvas-v2 .flow-source-info{gap:4px}
-      .energy-canvas-v2 .flow-source-info strong{font-size:22px}
-      .energy-canvas-v2 .energy-directions{gap:2px;margin-top:0}
-      .energy-canvas-v2 .energy-directions span{font-size:10px}
-      .energy-canvas-v2 .house-tile-info{gap:4px}
-      .energy-canvas-v2 .house-tile-info strong{font-size:22px}
-      .energy-canvas-v2 .house-tile-shares span{padding:3px 6px}
-      @media(max-width:850px){.energy-canvas-v2{min-height:0!important;grid-template-rows:auto!important}.energy-canvas-v2>.flow-source{min-height:112px}.energy-canvas-v2>.house-tile{min-height:126px}}
-      @media(max-width:520px){.energy-canvas-v2>.flow-source{min-height:96px;padding:9px;gap:7px}.energy-canvas-v2>.house-tile{min-height:110px;padding:9px;gap:8px}.energy-canvas-v2 .flow-illustration,.energy-canvas-v2 .house-tile-icon{width:48px;height:48px}.energy-canvas-v2 .flow-source-info strong,.energy-canvas-v2 .house-tile-info strong{font-size:19px}}
-      .energy-device-panel{margin:16px 0 24px;padding:16px;border:1px solid #35d7ed35;border-radius:16px;background:var(--ha-card-background,var(--card-background-color))}
+      .flow-line.reverse{animation-direction:reverse}
+      .flow-line.flow-idle{opacity:.13;stroke-dasharray:2 11;animation:none}
+      .energy-canvas-v2>.house-tile{justify-self:center;align-self:center!important;height:max-content}
       .energy-distribution-panel{margin:16px 0 24px;padding:18px;border:1px solid rgba(180,218,248,.24);border-radius:20px;background:linear-gradient(145deg,rgba(18,31,47,.88),rgba(6,13,24,.92));box-shadow:0 18px 42px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.08);color:#f2f7ff}
       .energy-distribution-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:8px}
       .energy-distribution-head h2{margin:0;color:#f1f7ff;font-size:16px}
       .energy-distribution-head p,.energy-distribution-note{margin:4px 0 0;color:#aab8ca;font-size:11px}
       .energy-distribution-head>small{flex:none;color:#aab8ca;font-size:11px}
-      .energy-distribution-chart-scroll{width:100%;overflow:auto hidden;overscroll-behavior-x:contain}
-      .energy-distribution-chart{display:block;width:max(100%,960px);max-width:none;height:170px}
-      .energy-distribution-chart text{font-family:var(--paper-font-body1_-_font-family,Roboto,Arial,sans-serif);font-size:12px;font-weight:650}
-      .energy-distribution-chart .distribution-label,.energy-distribution-chart .distribution-value{fill:#f1f1f2}
-      .energy-distribution-chart .distribution-value{font-size:12px;font-weight:650}
-      .energy-distribution-chart .distribution-remainder-label{font-size:11px}
-      .energy-distribution-empty{margin:0;color:#aab8ca;font-size:12px}
-      .energy-distribution-note{margin-top:0}
-      .energy-device-panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
-      .energy-device-panel-head h2{margin:0 0 4px;font-size:16px;color:var(--primary-text-color)}
-      .energy-device-panel-head p{margin:0;font-size:12px;color:var(--secondary-text-color)}
-      .energy-added-devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:9px}
-      .energy-added-device{display:flex;align-items:center;gap:10px;min-width:0;padding:11px;border:1px solid #ffffff1a;border-radius:12px;background:#111b2bd9;color:#eaf4ff}
-      .energy-added-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#35d7ed14;color:#35d7ed}
+      .energy-distribution-note,.hide-room-content>.hide-group:first-child{margin-top:0}
+      .energy-device-panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+      .energy-device-panel-head h2{margin:0 0 4px}
+      .energy-device-panel-head p{margin:0;font-size:12px}
+      .energy-added-devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+      .energy-added-device{display:flex;align-items:center;gap:10px;min-width:0;position:relative;overflow:hidden;transition:transform .18s ease,box-shadow .18s ease}
+      .energy-added-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px}
       .energy-added-name{display:grid;min-width:0;flex:1}
       .energy-added-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
       .energy-added-values{display:flex;align-items:flex-end;flex-direction:column;gap:4px;flex:none}
       .energy-added-values>b{font-size:12px;color:#35d7ed;white-space:nowrap}
       .energy-daily-badge{display:inline-flex;align-items:center;padding:3px 6px;border:1px solid rgba(53,215,237,.22);border-radius:7px;background:rgba(53,215,237,.08);color:#a7dfe8;font-size:10px;font-weight:650;white-space:nowrap}
-      .energy-added-empty{grid-column:1/-1;margin:0;padding:12px;color:var(--secondary-text-color);font-size:12px}
-      @media(max-width:700px){.energy-device-panel-head{align-items:center;flex-direction:row}}
+      .energy-added-empty{grid-column:1/-1;margin:0;padding:12px;font-size:12px}
+      @media(max-width:700px){
+        .energy-device-panel-head{align-items:center;flex-direction:row}
+      }
       .choice-trigger-icon{width:42px;height:42px;justify-content:center;padding:0;border-color:rgba(129,225,242,.38);border-radius:13px;background:rgba(62,157,184,.14);color:#a5eff7}
       .choice-trigger-icon:hover,.choice-trigger-icon:focus-visible{background:rgba(92,184,207,.24);box-shadow:0 0 18px rgba(111,225,241,.14)}
       .choice-trigger-icon:disabled{opacity:.45}
-      .vehicle-card{background:transparent!important;position:relative;isolation:isolate;overflow:hidden}.vehicle-card:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(90deg,#091521e8,#0915219c),url('${assetDirectoryUrl}vehicle.webp') center/cover no-repeat;pointer-events:none}
       .energy-summary-grid .summary-tile>strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-      .energy-summary{padding:18px;border:1px solid rgba(180,218,248,.22);border-radius:20px;background:linear-gradient(145deg,rgba(18,31,47,.88),rgba(6,13,24,.92));box-shadow:0 18px 42px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(20px) saturate(135%)}
-      .energy-summary-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
-      .energy-summary-head h2{margin:0;color:#f1f7ff;font-size:18px}
+      .energy-summary-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
       .energy-summary-head .choice-control{width:min(240px,100%);flex:none}
       .energy-summary-head .choice-trigger{border-color:rgba(195,225,247,.2);background:rgba(224,241,255,.07);color:#eaf5ff}
       .energy-summary-head .choice-trigger:hover,.energy-summary-head .choice-trigger:focus-visible{border-color:rgba(140,232,244,.55);background:rgba(92,184,207,.14)}
-      @media(max-width:520px){.energy-summary{padding:14px}.energy-summary-head{align-items:stretch;flex-direction:column}.energy-summary-head .choice-control{width:100%}}
-      .energy-scene{border:1px solid rgba(180,218,248,.24);background:radial-gradient(ellipse at 50% 0%,rgba(51,86,117,.34),transparent 58%),linear-gradient(145deg,rgba(18,31,47,.94),rgba(6,13,24,.96));box-shadow:0 22px 60px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(22px) saturate(140%)}
-      .energy-scene-head{height:auto;padding:17px 20px 0;color:#d9eaff}.energy-scene-head strong{font-size:15px;letter-spacing:.04em;color:#f1f7ff}
+      @media(max-width:520px){
+        .energy-canvas-v2 .flow-source{padding:10px;min-height:120px}
+        .energy-summary-head{align-items:stretch;flex-direction:column}
+        .energy-summary-head .choice-control{width:100%}
+      }
+      .energy-scene-head{height:auto;color:#d9eaff}
       .energy-canvas-v2 .flow-source,.energy-canvas-v2 .house-tile{border:1px solid rgba(199,226,250,.24);backdrop-filter:blur(18px) saturate(145%);box-shadow:0 14px 36px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.14);color:#f3f8ff}
-      .energy-canvas-v2 .flow-source{background:linear-gradient(135deg,rgba(22,39,57,.76),rgba(8,17,29,.72)),url('${assetDirectoryUrl}energy-solar.webp') center/cover no-repeat!important}
       .energy-canvas-v2 .grid-source{background-image:linear-gradient(135deg,rgba(22,39,57,.76),rgba(8,17,29,.72)),url('${assetDirectoryUrl}energy-grid.webp')!important;background-size:cover!important;background-position:center!important}
       .energy-canvas-v2 .battery-source{background-image:linear-gradient(135deg,rgba(22,39,57,.76),rgba(8,17,29,.72)),url('${assetDirectoryUrl}energy-battery.webp')!important;background-size:cover!important;background-position:center!important}
       .energy-canvas-v2 .wallbox-source{background-image:linear-gradient(135deg,rgba(22,39,57,.76),rgba(8,17,29,.72)),url('${assetDirectoryUrl}energy-wallbox.webp')!important;background-size:cover!important;background-position:center!important}
-      .energy-canvas-v2 .solar-source:before{display:none}
-      .energy-canvas-v2 .house-tile{background:linear-gradient(135deg,rgba(20,39,57,.78),rgba(8,17,29,.76)),url('${assetDirectoryUrl}energy-house.webp') center/cover no-repeat!important}
-      .energy-summary-grid .summary-tile{border:1px solid rgba(190,222,247,.22);background:linear-gradient(145deg,rgba(27,45,64,.72),rgba(9,18,31,.78));box-shadow:0 12px 30px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.1);backdrop-filter:blur(16px) saturate(135%);color:#f2f7ff}
-      .energy-summary-grid .summary-tile>span{display:grid;place-items:center;width:38px;height:38px;border:1px solid rgba(123,216,239,.22);border-radius:12px;background:rgba(68,178,204,.12);color:#8ce8f4}
-      .energy-summary-grid .summary-tile small{color:#b8cbe0}.energy-summary-grid .summary-tile strong{color:#a7eff7}
-      .vehicle-card{border:1px solid rgba(194,224,247,.28);border-radius:20px;background:rgba(13,25,40,.44)!important;box-shadow:0 18px 42px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.14);backdrop-filter:blur(18px) saturate(140%)}
-      .vehicle-card:before{background:linear-gradient(135deg,rgba(8,19,32,.68),rgba(7,14,25,.58)),url('${assetDirectoryUrl}vehicle.webp') center/cover no-repeat}
+      .energy-summary-grid .summary-tile{border:1px solid rgba(190,222,247,.22);backdrop-filter:blur(16px) saturate(135%);color:#f2f7ff}
+      .energy-summary-grid .summary-tile>span{display:grid;place-items:center;width:38px;height:38px;border-radius:12px}
+      .vehicle-card:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,rgba(8,19,32,.68),rgba(7,14,25,.58)),url('${assetDirectoryUrl}vehicle.webp') center/cover no-repeat}
       .vehicle-card:after{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.09),transparent 46%,rgba(95,180,220,.08));pointer-events:none}
-      .vehicle-card>*{position:relative;z-index:1}.vehicle-card header{color:#a9eff7}.vehicle-card h2{color:#f3f8ff}
-      .vehicle-metrics span{border:1px solid rgba(205,228,248,.15);background:rgba(220,238,255,.09);backdrop-filter:blur(10px)}
-      .vehicle-details{border-color:rgba(129,225,242,.38);background:rgba(62,157,184,.14);color:#a5eff7}
-      .vehicle-toolbar{align-items:center;justify-content:flex-end;margin:0 0 18px}.vehicle-toolbar .choice-control{width:auto;min-width:0}
-      .area-card{border:1px solid rgba(194,224,247,.28)!important;border-radius:20px!important;background-color:rgba(13,25,40,.4)!important;box-shadow:0 18px 42px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.14)!important;backdrop-filter:blur(16px) saturate(140%)}
+      .vehicle-toolbar{align-items:center;justify-content:flex-end;margin:0 0 18px}
+      .vehicle-toolbar .choice-control{width:auto;min-width:0}
       .area-card:before{filter:blur(1px) saturate(120%)}
-      .area-card-shade{background:linear-gradient(135deg,rgba(8,19,32,.42),rgba(7,14,25,.32) 48%,rgba(7,14,25,.68));backdrop-filter:blur(7px) saturate(125%)}
-      .area-card .area-stats span{border:1px solid rgba(205,228,248,.18);border-radius:11px;background:rgba(220,238,255,.1);backdrop-filter:blur(10px)}
-      .area-card .area-energy span{padding:5px 8px;border:1px solid rgba(205,228,248,.16);border-radius:10px;background:rgba(220,238,255,.09);backdrop-filter:blur(10px)}
-      .overview-mini{border:1px solid rgba(194,224,247,.26)!important;border-radius:17px!important;background-color:rgba(13,25,40,.42)!important;box-shadow:0 14px 34px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.12)!important;backdrop-filter:blur(16px) saturate(140%)}
+      .area-card .area-energy span{padding:5px 8px;border:1px solid rgba(205,228,248,.16);border-radius:10px;backdrop-filter:blur(10px)}
       .overview-mini:after{background:linear-gradient(135deg,rgba(8,19,32,.58),rgba(7,14,25,.38) 58%,rgba(70,142,176,.1));backdrop-filter:blur(7px) saturate(130%)}
-      .overview-mini .mini-icon{border:1px solid rgba(205,228,248,.18);background:rgba(220,238,255,.12)!important;box-shadow:inset 0 1px rgba(255,255,255,.12)}
-      .energy-device-panel{border:1px solid rgba(180,218,248,.24);border-radius:20px;background:linear-gradient(145deg,rgba(18,31,47,.88),rgba(6,13,24,.92));box-shadow:0 18px 42px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(20px) saturate(135%)}
-      .energy-device-panel-head h2{color:#f1f7ff}.energy-device-panel-head p{color:#b8cbe0}
-      .energy-added-device{border:1px solid rgba(190,222,247,.18);background:linear-gradient(145deg,rgba(27,45,64,.7),rgba(9,18,31,.76));box-shadow:inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(12px) saturate(130%)}
-      .energy-added-icon{border:1px solid rgba(123,216,239,.2);background:rgba(68,178,204,.12)}
       .flow-source[data-entity],.house-tile[data-entity],.summary-tile[data-entity],.energy-added-device[data-entity],.energy-stat[data-entity],.popup-device[data-entity],.popup-list-row[data-entity],.vehicle-card[data-entity],.vehicle-metrics [data-entity]{cursor:pointer}
       .flow-source[data-entity]:hover,.house-tile[data-entity]:hover,.summary-tile[data-entity]:hover,.energy-added-device[data-entity]:hover,.energy-stat[data-entity]:hover,.popup-device[data-entity]:hover,.popup-list-row[data-entity]:hover,.vehicle-card[data-entity]:hover,.vehicle-metrics [data-entity]:hover{border-color:rgba(140,232,244,.58)}
-      .area-card,.overview-mini,.stat,.entity-card,.settings-card,.settings-tabs,.energy-scene,.flow-source,.house-tile,.flow-device,.energy-device-panel,.energy-added-device,.energy-summary,.summary-tile,.energy-stat,.energy-node,.energy-hub,.room-pv-flow,.popup-device,.contact-device,.vehicle-card,.vehicle-metrics span{border-color:rgba(39,215,237,.58)!important}
       .energy-canvas-v2 .solar-source.solar-producing{border-color:#f3c84b!important;box-shadow:0 0 22px rgba(243,200,75,.38),inset 0 1px rgba(255,255,255,.16)!important}
       .energy-canvas-v2 .grid-source.direction-good{border-color:#39d98a!important}
       .energy-canvas-v2 .grid-source.direction-bad{border-color:#ff647c!important}
       .energy-canvas-v2 .house-tile.energy-surplus{border-color:#39d98a!important}
       .energy-canvas-v2 .house-tile.energy-deficit{border-color:#ff647c!important}
       .energy-canvas-v2 .battery-source.direction-good{border-color:#39d98a!important}
-      .energy-canvas-v2 .battery-source.direction-bad{border-color:#ff647c!important}
-      .energy-canvas-v2 .wallbox-source.wallbox-charging{border-color:#ff647c!important}
-      .overview-mini-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
-      @media(max-width:700px){.overview-mini{min-height:90px;flex-direction:column;align-items:flex-start;gap:5px;padding:8px}.overview-mini .mini-icon{width:28px;height:28px}.overview-mini>span:nth-child(2){min-width:0;width:100%}.overview-mini small{font-size:9px}.overview-mini strong{font-size:12px;line-height:1.2;overflow-wrap:anywhere}.overview-mini em{display:block;font-size:9px;line-height:1.2}.overview-mini .mini-chevron{display:none}}
-      @media(max-width:520px){.overview-mini-grid{gap:6px!important}}
+      .energy-canvas-v2 .battery-source.direction-bad,.energy-canvas-v2 .wallbox-source.wallbox-charging{border-color:#ff647c!important}
+      @media(max-width:700px){
+        .overview-mini{flex-direction:column;align-items:flex-start;gap:5px}
+        .overview-mini .mini-icon{width:28px;height:28px}
+        .overview-mini>span:nth-child(2){min-width:0;width:100%}
+        .overview-mini small{font-size:9px}
+        .overview-mini strong{font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+        .overview-mini em{display:block;font-size:9px;line-height:1.2}
+      }
       .room-modal,.overview-modal,.header-popup,.choice-dialog{width:min(900px,100%);max-width:900px}
-      .header-popup{min-width:0}
-      .energy-added-device{position:relative;overflow:hidden;border-color:rgba(107,218,237,.38)!important;background:linear-gradient(125deg,rgba(26,79,98,.72),rgba(10,25,40,.92));box-shadow:inset 3px 0 rgba(77,215,237,.72),0 8px 20px rgba(0,0,0,.22);transition:transform .18s ease,box-shadow .18s ease}
-      .energy-added-device:hover{transform:translateY(-2px);box-shadow:inset 3px 0 rgba(77,215,237,.9),0 12px 24px rgba(0,0,0,.3),0 0 18px rgba(77,215,237,.1)}
-      .energy-added-icon{border-color:rgba(111,225,241,.34);background:linear-gradient(145deg,rgba(66,185,208,.26),rgba(29,91,117,.3));box-shadow:inset 0 1px rgba(255,255,255,.16),0 4px 12px rgba(21,141,166,.14)}
-      .energy-added-device>b{padding:5px 8px;border:1px solid rgba(113,225,241,.2);border-radius:8px;background:rgba(54,168,190,.13);color:#a7eff7}
-      .energy-summary-grid .summary-tile{position:relative;overflow:hidden;border-color:rgba(124,211,233,.3)!important;background:linear-gradient(145deg,rgba(35,81,101,.62),rgba(12,29,45,.92));box-shadow:0 10px 24px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.14);transition:transform .18s ease,box-shadow .18s ease}
+      .energy-added-device>b{padding:5px 8px;border:1px solid rgba(113,225,241,.2);border-radius:8px}
+      .energy-summary-grid .summary-tile{position:relative;overflow:hidden;border-color:rgba(124,211,233,.3)!important;background:linear-gradient(145deg,rgba(35,81,101,.62),rgba(12,29,45,.92));box-shadow:0 10px 24px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.14);transition:transform .18s ease,box-shadow .18s ease;padding:11px!important}
       .energy-summary-grid .summary-tile:before{content:"";position:absolute;top:0;left:16px;right:16px;height:2px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,transparent,rgba(113,226,242,.85),transparent)}
-      .energy-summary-grid .summary-tile:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.18),0 0 18px rgba(77,215,237,.1)}
-      .energy-summary-grid .summary-tile>span{border-color:rgba(124,225,239,.34);background:linear-gradient(145deg,rgba(60,175,197,.24),rgba(28,78,101,.34));box-shadow:inset 0 1px rgba(255,255,255,.16),0 5px 14px rgba(21,141,166,.16)}
-      .vehicle-metrics span{position:relative;overflow:hidden;gap:6px;padding:12px 11px;border:1px solid rgba(122,207,231,.28)!important;border-radius:12px;background:linear-gradient(145deg,rgba(32,79,101,.56),rgba(10,26,42,.86));box-shadow:inset 0 1px rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.22);transition:transform .18s ease,box-shadow .18s ease}
+      .vehicle-metrics span{position:relative;overflow:hidden;gap:6px;padding:12px 11px;transition:transform .18s ease,box-shadow .18s ease}
       .vehicle-metrics span:before{content:"";position:absolute;top:0;left:10px;right:10px;height:2px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,transparent,rgba(120,224,239,.82),transparent)}
-      .vehicle-metrics span:hover{transform:translateY(-2px);box-shadow:inset 0 1px rgba(255,255,255,.16),0 10px 20px rgba(0,0,0,.3),0 0 16px rgba(77,215,237,.09)}
       .vehicle-metrics small{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:#b9d6e5}
-      .vehicle-metrics b{font-variant-numeric:tabular-nums;color:#f1fbff}
       .hide-room-groups{display:grid;gap:10px;margin:16px 0}
       .hide-room-group{overflow:hidden;border:1px solid rgba(123,216,239,.2);border-radius:13px;background:rgba(9,21,34,.45)}
       .hide-room-head{padding:0;border-bottom:1px solid rgba(123,216,239,.12);background:linear-gradient(100deg,rgba(49,121,145,.2),rgba(14,32,49,.24))}
@@ -3659,68 +3875,48 @@ class SmartHomeProCard extends HTMLElement {
       .hide-room-toggle strong{font-size:14px}
       .hide-room-toggle small{color:#abc2d4;font-size:11px}
       .hide-room-content{padding:0 12px 12px}
-      .hide-room-group.collapsed .hide-room-content{display:none}
-      .hide-room-content>.hide-group:first-child{margin-top:0}
       .hide-standalone-group{margin-top:12px}
       .hide-standalone-group h4{margin:0;padding:10px 0 2px;color:#b8cfe0;font-size:12px}
       .hide-room-empty{margin:0;padding:14px 2px;color:#abc2d4;font-size:12px}
-      @media(max-width:520px){.hide-room-toggle{padding:11px 10px}.hide-room-content{padding:0 8px 8px}.hide-device-check{white-space:normal}}
-      .overview-main-widget{margin:0 0 20px;padding:18px;border:1px solid rgba(125,205,230,.24);border-radius:20px;background:linear-gradient(145deg,rgba(17,35,53,.9),rgba(7,15,27,.94));box-shadow:0 18px 42px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(18px) saturate(135%)}
-      .overview-main-head{display:flex;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid rgba(140,210,231,.16)}
-      .overview-main-head h2{margin:0;color:#f1f7ff;font-size:17px;letter-spacing:.02em}
-      .overview-main-widget .overview-mini-grid{margin:0}
-      .overview-main-widget .area-grid{margin:0}
-      @media(max-width:520px){.overview-main-widget{padding:14px;border-radius:16px}.overview-main-head{margin-bottom:12px}}
-      .energy-canvas-v2{min-height:390px!important;grid-template-rows:minmax(100px,1fr) minmax(100px,1fr) auto!important}
-      .energy-canvas-v2>.flow-source{min-height:104px}
-      .energy-canvas-v2>.house-tile{min-height:116px}
-      @media(max-width:850px){.energy-canvas-v2{min-height:0!important;grid-template-rows:auto!important}.energy-canvas-v2>.flow-source{min-height:104px}.energy-canvas-v2>.house-tile{min-height:116px}}
-      @media(max-width:520px){.energy-canvas-v2>.flow-source{min-height:88px;padding:8px}.energy-canvas-v2>.house-tile{min-height:100px;padding:8px}}
-      .overview-main-widget,.energy-scene,.energy-device-panel,.energy-summary,.vehicle-card{border-color:transparent!important}
-      .energy-scene-head,.energy-device-panel-head,.energy-summary-head{padding-bottom:12px;border-bottom:1px solid rgba(140,210,231,.16)}
-      .energy-scene-head{margin-bottom:12px}
-      .overview-mini,.area-card{position:relative;isolation:isolate;overflow:hidden;border:1px solid rgba(107,218,237,.38)!important;border-radius:12px!important;background:linear-gradient(125deg,rgba(26,79,98,.72),rgba(10,25,40,.92))!important;background-image:none!important;box-shadow:inset 3px 0 rgba(77,215,237,.72),0 8px 20px rgba(0,0,0,.22)!important;backdrop-filter:blur(12px) saturate(130%);transition:transform .18s ease,box-shadow .18s ease}
-      .overview-mini:before,.overview-mini:after{display:none!important}
-      .overview-mini:hover,.area-card:hover{transform:translateY(-2px);border-color:rgba(107,218,237,.38)!important;box-shadow:inset 3px 0 rgba(77,215,237,.9),0 12px 24px rgba(0,0,0,.3),0 0 18px rgba(77,215,237,.1)!important}
+      @media(max-width:520px){
+        .hide-room-toggle{padding:11px 10px}
+        .hide-room-content{padding:0 8px 8px}
+        .hide-device-check{white-space:normal}
+      }
+      .overview-main-head{display:flex;align-items:center}
       .overview-mini:hover:before{transform:none}
-      .overview-mini>*,.area-card-content{position:relative;z-index:1}
-      :host{--shp-glass-surface:rgba(5,6,8,.7);--shp-glass-border:rgba(255,255,255,.13);--shp-glass-highlight:rgba(255,255,255,.07)}
+      .vehicle-card>*,.overview-mini>*,.area-card-content{position:relative;z-index:1}
       .overview-main-widget,.energy-scene,.energy-device-panel,.energy-summary{margin:0 0 14px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible!important}
       .overview-main-head,.energy-scene-head,.energy-device-panel-head,.energy-summary-head{margin:0 0 10px!important;padding:0 0 8px!important;border-bottom:1px solid rgba(255,255,255,.1)!important}
       .overview-main-head h2,.energy-scene-head strong,.energy-device-panel-head h2,.energy-summary-head h2{color:#f2f2f3!important;font-size:15px!important;letter-spacing:0}
-      .vehicle-card{margin:0;padding:0 0 12px!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.1)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible!important}
-      .vehicle-card:before,.vehicle-card:after,.vehicle-card-shade{display:none!important}
-      .overview-mini,.area-card,.entity-card,.stat,.flow-source,.house-tile,.flow-device,.energy-added-device,.summary-tile,.energy-stat,.energy-node,.energy-hub,.room-pv-flow,.popup-device,.contact-device,.vehicle-metrics span,.settings-card,.settings-tabs{border:1px solid var(--shp-glass-border)!important;border-radius:13px!important;background:var(--shp-glass-surface)!important;box-shadow:inset 0 1px var(--shp-glass-highlight),0 6px 18px rgba(0,0,0,.24)!important;backdrop-filter:blur(14px) saturate(110%);color:#f1f1f2}
+      .vehicle-card{position:relative;isolation:isolate;margin:0;padding:0 0 12px!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible!important}
+      .overview-mini,.area-card,.entity-card,.stat,.flow-source,.house-tile,.energy-added-device,.summary-tile,.energy-stat,.popup-device,.contact-device,.vehicle-metrics span,.settings-card,.settings-tabs{border:1px solid var(--shp-glass-border)!important;border-radius:13px!important;background:var(--shp-glass-surface)!important;box-shadow:inset 0 1px var(--shp-glass-highlight),0 6px 18px rgba(0,0,0,.24)!important;backdrop-filter:blur(14px) saturate(110%);color:#f1f1f2}
       .energy-canvas-v2 .flow-source,.energy-canvas-v2 .house-tile{background:var(--shp-glass-surface)!important;background-image:none!important}
-      .overview-mini,.area-card{min-height:76px!important;padding:10px 12px!important}
+      .overview-mini,.area-card{position:relative;isolation:isolate;overflow:hidden;transition:transform .18s ease,box-shadow .18s ease;min-height:76px!important;padding:10px 12px!important}
       .area-card-content{height:auto;min-height:0!important;justify-content:flex-start}
       .overview-mini .mini-icon,.energy-added-icon,.energy-summary-grid .summary-tile>span{border:1px solid rgba(255,255,255,.12)!important;background:rgba(255,255,255,.06)!important;color:#e8e8e9!important;box-shadow:none!important}
-      .area-card .area-title{font-size:15px!important;text-shadow:none!important}
-      .area-card .area-stats,.area-card .area-count,.overview-mini small,.overview-mini em,.energy-added-empty,.energy-device-panel-head p,.energy-summary-grid .summary-tile small{color:rgba(255,255,255,.68)!important}
+      .area-card .area-title{line-height:1.2;font-size:15px!important;text-shadow:none!important}
+      .overview-mini small,.overview-mini em,.energy-added-empty,.energy-device-panel-head p,.energy-summary-grid .summary-tile small{color:rgba(255,255,255,.68)!important}
       .overview-mini strong,.area-card .area-title,.energy-added-name strong,.energy-added-device,.energy-added-device>b,.energy-summary-grid .summary-tile strong,.vehicle-metrics b{color:#f1f1f2!important}
-      .area-card .area-stats span,.area-card .area-energy span,.vehicle-metrics span,.energy-added-device>b{border-color:rgba(255,255,255,.11)!important;background:rgba(255,255,255,.045)!important}
-      .energy-added-device:hover,.energy-summary-grid .summary-tile:hover,.vehicle-metrics span:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.22)!important;box-shadow:inset 0 1px rgba(255,255,255,.09),0 9px 22px rgba(0,0,0,.32)!important}
-      .overview-mini:hover,.area-card:hover,.entity-card:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.22)!important;box-shadow:inset 0 1px rgba(255,255,255,.09),0 9px 22px rgba(0,0,0,.32)!important}
+      .area-card .area-energy span,.vehicle-metrics span,.energy-added-device>b{border-color:rgba(255,255,255,.11)!important;background:rgba(255,255,255,.045)!important}
+      .energy-added-device:hover,.energy-summary-grid .summary-tile:hover,.vehicle-metrics span:hover,.overview-mini:hover,.area-card:hover,.entity-card:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.22)!important;box-shadow:inset 0 1px rgba(255,255,255,.09),0 9px 22px rgba(0,0,0,.32)!important}
       .overview-mini.is-warning{border-color:rgba(248,113,113,.7)!important}
       .overview-mini.is-on .mini-icon{color:var(--state-active-color,var(--primary-color))!important;background:color-mix(in srgb,var(--state-active-color,var(--primary-color)) 16%,transparent)!important;border-color:color-mix(in srgb,var(--state-active-color,var(--primary-color)) 42%,transparent)!important;box-shadow:0 0 14px color-mix(in srgb,var(--state-active-color,var(--primary-color)) 22%,transparent)!important}
-      .energy-canvas-v2{min-height:0!important;grid-template-rows:minmax(78px,auto) minmax(78px,auto) auto!important;gap:10px!important;padding:8px!important}
-      .energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{min-height:78px!important;padding:9px!important;gap:8px!important}
-      .energy-canvas-v2 .flow-illustration,.energy-canvas-v2 .house-tile-icon{width:42px!important;height:42px!important}
-      .energy-canvas-v2 .flow-source-info strong,.energy-canvas-v2 .house-tile-info strong{font-size:19px!important}
       .overview-mini-grid,.area-grid,.entity-grid,.energy-added-devices,.energy-summary-grid,.vehicle-grid{gap:8px!important}
       .overview-mini-grid{margin:0 0 12px!important}
       .energy-added-device{padding:9px!important}
-      .energy-summary-grid .summary-tile{padding:11px!important}
       .entity-card{padding:10px!important}
       .area-grid .area-card{min-height:108px!important}
-      .energy-summary-grid .summary-tile:before,.vehicle-metrics span:before{display:none!important}
+      .open-contact-alert[hidden],.overview-mini:before,.overview-mini:after,.vehicle-card:before,.vehicle-card:after,.vehicle-card-shade,.energy-summary-grid .summary-tile:before,.vehicle-metrics span:before{display:none!important}
       .energy-added-icon,.energy-summary-grid .summary-tile>span,.vehicle-card header,.vehicle-card h2,.vehicle-card header>span{color:#e8e8e9!important}
       .vehicle-remove,.vehicle-details{border-color:rgba(255,255,255,.14)!important;background:rgba(255,255,255,.06)!important;color:#e8e8e9!important}
       .settings-tabs{padding:4px!important}
       .toggle-switch:disabled,.quick-action:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(1)}
       .room-modal-backdrop{align-items:flex-start!important;padding:24px 22px!important}
-      .room-modal{max-height:min(88%,calc(100% - 48px))!important}
-      @media(max-width:700px){.room-modal-backdrop{padding:24px 8px 8px!important}.room-modal{max-height:calc(100% - 32px)!important}}
+      @media(max-width:700px){
+        .overview-mini .mini-chevron{display:none}
+        .room-modal-backdrop{padding:24px 8px 8px!important}
+      }
       .room-device-list-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:0 0 10px;border:0;background:transparent;color:#eaf4ff;text-align:left;font:inherit;cursor:pointer}
       .room-device-list-toggle>span{display:flex;align-items:baseline;gap:9px;min-width:0;font-size:14px;font-weight:650}
       .room-device-list-toggle small{color:#abc2d4;font-size:11px;font-weight:400}
@@ -3728,31 +3924,29 @@ class SmartHomeProCard extends HTMLElement {
       .popup-list-row.is-hidden{opacity:.62}
       .room-device-visibility{display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border:1px solid rgba(123,216,239,.28);border-radius:8px;background:rgba(22,52,70,.7);color:#9ce7f1;font:inherit;font-size:11px;white-space:nowrap;cursor:pointer}
       .room-device-visibility:hover{border-color:#77ddec;background:rgba(39,112,134,.35)}
-      @media(max-width:850px){.energy-canvas-v2{grid-template-rows:repeat(6,auto)!important}.energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{min-height:78px!important}}
       .energy-scene,.energy-device-panel,.energy-summary{margin-bottom:6px!important}
       .energy-scene-head,.energy-device-panel-head,.energy-summary-head{margin-bottom:6px!important;padding-bottom:5px!important}
-      .energy-canvas-v2{grid-template-rows:minmax(66px,auto) minmax(66px,auto) auto!important;gap:6px!important;padding:4px!important}
-      .energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{min-height:66px!important;padding:7px!important;gap:6px!important}
-      .energy-canvas-v2 .flow-illustration,.energy-canvas-v2 .house-tile-icon{width:36px!important;height:36px!important}
       .energy-canvas-v2 .flow-source-info{gap:3px!important}
       .energy-canvas-v2 .flow-source-info strong,.energy-canvas-v2 .house-tile-info strong{font-size:18px!important}
       .energy-canvas-v2 .energy-directions{gap:0!important;margin-top:0!important}
       .energy-canvas-v2 .energy-directions span{gap:6px;font-size:9px;line-height:1.1}
       .energy-canvas-v2 .house-tile-info{gap:3px!important}
       .energy-canvas-v2 .house-tile-shares span{padding:2px 5px}
-      .energy-canvas-v2 .flow-device-strip,.energy-added-devices,.energy-summary-grid{gap:6px!important}
-      .energy-canvas-v2 .flow-device{padding:7px!important}
-      @media(max-width:850px){.energy-canvas-v2{grid-template-rows:repeat(6,auto)!important}.energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{min-height:66px!important}}
-      .energy-canvas-v2{grid-template-columns:minmax(185px,.95fr) minmax(240px,1.1fr) minmax(185px,.95fr)!important;column-gap:30px!important}
-      .energy-canvas-v2>.flow-source{width:min(100%,290px)!important}.energy-canvas-v2>.house-tile{width:min(100%,330px)!important}
-      .energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;padding:8px 10px 8px 8px!important}
+      .energy-added-devices,.energy-summary-grid{gap:6px!important}
+      .energy-canvas-v2{min-height:0!important;grid-template-rows:minmax(66px,auto) minmax(66px,auto) auto!important;gap:6px!important;padding:4px!important;grid-template-columns:minmax(185px,.95fr) minmax(240px,1.1fr) minmax(185px,.95fr)!important;column-gap:30px!important}
+      .energy-canvas-v2>.flow-source{justify-self:center;align-self:center!important;width:min(100%,290px)!important}
+      .energy-canvas-v2>.house-tile{width:min(100%,330px)!important}
+      .energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{min-height:66px!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;padding:8px 10px 8px 8px!important}
       .energy-canvas-v2 .flow-illustration,.energy-canvas-v2 .house-tile-icon{display:grid!important;place-items:center!important;width:38px!important;height:38px!important;flex:0 0 38px!important;margin:0!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:11px!important;background:rgba(255,255,255,.06)!important;color:rgba(255,255,255,.88)!important;box-shadow:none!important}
       .energy-canvas-v2 .flow-illustration ha-icon,.energy-canvas-v2 .house-tile-icon ha-icon{--mdc-icon-size:28px!important}
       .energy-canvas-v2 .flow-source-info,.energy-canvas-v2 .house-tile-info{flex:1;min-width:0}
-      @media(max-width:850px){.energy-canvas-v2{grid-template-columns:1fr!important;column-gap:6px!important}.energy-canvas-v2>.flow-source{width:min(100%,460px)!important}.energy-canvas-v2>.house-tile{width:min(100%,460px)!important}}
+      @media(max-width:850px){
+        .energy-canvas-v2{grid-template-rows:repeat(6,auto)!important;grid-template-columns:1fr!important;column-gap:6px!important}
+        .energy-canvas-v2>.flow-source,.energy-canvas-v2>.house-tile{min-height:66px!important;width:min(100%,460px)!important}
+      }
+
       /* Version 3.1.2: besser lesbare Leistungswerte im Energiefluss */
       .energy-canvas-v2 .flow-source-info>strong,.energy-canvas-v2 .house-tile-info>strong{font-size:22px!important;line-height:1.15!important}
-      @media(max-width:520px){.energy-canvas-v2 .flow-source-info>strong,.energy-canvas-v2 .house-tile-info>strong{font-size:20px!important}}
       :host(:fullscreen){display:block;width:100vw;height:100vh;height:100dvh;background:var(--primary-background-color)}
       :host(:fullscreen) .app{height:100%;min-height:100%;border:0;border-radius:0}
       :host(:fullscreen) .body{flex:1;min-height:0}
@@ -3760,10 +3954,15 @@ class SmartHomeProCard extends HTMLElement {
       :host(:fullscreen) .sidebar{overflow-y:auto}
       .energy-added-device,.overview-mini,.area-card,.vehicle-card,.entity-card{border-color:rgba(124,211,233,.3)!important}
       .vehicle-card{border:0!important}
-      .area-card .area-energy [data-room-daily-consumption]{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;backdrop-filter:none!important}.area-card .area-energy>.area-temperature-badge{flex:none;padding:4px 7px!important;font-size:10px!important}.area-card .area-energy>span{flex:none}
+      .area-card .area-energy [data-room-daily-consumption]{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;backdrop-filter:none!important}
+      .area-card .area-energy>.area-temperature-badge{flex:none;padding:4px 7px!important;font-size:10px!important}
       .sidebar-collapse-toggle{margin-bottom:8px;border-bottom:1px solid var(--divider-color);border-radius:0 0 10px 10px}
-      @media(min-width:851px){.app.sidebar-collapsed .body{grid-template-columns:72px minmax(0,1fr)!important}.app.sidebar-collapsed .sidebar{padding-right:7px!important;padding-left:7px!important}.app.sidebar-collapsed .nav{justify-content:center!important;padding-right:6px!important;padding-left:6px!important}.app.sidebar-collapsed .nav span,.app.sidebar-collapsed .nav small,.app.sidebar-collapsed .nav-label{display:none!important}}
-      @media(max-width:850px){.sidebar-collapse-toggle{display:none!important}}
+      @media(min-width:851px){
+        .app.sidebar-collapsed .body{grid-template-columns:72px minmax(0,1fr)!important}
+        .app.sidebar-collapsed .sidebar{padding-right:7px!important;padding-left:7px!important}
+        .app.sidebar-collapsed .nav{justify-content:center!important;padding-right:6px!important;padding-left:6px!important}
+        .app.sidebar-collapsed .nav span,.app.sidebar-collapsed .nav small,.app.sidebar-collapsed .nav-label{display:none!important}
+      }
       .area-device-icons{display:flex;align-items:center;gap:9px;margin-bottom:8px}
       .area-device-indicator{display:inline-flex;align-items:center;gap:5px}
       .area-device-indicator .entity-icon{display:grid;place-items:center;color:#e8e8e9}
@@ -3776,7 +3975,7 @@ class SmartHomeProCard extends HTMLElement {
       .energy-additional-setting>span{flex:1;min-width:120px}
       .energy-additional-setting>.room-title-input{width:min(220px,32%)!important;flex:none}
       .energy-display-check{display:flex;align-items:center;gap:6px;flex:none;color:var(--secondary-text-color);font-size:12px}
-      .energy-display-check input{flex:none}
+      .area-card .area-energy>span,.energy-display-check input,.app .summary-tile-heading>span{flex:none}
       .energy-distribution-selection-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;color:var(--secondary-text-color);font-size:12px}
       .energy-distribution-selection-actions>span{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
       .energy-distribution-selection-list{max-height:320px;overflow:auto;border-top:1px solid var(--divider-color)}
@@ -3789,12 +3988,17 @@ class SmartHomeProCard extends HTMLElement {
       .battery-charge strong{color:#c3e4ff;font-size:19px;line-height:1.1;white-space:nowrap}
       .battery-charge-meter{width:100%;height:3px;overflow:hidden;border-radius:4px;background:rgba(174,209,255,.2)}
       .battery-charge-meter i{display:block;width:var(--battery-fill,0%);height:100%;border-radius:inherit;background:linear-gradient(90deg,#4f97f6,#91dfff);transition:width .25s ease}
-      @media(max-width:520px){.battery-charge{min-width:57px;padding:5px 4px}.battery-charge strong{font-size:16px}.battery-charge small{font-size:7px}}
+      @media(max-width:520px){
+        .energy-canvas-v2 .flow-source-info>strong,.energy-canvas-v2 .house-tile-info>strong{font-size:20px!important}
+        .battery-charge{min-width:57px;padding:5px 4px}
+        .battery-charge strong{font-size:16px}
+        .battery-charge small{font-size:7px}
+      }
       .room-popup-actions{display:flex;align-items:center;gap:8px;flex:none}
       .room-widget-order-toggle{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid rgba(123,216,239,.28);border-radius:9px;background:rgba(22,52,70,.7);color:#9ce7f1;font:inherit;font-size:12px;cursor:pointer}
       .room-widget-order-toggle.active{border-color:#77ddec;background:rgba(39,112,134,.35)}
       .room-widget-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-      .room-widget-head>h3{margin:0}
+      .energy-summary-head h2,.overview-main-head h2,.overview-main-widget .overview-mini-grid,.overview-main-widget .area-grid,.room-widget-head>h3{margin:0}
       .room-widget-head>.room-device-list-toggle{flex:1;min-width:0;width:auto;margin:0;padding:0}
       .room-widget-move{display:flex;gap:5px;flex:none}
       .room-widget-move button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid rgba(123,216,239,.28);border-radius:8px;background:rgba(22,52,70,.7);color:#9ce7f1;cursor:pointer}
@@ -3806,212 +4010,127 @@ class SmartHomeProCard extends HTMLElement {
       .room-camera-unavailable{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px;color:#aab8ca;font-size:12px;text-align:center}
       .room-camera-info{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px}
       .room-camera-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-      @media(max-width:520px){.room-camera-grid{grid-template-columns:1fr}.room-widget-order-toggle span{display:none}.room-widget-order-toggle{padding:8px}}
-      @media(max-width:520px){.energy-additional-setting{align-items:flex-start;flex-wrap:wrap}.energy-additional-setting>span{flex-basis:100%}.energy-additional-setting>.room-title-input{width:calc(100% - 92px)!important}}
+
       /* Frosted Black Glass – globaler Dashboard-Hintergrund */
-      .app{
-        --primary-text-color:#edf4ff;
-        --secondary-text-color:#aab8ca;
-        --ha-card-background:rgba(13,17,26,.68);
-        --card-background-color:rgba(13,17,26,.68);
-        --secondary-background-color:rgba(255,255,255,.055);
-        --primary-background-color:rgba(7,10,17,.48);
-        --divider-color:rgba(255,255,255,.13);
-        color:#edf4ff;
-        background:
-          radial-gradient(ellipse at 12% 0%,rgba(38,116,145,.30) 0%,transparent 42%),
+      .app{--primary-text-color:#edf4ff;--secondary-text-color:#aab8ca;--ha-card-background:rgba(13,17,26,.68);--card-background-color:rgba(13,17,26,.68);--secondary-background-color:rgba(255,255,255,.055);--primary-background-color:rgba(7,10,17,.48);--divider-color:rgba(255,255,255,.13);color:#edf4ff;background:radial-gradient(ellipse at 12% 0%,rgba(38,116,145,.30) 0%,transparent 42%),
           radial-gradient(ellipse at 92% 18%,rgba(92,62,140,.24) 0%,transparent 38%),
           radial-gradient(ellipse at 55% 100%,rgba(22,76,103,.20) 0%,transparent 46%),
-          linear-gradient(135deg,#090b10 0%,#11141d 48%,#080b12 100%)!important;
-        border:1px solid rgba(255,255,255,.16);
-        box-shadow:0 24px 70px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08);
-        -webkit-backdrop-filter:blur(24px) saturate(145%);
-        backdrop-filter:blur(24px) saturate(145%);
-      }
-      .app .topbar,.app .sidebar,.app .version-footer{
-        background:linear-gradient(135deg,rgba(8,11,18,.78),rgba(17,21,31,.66))!important;
-        -webkit-backdrop-filter:blur(22px) saturate(140%);
-        backdrop-filter:blur(22px) saturate(140%);
-        border-color:rgba(255,255,255,.12)!important;
-      }
+          linear-gradient(135deg,#090b10 0%,#11141d 48%,#080b12 100%)!important;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 70px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08);-webkit-backdrop-filter:blur(24px) saturate(145%);backdrop-filter:blur(24px) saturate(145%)}
+      .app .topbar,.app .sidebar,.app .version-footer{background:linear-gradient(135deg,rgba(8,11,18,.78),rgba(17,21,31,.66))!important;-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);border-color:rgba(255,255,255,.12)!important}
       .app .body,.app .main{background:transparent!important}
-      .app .overview-mini,.app .stat,.app .entity-card,.app .settings-card,
-      .app .energy-stat,.app .vehicle-card,.app .popup-device,.app .room-modal,
-      .app .header-popup{
-        background:linear-gradient(145deg,rgba(24,29,41,.78),rgba(9,13,21,.72))!important;
-        border-color:rgba(255,255,255,.14)!important;
-        box-shadow:0 12px 30px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.045);
-        -webkit-backdrop-filter:blur(18px) saturate(135%);
-        backdrop-filter:blur(18px) saturate(135%);
-      }
-      .app .nav:hover,.app .nav.selected{
-        background:linear-gradient(100deg,rgba(39,215,237,.18),rgba(39,215,237,.055))!important;
-      }
+      .app .overview-mini,.app .stat,.app .entity-card,.app .settings-card,.app .energy-stat,.app .vehicle-card,.app .popup-device,.app .room-modal,.app .header-popup{background:linear-gradient(145deg,rgba(24,29,41,.78),rgba(9,13,21,.72))!important;border-color:rgba(255,255,255,.14)!important;box-shadow:0 12px 30px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.045);-webkit-backdrop-filter:blur(18px) saturate(135%);backdrop-filter:blur(18px) saturate(135%)}
+      .app .nav:hover,.app .nav.selected{background:linear-gradient(100deg,rgba(39,215,237,.18),rgba(39,215,237,.055))!important}
       .app .nav-label,.app .version-footer{color:#9eafc4}
       .app .page-title h1,.app .section-head h2{color:#f1f6ff}
       @media(prefers-reduced-transparency:reduce){
-        .app,.app .topbar,.app .sidebar,.app .version-footer,
-        .app .overview-mini,.app .stat,.app .entity-card,.app .settings-card,
-        .app .energy-stat,.app .popup-device,.app .room-modal,.app .header-popup{
-          -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-        }
+        .app,.app .topbar,.app .sidebar,.app .version-footer,.app .overview-mini,.app .stat,.app .entity-card,.app .settings-card,.app .energy-stat,.app .popup-device,.app .room-modal,.app .header-popup{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
       }
-      .app .energy-canvas-v2 .solar-source{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),var(--solar-widget-background)!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .energy-canvas-v2 .wallbox-source{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),var(--wallbox-widget-background)!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .vehicle-card{
-        background-image:none!important;background-color:var(--shp-glass-surface)!important;
-      }
-      .app .vehicle-card:before,.app .vehicle-card:after,.app .vehicle-card-shade{display:none!important}
-      /* Reduce expensive glass compositing on small/mobile displays. */
       @media(max-width:700px){
-        .app .energy-summary,.app .energy-scene,.app .energy-canvas-v2 .flow-source,.app .energy-canvas-v2 .house-tile,
-        .app .energy-summary-grid .summary-tile,.app .vehicle-card,.app .area-card,.app .overview-mini,
-        .app .overview-main-widget,.app .energy-device-panel,.app .energy-added-device{backdrop-filter:blur(7px) saturate(115%)}
+
+        /* Reduce expensive glass compositing on small/mobile displays. */
+        .app .energy-summary,.app .energy-scene,.app .energy-canvas-v2 .flow-source,.app .energy-canvas-v2 .house-tile,.app .energy-summary-grid .summary-tile,.app .vehicle-card,.app .area-card,.app .overview-mini,.app .overview-main-widget,.app .energy-device-panel,.app .energy-added-device{backdrop-filter:blur(7px) saturate(115%)}
       }
       @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-        .app .energy-summary,.app .energy-scene,.app .energy-canvas-v2 .flow-source,.app .energy-canvas-v2 .house-tile,
-        .app .energy-summary-grid .summary-tile,.app .vehicle-card,.app .area-card,.app .overview-mini,
-        .app .overview-main-widget,.app .energy-device-panel,.app .energy-added-device{background-color:rgba(13,25,40,.94)}
+        .app .energy-summary,.app .energy-scene,.app .energy-canvas-v2 .flow-source,.app .energy-canvas-v2 .house-tile,.app .energy-summary-grid .summary-tile,.app .vehicle-card,.app .area-card,.app .overview-mini,.app .overview-main-widget,.app .energy-device-panel,.app .energy-added-device{background-color:rgba(13,25,40,.94)}
       }
+
       /* Version 3.1.3: feste Hintergrundbilder für alle Energiefluss-Widgets. */
-      .app .energy-canvas-v2 .solar-source{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-solar.webp')!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .energy-canvas-v2 .grid-source{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-grid.webp')!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .energy-canvas-v2 .house-tile{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-house.webp')!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .energy-canvas-v2 .battery-source{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-battery.webp')!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      .app .energy-canvas-v2 .wallbox-source{
-        background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-wallbox.webp')!important;
-        background-size:cover!important;background-position:center!important;
-      }
-      /* Version 3.1.7 – premium vehicle overview */
-      .app .vehicle-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;min-height:250px;margin:0 0 24px;padding:30px 34px;border:1px solid rgba(167,220,239,.22);border-radius:26px;background:#081421;box-shadow:0 20px 48px rgba(0,0,0,.28)}
-      .app .vehicle-hero:before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(5,14,25,.97) 0%,rgba(5,14,25,.82) 38%,rgba(5,14,25,.08) 100%),url('${assetDirectoryUrl}vehicle-hero.webp') center 54%/cover no-repeat}
-      .app .vehicle-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(5,12,22,.38),transparent 55%),radial-gradient(circle at 12% 20%,rgba(44,211,235,.14),transparent 34%);pointer-events:none}
-      .app .vehicle-hero-copy{max-width:510px}.app .vehicle-eyebrow{display:inline-flex;align-items:center;gap:8px;margin-bottom:12px;color:#75dceb;font-size:10px;font-weight:800;letter-spacing:.19em}
-      .app .vehicle-hero h1{margin:0;color:#f5fbff;font-size:clamp(28px,4vw,42px);line-height:1.05;font-weight:780;letter-spacing:-.035em}.app .vehicle-hero p{max-width:430px;margin:12px 0 18px;color:#d0dfeb;font-size:14px;line-height:1.55}
-      .app .vehicle-hero-meta{display:flex;flex-wrap:wrap;gap:9px}.app .vehicle-hero-meta span{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(9,24,39,.58);color:#eaf7fb;font-size:11px;backdrop-filter:blur(10px)}
-      .app .vehicle-section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 14px}.app .vehicle-section-head h2{margin:0;color:var(--primary-text-color);font-size:19px;font-weight:740}.app .vehicle-section-head p{margin:4px 0 0;color:var(--secondary-text-color);font-size:12px}
-      .app .vehicle-toolbar{margin:0;justify-content:flex-end}.app .vehicle-toolbar .choice-control{min-width:0}.app .vehicle-toolbar .choice-trigger{border:1px solid rgba(71,211,232,.4)!important;border-radius:12px!important;background:linear-gradient(135deg,rgba(33,190,215,.18),rgba(40,105,145,.14))!important;color:#9beaf4!important;padding:10px 14px!important;box-shadow:0 5px 18px rgba(0,0,0,.16)}
-      .app .vehicle-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}.app .vehicle-card{min-height:260px!important;padding:20px!important;border:1px solid rgba(173,220,241,.23)!important;border-radius:22px!important;background:rgba(7,18,31,.58)!important;box-shadow:0 14px 36px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.12)!important;backdrop-filter:blur(16px) saturate(135%)}
-      .app .vehicle-card:before{display:block!important;z-index:-2!important;border-radius:inherit;background:linear-gradient(120deg,rgba(5,15,27,.91),rgba(5,15,27,.68) 58%,rgba(5,15,27,.32)),url('${assetDirectoryUrl}vehicle-hero.webp') center/cover no-repeat!important;opacity:.92}
-      .app .vehicle-card:after{display:block!important;z-index:-1!important;background:linear-gradient(135deg,rgba(255,255,255,.08),transparent 46%,rgba(51,201,224,.08))!important}
-      .app .vehicle-card header{display:flex;align-items:center;gap:12px;margin-bottom:18px;color:#8ce7f1!important}.app .vehicle-card header>span{display:grid;place-items:center;width:44px;height:44px;border:1px solid rgba(112,226,240,.3);border-radius:14px;background:rgba(24,175,199,.15);color:#8ce7f1!important}.app .vehicle-card h2{color:#f4faff!important;font-size:19px;font-weight:740}.app .vehicle-remove{margin-left:auto;border-radius:10px!important;background:rgba(255,255,255,.1)!important;color:#e5f4fa!important}
-      .app .vehicle-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;margin:12px 0 15px!important}.app .vehicle-metrics span{min-height:67px;display:flex!important;flex-direction:column;justify-content:center;gap:6px!important;padding:11px 13px!important;border:1px solid rgba(255,255,255,.11)!important;border-radius:14px!important;background:rgba(4,13,24,.56)!important;backdrop-filter:blur(8px)}.app .vehicle-metrics small{font-size:10px!important;letter-spacing:.045em;text-transform:uppercase;color:#b8cbd8!important}.app .vehicle-metrics b{font-size:17px!important;font-weight:760;color:#f2fbff!important}
+      .app .energy-canvas-v2 .solar-source{background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-solar.webp')!important;background-size:cover!important;background-position:center!important}
+      .app .energy-canvas-v2 .grid-source{background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-grid.webp')!important;background-size:cover!important;background-position:center!important}
+      .app .energy-canvas-v2 .house-tile{background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-house.webp')!important;background-size:cover!important;background-position:center!important}
+      .app .energy-canvas-v2 .battery-source{background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-battery.webp')!important;background-size:cover!important;background-position:center!important}
+      .app .energy-canvas-v2 .wallbox-source{background-image:linear-gradient(135deg,rgba(7,15,27,.55),rgba(7,15,27,.80)),url('${assetDirectoryUrl}energy-wallbox.webp')!important;background-size:cover!important;background-position:center!important}
+      .app .vehicle-section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 14px}
+      .app .vehicle-section-head h2{margin:0;color:var(--primary-text-color);font-size:19px;font-weight:740}
+      .app .vehicle-section-head p{margin:4px 0 0;color:var(--secondary-text-color);font-size:12px}
+      .app .vehicle-toolbar{margin:0;justify-content:flex-end}
+      .app .vehicle-toolbar .choice-trigger{border:1px solid rgba(71,211,232,.4)!important;border-radius:12px!important;background:linear-gradient(135deg,rgba(33,190,215,.18),rgba(40,105,145,.14))!important;color:#9beaf4!important;padding:10px 14px!important;box-shadow:0 5px 18px rgba(0,0,0,.16)}
+      .app .vehicle-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+      .app .vehicle-card{min-height:260px!important;padding:20px!important;border:1px solid rgba(173,220,241,.23)!important;border-radius:22px!important;background:rgba(7,18,31,.58)!important;box-shadow:0 14px 36px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.12)!important;backdrop-filter:blur(16px) saturate(135%)}
+      .app .vehicle-card:before{z-index:-2!important;border-radius:inherit;background:linear-gradient(120deg,rgba(5,15,27,.91),rgba(5,15,27,.68) 58%,rgba(5,15,27,.32)),url('${assetDirectoryUrl}vehicle-hero.webp') center/cover no-repeat!important;opacity:.92}
+      .app .vehicle-card:after{z-index:-1!important;background:linear-gradient(135deg,rgba(255,255,255,.08),transparent 46%,rgba(51,201,224,.08))!important}
+      .app .vehicle-card header{display:flex;align-items:center;gap:12px;margin-bottom:18px;color:#8ce7f1!important}
+      .app .vehicle-card header>span{display:grid;place-items:center;width:44px;height:44px;border:1px solid rgba(112,226,240,.3);border-radius:14px;background:rgba(24,175,199,.15);color:#8ce7f1!important}
+      .app .vehicle-card h2{color:#f4faff!important;font-size:19px;font-weight:740}
+      .app .vehicle-remove{margin-left:auto;border-radius:10px!important;background:rgba(255,255,255,.1)!important;color:#e5f4fa!important}
+      .app .vehicle-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;margin:12px 0 15px!important}
+      .app .vehicle-metrics span{min-height:67px;display:flex!important;flex-direction:column;justify-content:center;gap:6px!important;padding:11px 13px!important;border:1px solid rgba(255,255,255,.11)!important;border-radius:14px!important;background:rgba(4,13,24,.56)!important;backdrop-filter:blur(8px)}
+      .app .vehicle-metrics small{font-size:10px!important;letter-spacing:.045em;text-transform:uppercase;color:#b8cbd8!important}
+      .app .vehicle-metrics b{font-size:17px!important;font-weight:760;color:#f2fbff!important}
       .app .vehicle-details{display:inline-flex!important;align-items:center;gap:7px;padding:9px 13px!important;border:1px solid rgba(81,213,232,.32)!important;border-radius:11px!important;background:rgba(26,158,183,.16)!important;color:#a1edf5!important;font-size:12px;font-weight:650}
-      .app .vehicle-empty{grid-column:1/-1;display:grid;justify-items:center;gap:9px;padding:34px 20px;border:1px dashed rgba(125,194,217,.3);border-radius:20px;background:linear-gradient(145deg,rgba(18,42,61,.45),rgba(8,19,32,.5));text-align:center}.app .vehicle-empty>span{display:grid;place-items:center;width:62px;height:62px;border-radius:20px;background:rgba(37,194,217,.12);color:#8ce7f1}.app .vehicle-empty strong{color:var(--primary-text-color);font-size:16px}.app .vehicle-empty p{max-width:430px;margin:0;color:var(--secondary-text-color);font-size:13px}.app .vehicle-empty small{color:#7dcbd9;font-size:11px}
-      @media(max-width:620px){.app .vehicle-hero{min-height:225px;padding:23px 20px;border-radius:20px}.app .vehicle-hero:before{background:linear-gradient(90deg,rgba(5,14,25,.94),rgba(5,14,25,.68)),url('${assetDirectoryUrl}vehicle-hero.webp') 62% center/cover no-repeat}.app .vehicle-section-head{align-items:flex-start;flex-direction:column}.app .vehicle-toolbar{width:100%;justify-content:flex-start}.app .vehicle-toolbar .choice-control{width:100%}.app .vehicle-toolbar .choice-trigger{width:100%}.app .vehicle-card{padding:16px!important}.app .vehicle-metrics b{font-size:15px!important}}
-      @media(prefers-reduced-motion:reduce){.app .vehicle-card,.app .vehicle-details{transition:none!important}}
+      .app .vehicle-empty{grid-column:1/-1;display:grid;justify-items:center;gap:9px;padding:34px 20px;border:1px dashed rgba(125,194,217,.3);border-radius:20px;background:linear-gradient(145deg,rgba(18,42,61,.45),rgba(8,19,32,.5));text-align:center}
+      .app .vehicle-empty>span{display:grid;place-items:center;width:62px;height:62px;border-radius:20px;background:rgba(37,194,217,.12);color:#8ce7f1}
+      .app .vehicle-empty strong{color:var(--primary-text-color);font-size:16px}
+      .app .vehicle-empty p{max-width:430px;margin:0;color:var(--secondary-text-color);font-size:13px}
+      .app .vehicle-empty small{color:#7dcbd9;font-size:11px}
+      @media(max-width:620px){
+        .app .vehicle-section-head{align-items:flex-start;flex-direction:column}
+        .app .vehicle-toolbar{width:100%;justify-content:flex-start}
+        .app .vehicle-toolbar .choice-control,.app .vehicle-toolbar .choice-trigger{width:100%}
+        .app .vehicle-card{padding:16px!important}
+        .app .vehicle-metrics b{font-size:15px!important}
+      }
       @media(prefers-reduced-motion:reduce){
-        .app *, .app *:before, .app *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+        .flow-line.flow-active{animation:none}
+        .app .vehicle-card,.app .vehicle-details{transition:none!important}
+        .app *,.app *:before,.app *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
       }
       .top-info .internet-speed-indicator{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#8ce8f2;font-size:13px;font-weight:700;padding:7px 10px;border:0;border-radius:11px;background:linear-gradient(135deg,#35d7ed12,#35d7ed05)}
       .top-info .internet-speed-indicator ha-icon{color:#35d7ed;--mdc-icon-size:20px}
-      @media(max-width:850px){.top-info .internet-speed-indicator{font-size:11px;padding:6px 7px;gap:4px}}
-      @media(max-width:520px){.top-info .internet-speed-indicator{font-size:10px;padding:5px 6px}.top-info .internet-speed-indicator ha-icon{--mdc-icon-size:17px}}
-      /* Keep room and overview labels legible over user-selected photos. */
-      .app .overview-mini{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.9)}
+      @media(max-width:850px){
+        .sidebar-collapse-toggle{display:none!important}
+        .top-info .internet-speed-indicator{font-size:11px;padding:6px 7px;gap:4px}
+      }
+      @media(max-width:520px){
+        .room-camera-grid{grid-template-columns:1fr}
+        .room-widget-order-toggle span{display:none}
+        .room-widget-order-toggle{padding:8px}
+        .energy-additional-setting{align-items:flex-start;flex-wrap:wrap}
+        .energy-additional-setting>span{flex-basis:100%}
+        .energy-additional-setting>.room-title-input{width:calc(100% - 92px)!important}
+        .top-info .internet-speed-indicator{font-size:10px;padding:5px 6px}
+      }
       .app .overview-mini small,.app .overview-mini strong,.app .overview-mini em{color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.85)}
-      .app .overview-mini>span:not(.mini-icon):not(.mini-chevron){position:relative;z-index:1;min-width:0;padding:6px 9px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(3,8,15,.76);box-shadow:0 3px 10px rgba(0,0,0,.32);backdrop-filter:blur(8px) saturate(115%)}
       .app .overview-mini small,.app .overview-mini em{font-weight:600!important;letter-spacing:.01em}
       .app .overview-mini strong{font-weight:760!important;line-height:1.25}
-      .app .overview-mini .mini-icon,.app .overview-mini .mini-chevron{color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.95))}
-      .app .overview-mini .mini-icon{border:1px solid rgba(255,255,255,.32)!important;background:rgba(4,10,18,.76)!important;box-shadow:0 2px 8px rgba(0,0,0,.35)!important}
-      .app .area-card-content{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.9)}
-      .app .area-card .area-heading{padding:7px 9px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(4,10,18,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);backdrop-filter:blur(8px)}
-      .app .area-card .area-title{color:#fff!important;text-shadow:0 1px 2px #000,0 2px 8px rgba(0,0,0,.95)!important}
-      .app .area-card .area-energy>span,.app .area-card .area-stats>span,.app .area-card .area-count{color:#fff!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:999px;background:rgba(4,10,18,.78)!important;box-shadow:0 2px 8px rgba(0,0,0,.32);backdrop-filter:blur(8px);text-shadow:0 1px 2px rgba(0,0,0,.95)}
+
+      /* Keep room and overview labels legible over user-selected photos. */
+      .app .overview-mini,.app .area-card-content{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.9)}
       .app .area-card .area-energy [data-room-daily-consumption]{border:0!important;border-radius:0;background:transparent!important;box-shadow:none;text-shadow:inherit}
-      .app .area-card .area-device-indicator{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;padding:5px;border:1px solid rgba(255,255,255,.3);border-radius:11px;background:rgba(4,10,18,.8);box-shadow:0 2px 9px rgba(0,0,0,.4);backdrop-filter:blur(8px)}
-      .app .area-card .area-device-indicator .entity-icon{color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.95))}
-      .app .overview-mini>span:not(.mini-icon):not(.mini-chevron){padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
-      .app .overview-mini .mini-icon{border:0!important;background:transparent!important;box-shadow:none!important}
+      .app .area-card .area-device-indicator{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;padding:5px;border-radius:11px;backdrop-filter:blur(8px)}
+      .app .overview-mini .mini-icon,.app .overview-mini .mini-chevron,.app .area-card .area-device-indicator .entity-icon{color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.95))}
+      .app .overview-mini>span:not(.mini-icon):not(.mini-chevron){position:relative;z-index:1;min-width:0;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
       .app .overview-mini.is-on .mini-icon,.app .overview-mini.is-warning .mini-icon{color:#ffd54a!important;filter:drop-shadow(0 0 7px rgba(255,213,74,.8))}
-      .app .area-card .area-heading{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
-      .app .area-card .area-device-indicator,.app .area-card .area-device-indicator .entity-icon{border:0!important;background:transparent!important;box-shadow:none!important}
-      .app .area-card .area-energy>span,.app .area-card .area-stats>span,.app .area-card .area-count{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
-      .app .area-card .area-device-indicator.is-on .entity-icon{color:#ffd54a!important;filter:drop-shadow(0 0 7px rgba(255,213,74,.8))}
-      .app .area-card .area-temperature-badge{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
-      .app .area-card .area-energy{align-items:center;gap:7px!important;font-size:11px!important;line-height:1.2!important}
+      .app .overview-mini .mini-icon,.app .area-card .area-device-indicator,.app .area-card .area-device-indicator .entity-icon{border:0!important;background:transparent!important;box-shadow:none!important}
+      .app .area-card .area-temperature-badge{border:0!important;box-shadow:none!important}
       .app .area-card .area-energy>span,.app .area-card .area-energy>span>span{display:inline-flex;align-items:center;gap:4px;font-size:11px!important;font-weight:600!important;line-height:1.2!important;white-space:nowrap}
-      .app .area-card .area-energy>span{padding:4px 7px!important;border:1px solid rgba(255,255,255,.2)!important;border-radius:999px!important;background:rgba(4,10,18,.72)!important;box-shadow:0 2px 8px rgba(0,0,0,.24)!important;backdrop-filter:blur(6px)!important}
       .app .area-card .area-energy ha-icon{--mdc-icon-size:13px;width:13px;height:13px;flex:none}
-      .app .area-grid .area-card{min-height:126px!important}
-      .app .area-card .area-card-content{display:grid!important;grid-template-rows:22px 34px auto!important;align-content:start!important;justify-content:stretch!important;gap:8px!important;min-height:102px!important}
-      .app .area-card .area-device-icons{min-height:22px;margin:0!important;align-self:start}
-      .app .area-card .area-heading{min-height:34px;margin:0!important;gap:9px!important}
-      .app .area-card .area-icon{width:30px!important;height:30px!important}
-      .app .area-card .area-title{font-size:16px!important;font-weight:750!important;line-height:1.2!important;letter-spacing:.01em}
-      .app .area-card .area-energy{display:flex!important;flex-wrap:wrap!important;align-content:flex-start!important;align-items:center!important;min-height:24px;margin:0!important;gap:6px!important}
-      .app .area-card .area-energy>span{flex:0 1 auto;min-width:0}
-      .app .area-grid .area-card{min-height:158px!important}
-      .app .area-card .area-card-content{position:relative!important;display:block!important;min-height:130px!important;height:100%!important}
-      .app .area-card .area-heading{display:contents!important}
-      .app .area-card .area-icon{position:absolute!important;top:0;left:0;width:44px!important;height:44px!important;margin:0!important;font-size:30px!important}
-      .app .area-card .area-title{position:absolute!important;top:50%;left:0;right:0;transform:translateY(-50%);font-size:19px!important;font-weight:760!important;line-height:1.2!important;text-align:left!important}
-      .app .area-card .area-device-icons{position:absolute!important;top:0;right:0;left:auto;width:auto;min-height:0!important;margin:0!important;justify-content:flex-end;gap:10px!important}
+      .app .area-card .area-card-content{grid-template-rows:22px 34px auto!important;align-content:start!important;justify-content:stretch!important;gap:8px!important}
+      .app .area-card .area-heading{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;min-height:34px;margin:0!important}
+      .app .area-card .area-energy{font-size:11px!important;line-height:1.2!important;display:flex!important;flex-wrap:wrap!important;align-content:flex-start!important;align-items:center!important;margin:0!important;gap:6px!important}
+      .app .area-card .area-card-content{position:relative!important;display:block!important;height:100%!important}
+      .app .area-card .area-icon{top:0;left:0;margin:0!important;font-size:30px!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;padding:0!important}
+      .app .area-card .area-title{top:50%;left:0;right:0;line-height:1.2!important}
+      .app .area-card .area-device-icons{align-self:start;position:absolute!important;top:0;right:0;left:auto;width:auto;min-height:0!important;margin:0!important;justify-content:flex-end;gap:10px!important;align-items:flex-start!important}
       .app .area-card .area-device-indicator .entity-icon ha-icon{--mdc-icon-size:24px;width:24px;height:24px}
-      .app .area-card .area-energy{position:absolute!important;right:0;bottom:0;left:0;min-height:24px!important}
-      .app .area-card .area-icon{display:flex!important;align-items:center!important;justify-content:flex-start!important;padding:0!important}
-      .app .area-card .area-title{text-align:left!important}
-      .app .area-card .area-device-icons{align-items:flex-start!important}
-      .app .area-card .area-energy{justify-content:center!important}
+      .app .area-card .area-energy{position:absolute!important;right:0;bottom:0;left:0;min-height:24px!important;justify-content:flex-start!important}
       .app .vehicle-card{background-image:none!important}
       .app .vehicle-card:before,.app .vehicle-card:after,.app .vehicle-card-shade{display:none!important;content:none!important;background-image:none!important}
       .app .main[data-overview-view],.app .main[data-room-view],.app .main[data-energy-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;background-attachment:fixed!important;transform:translateZ(0);backface-visibility:hidden}
       .app .main[data-vehicles-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.34),rgba(5,9,14,.56)),url('${assetDirectoryUrl}vehicle-page-night.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;background-attachment:fixed!important;transform:translateZ(0);backface-visibility:hidden}
-      .app .energy-distribution-panel{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
-      .app .energy-added-device{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
-      .app .energy-summary-grid .summary-tile{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
-      .app .summary-period-comparison{position:absolute;left:11px;right:auto;bottom:8px;max-width:90%;margin:0;color:rgba(235,243,250,.72)!important;font-size:10px!important;font-weight:550;line-height:1.2;text-align:left;font-variant-numeric:tabular-nums}
-      .app .summary-tile-heading{display:flex;align-items:center;gap:10px;min-width:0}
-      .app .summary-tile-heading>span{flex:none}
-      .app .energy-summary-grid .summary-tile-heading>small{min-width:0;margin:0;color:#f1f6fc!important;font-size:14px!important;font-weight:700!important;line-height:1.2;overflow-wrap:anywhere}
-      .app .energy-summary-grid .summary-tile{padding-bottom:29px!important}
-      .app .energy-summary-grid .summary-tile{min-height:0!important;padding:8px 9px 23px!important;gap:5px!important}
-      .app .energy-summary-grid .summary-tile>strong{font-size:19px!important;line-height:1.15!important}
-      .app .summary-period-comparison{left:9px;bottom:6px}
-      .app .energy-distribution-chart .distribution-label,.app .energy-distribution-chart .distribution-value{fill:#f1f1f2!important;font-family:var(--paper-font-body1_-_font-family,Roboto,Arial,sans-serif)!important;font-size:12px!important;font-weight:700!important}
-      .app .energy-summary-grid .summary-tile{padding:6px 9px 20px!important;gap:4px!important}
-      .app .energy-summary-grid .summary-tile-heading>span{width:32px!important;height:32px!important;border-radius:10px!important}
-      .app .energy-summary-grid .summary-tile>strong{font-size:18px!important}
-      .app .area-card .area-card-content>.area-temperature-badge{top:3px!important}
-      .app .energy-summary-grid .summary-tile{position:relative!important;isolation:isolate;overflow:hidden;min-height:112px!important;padding:12px 13px 34px!important;gap:8px!important;border:1px solid rgba(148,205,224,.18)!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(26,48,66,.48),rgba(8,18,31,.58))!important;box-shadow:0 10px 24px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.07)!important;backdrop-filter:blur(12px) saturate(120%);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+      .app .energy-summary-grid .summary-tile{position:relative!important;isolation:isolate;overflow:hidden;min-height:112px!important;padding:12px 13px 34px!important;gap:8px!important}
       .app .energy-summary-grid .summary-tile:before{display:block!important;content:"";position:absolute;inset:0 0 auto;height:2px;border-radius:inherit;background:linear-gradient(90deg,transparent,rgba(100,211,228,.6),transparent);pointer-events:none}
-      .app .energy-summary-grid .summary-tile:hover{transform:translateY(-2px);border-color:rgba(124,220,236,.36)!important;box-shadow:0 14px 28px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.1)!important}
-      .app .summary-tile-heading{gap:9px!important}
+      .app .summary-tile-heading{display:flex;align-items:center;min-width:0;gap:9px!important}
       .app .energy-summary-grid .summary-tile-heading>span{display:grid;place-items:center;width:34px!important;height:34px!important;border:1px solid rgba(130,218,232,.23)!important;border-radius:11px!important;background:linear-gradient(145deg,rgba(66,160,180,.2),rgba(24,68,88,.22))!important;color:#a9e7ee!important;box-shadow:inset 0 1px rgba(255,255,255,.1)!important}
-      .app .energy-summary-grid .summary-tile-heading>small{font-size:13px!important;font-weight:680!important;letter-spacing:.01em;color:#e8f2f7!important}
+      .app .energy-summary-grid .summary-tile-heading>small{min-width:0;margin:0;line-height:1.2;overflow-wrap:anywhere;font-size:13px!important;font-weight:680!important;letter-spacing:.01em;color:#e8f2f7!important}
       .app .energy-summary-grid .summary-tile>strong{font-size:21px!important;font-weight:760!important;line-height:1.12!important;letter-spacing:-.02em;color:#f1fbff!important;font-variant-numeric:tabular-nums}
-      .app .summary-period-comparison{left:13px!important;right:13px!important;bottom:9px!important;max-width:none!important;width:max-content;max-width:calc(100% - 26px)!important;padding:4px 7px;border:1px solid rgba(184,216,229,.1);border-radius:8px;background:rgba(3,10,18,.28);color:rgba(221,235,242,.72)!important;font-size:10px!important;font-weight:600!important;line-height:1.2;text-align:left!important}
-      .app .area-grid .area-card{min-height:132px!important}
-      .app .area-card .area-card-content{min-height:104px!important}
-      .app .overview-mini{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
-      .app .area-card,.app .main[data-room-view] .entity-card,.app .main[data-room-view] .energy-stat,.app .main[data-room-view] .contact-device,.app .main[data-room-view] .room-camera-card{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
-      .app .main[data-room-view] .stat,.app .main[data-room-view] .room-pv-flow,.app .main[data-room-view] .energy-room-group .energy-stat{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
+      .app .summary-period-comparison{position:absolute;margin:0;font-variant-numeric:tabular-nums;left:13px!important;right:13px!important;bottom:9px!important;width:max-content;max-width:calc(100% - 26px)!important;padding:4px 7px;border:1px solid rgba(184,216,229,.1);border-radius:8px;background:rgba(3,10,18,.28);color:rgba(221,235,242,.72)!important;font-size:10px!important;font-weight:600!important;line-height:1.2;text-align:left!important}
+      .app .energy-distribution-panel,.app .area-card,.app .main[data-room-view] .entity-card,.app .main[data-room-view] .energy-stat,.app .main[data-room-view] .contact-device,.app .main[data-room-view] .room-camera-card,.app .main[data-room-view] .stat,.app .main[data-room-view] .energy-room-group .energy-stat{background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .energy-summary-head .choice-control{width:auto!important;min-width:0!important;flex:none!important}
       .app .energy-device-panel-head .choice-trigger{border-color:rgba(195,225,247,.2)!important;background:rgba(224,241,255,.07)!important;color:#eaf5ff!important}
       .app .energy-device-panel-head .choice-trigger:hover,.app .energy-device-panel-head .choice-trigger:focus-visible{border-color:rgba(140,232,244,.55)!important;background:rgba(92,184,207,.14)!important}
-      .app .area-card .area-heading{position:absolute!important;top:50%!important;left:0!important;right:0!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;transform:translateY(-50%)!important}
+      .app .area-card .area-heading{position:absolute!important;top:50%!important;left:0!important;right:0!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;transform:translateY(-50%)!important;gap:2px!important}
       .app .area-card .area-icon{position:static!important;flex:none!important;width:44px!important;height:44px!important}
-      .app .area-card .area-title{position:static!important;transform:none!important;min-width:0;text-align:left!important}
-      .app .area-card .area-energy{justify-content:flex-start!important}
       .app .room-device-card{padding:12px!important;display:flex;flex-direction:column;gap:10px;background:linear-gradient(145deg,rgba(18,31,47,.44),rgba(6,13,24,.52))!important}
       .app .room-device-card-head{display:flex;align-items:center;gap:9px;min-width:0}
       .app .room-device-card-head>.entity-icon{flex:none;color:#b9eaf2}
@@ -4023,19 +4142,14 @@ class SmartHomeProCard extends HTMLElement {
       .app .room-device-entity-name{min-width:0;flex:1;color:rgba(241,246,255,.76);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .app .room-device-entity-details>strong{flex:none;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
       .app .room-device-entity .quick-action{flex:none;padding:5px 8px!important;font-size:10px!important}
-      .app .area-card .area-heading{gap:2px!important}
-      .app .area-card .area-card-content>.area-temperature-badge{position:absolute!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;display:inline-flex!important;align-items:center!important;gap:4px!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;white-space:nowrap!important}
-      .app .area-grid .area-card{min-height:140px!important}
+      .app .area-card .area-card-content>.area-temperature-badge{position:absolute!important;left:0!important;right:auto!important;bottom:auto!important;display:inline-flex!important;gap:4px!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;white-space:nowrap!important}
       .app .area-card .area-card-content{min-height:112px!important}
-      .app .area-grid .area-card{border:1px solid rgba(164,211,228,.2)!important;border-radius:18px!important;background:linear-gradient(145deg,rgba(27,48,66,.52),rgba(8,18,31,.62))!important;box-shadow:0 12px 26px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.07)!important;backdrop-filter:blur(14px) saturate(120%);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
       .app .area-grid .area-card:before{content:"";position:absolute;inset:0 12% auto;height:2px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,transparent,rgba(111,216,233,.55),transparent);pointer-events:none}
-      .app .area-grid .area-card:hover{transform:translateY(-2px);border-color:rgba(137,222,238,.4)!important;box-shadow:0 16px 30px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.1)!important}
-      .app .area-card .area-title{font-size:18px!important;font-weight:720!important;letter-spacing:-.015em;color:#f2f8fb!important;text-shadow:0 2px 10px rgba(0,0,0,.28)!important}
+      .app .area-card .area-title{position:static!important;transform:none!important;min-width:0;text-align:left!important;font-size:18px!important;font-weight:720!important;letter-spacing:-.015em;color:#f2f8fb!important;text-shadow:0 2px 10px rgba(0,0,0,.28)!important}
       .app .area-card .area-temperature-badge{padding:4px 7px!important;border-radius:9px!important;background:rgba(4,12,21,.36)!important;color:#f2f6f7!important;font-size:11px!important;font-weight:650!important;font-variant-numeric:tabular-nums;backdrop-filter:blur(8px)!important}
       .app .area-card .area-temperature-badge ha-icon{color:#ffd36b!important;filter:drop-shadow(0 0 5px rgba(255,211,107,.28))}
       .app .area-card .area-device-indicator.is-on .entity-icon{color:#ffd36b!important;filter:drop-shadow(0 0 8px rgba(255,211,107,.72))}
-      .app .area-card .area-energy>span{padding:5px 8px!important;border:1px solid rgba(184,216,229,.13)!important;border-radius:10px!important;background:rgba(3,10,18,.34)!important;color:rgba(238,246,250,.88)!important;box-shadow:inset 0 1px rgba(255,255,255,.04)!important;backdrop-filter:blur(8px)!important;font-size:11px!important;font-weight:620!important;font-variant-numeric:tabular-nums}
-      .app .area-card .area-energy>span ha-icon{color:#9edce7!important}
+      .app .area-card .area-energy>span{text-shadow:0 1px 2px rgba(0,0,0,.95);flex:0 1 auto;min-width:0;padding:5px 8px!important;border:1px solid rgba(184,216,229,.13)!important;border-radius:10px!important;background:rgba(3,10,18,.34)!important;color:rgba(238,246,250,.88)!important;box-shadow:inset 0 1px rgba(255,255,255,.04)!important;backdrop-filter:blur(8px)!important;font-size:11px!important;font-weight:620!important;font-variant-numeric:tabular-nums}
       .app .climate-control{display:flex;flex-direction:column;gap:12px;padding:18px!important;border:1px solid rgba(164,211,228,.2)!important;border-radius:20px!important;background:linear-gradient(145deg,rgba(27,48,66,.66),rgba(8,18,31,.78))!important;box-shadow:0 12px 28px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.07)!important;backdrop-filter:blur(14px) saturate(120%)}
       .app .climate-control>.popup-device-top{margin:0!important;color:#a9e7ee}
       .app .climate-control>strong{font-size:15px!important;font-weight:700!important;color:#f2f8fb}
@@ -4043,7 +4157,9 @@ class SmartHomeProCard extends HTMLElement {
       .app .climate-dial-row{display:flex;align-items:center;justify-content:center;gap:22px;padding:8px 0 2px}
       .app .climate-dial{position:relative;display:grid;place-items:center;flex:none;width:190px;aspect-ratio:1;border-radius:50%;background:conic-gradient(from 225deg,#efbd62 0 var(--dial-progress),rgba(196,218,231,.14) var(--dial-progress) 75%,transparent 75% 100%);box-shadow:0 0 28px rgba(239,189,98,.1);cursor:grab;touch-action:none;user-select:none;outline:none}
       .app .climate-dial:before{content:"";position:absolute;inset:7px;border-radius:50%;background:radial-gradient(circle at 35% 20%,rgba(35,59,77,.96),rgba(7,16,28,.98) 72%);box-shadow:inset 0 2px 8px rgba(255,255,255,.07),0 5px 16px rgba(0,0,0,.22)}
-      .app .climate-dial:hover{filter:brightness(1.08)}.app .climate-dial:active{cursor:grabbing}.app .climate-dial:focus-visible{box-shadow:0 0 0 3px rgba(128,220,236,.42),0 0 28px rgba(239,189,98,.12)}
+      .app .climate-dial:hover{filter:brightness(1.08)}
+      .area-card[draggable=true]:active,.app .climate-dial:active{cursor:grabbing}
+      .app .climate-dial:focus-visible{box-shadow:0 0 0 3px rgba(128,220,236,.42),0 0 28px rgba(239,189,98,.12)}
       .app .climate-dial-inner{position:relative;z-index:1;display:grid;justify-items:center;gap:5px;pointer-events:none}
       .app .climate-dial-inner small,.app .climate-current small{margin:0!important;color:rgba(225,237,244,.64)!important;font-size:10px!important;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
       .app .climate-dial-inner b{color:#fff5df;font-size:31px;line-height:1;font-weight:720;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
@@ -4055,12 +4171,20 @@ class SmartHomeProCard extends HTMLElement {
       .app .climate-control .climate-actions .choice-control{flex:1 1 120px;min-width:100px}
       .app .climate-control .climate-actions .choice-trigger{padding:8px 9px;border-color:rgba(164,211,228,.14);background:rgba(255,255,255,.05)}
       .app .climate-control .climate-actions .quick-action{flex:none;padding:8px 11px}
-      @media(max-width:520px){.app .climate-dial-row{gap:14px}.app .climate-dial{width:min(52vw,176px)}.app .climate-current{min-width:82px}.app .climate-current strong{font-size:19px}.app .climate-dial-inner b{font-size:28px}.app .climate-control .climate-actions{flex-wrap:wrap}.app .climate-control .climate-actions .choice-control{flex:1 1 100%}}
-      .app .overview-mini,.app .energy-added-device{position:relative!important;isolation:isolate;overflow:hidden;border:1px solid rgba(164,211,228,.2)!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(27,48,66,.5),rgba(8,18,31,.6))!important;box-shadow:0 10px 24px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.07)!important;backdrop-filter:blur(14px) saturate(120%);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+      @media(max-width:520px){
+        .top-info .internet-speed-indicator ha-icon{--mdc-icon-size:17px}
+        .app .climate-dial-row{gap:14px}
+        .app .climate-dial{width:min(52vw,176px)}
+        .app .climate-current{min-width:82px}
+        .app .climate-current strong{font-size:19px}
+        .app .climate-dial-inner b{font-size:28px}
+        .app .climate-control .climate-actions{flex-wrap:wrap}
+        .app .climate-control .climate-actions .choice-control{flex:1 1 100%}
+      }
+      .app .overview-mini,.app .energy-added-device{position:relative!important;isolation:isolate;overflow:hidden;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
       .app .overview-mini:before,.app .energy-added-device:before{display:block!important;content:"";position:absolute;inset:0 12% auto;height:2px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,transparent,rgba(111,216,233,.55),transparent);pointer-events:none}
-      .app .overview-mini:hover,.app .energy-added-device:hover{transform:translateY(-2px);border-color:rgba(137,222,238,.4)!important;box-shadow:0 14px 28px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.1)!important}
+      .app .overview-mini:hover,.app .energy-added-device:hover{transform:translateY(-2px)}
       .app .overview-mini.is-warning{border-color:rgba(248,113,113,.58)!important}
-      .app .energy-added-device{border-radius:16px!important}
       .app .energy-added-device .energy-added-icon{border-color:rgba(145,215,230,.16)!important;background:rgba(115,192,209,.08)!important;color:#a9e7ee!important}
       .app .energy-added-device .energy-added-values>b{color:#f2f8fb!important;font-weight:720!important;font-variant-numeric:tabular-nums}
       .app .energy-added-device .energy-daily-badge{border-color:rgba(184,216,229,.13)!important;background:rgba(3,10,18,.34)!important;color:rgba(238,246,250,.78)!important}
@@ -4072,29 +4196,24 @@ class SmartHomeProCard extends HTMLElement {
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-energy-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:8px;align-items:start}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-device-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:8px;align-items:start}
       .app .main[data-room-view] .room-section{margin:14px 0 16px}
-      .app .main[data-room-view] .room-section-head{margin-bottom:8px}
       .app .room-modal[data-room-area] .popup-section{margin-top:12px}
-      .app .room-modal[data-room-area] .room-widget-head{margin-bottom:8px}
+      .app .main[data-room-view] .room-section-head,.app .room-modal[data-room-area] .room-widget-head{margin-bottom:8px}
 
       /* Schalter, Lichter: eine Zeile statt Block */
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control){display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"icon name toggle";align-items:center;gap:12px;padding:10px 14px!important}
-      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control)>.popup-device-top{display:contents}
-      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control) .popup-device-icon{grid-area:icon;display:grid;place-items:center}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control)>.popup-device-top,.app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control>.popup-device-top,.app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial-row{display:contents}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control) .popup-device-icon,.app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .popup-device-icon{grid-area:icon;display:grid;place-items:center}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control) .toggle-switch{grid-area:toggle}
-      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control)>strong{grid-area:name;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
       /* Klimaregler: Wählrad links, Werte und Bedienung rechts daneben */
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control{display:grid;grid-template-columns:136px 28px minmax(0,1fr);grid-template-areas:"dial icon name" "dial cur cur" "dial act act";column-gap:12px;row-gap:6px;align-content:center;align-items:center;padding:12px 14px!important}
-      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control>.popup-device-top,.app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial-row{display:contents}
-      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .popup-device-icon{grid-area:icon;display:grid;place-items:center}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .popup-pill{display:none}
-      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control>strong{grid-area:name;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .popup-device:not(.climate-control)>strong,.app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control>strong{grid-area:name;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial{grid-area:dial;width:136px}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial-inner{gap:3px}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial-inner b{font-size:26px}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-current{grid-area:cur;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-current strong{font-size:19px}
-      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-current>span{max-width:100%}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-actions{grid-area:act;margin:0;gap:6px}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-actions .detail-action{min-height:32px}
 
@@ -4106,7 +4225,7 @@ class SmartHomeProCard extends HTMLElement {
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-card{display:flex;align-items:stretch}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-preview{flex:none;width:249px;height:140px;aspect-ratio:auto}
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-info{flex:1;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;padding:10px 14px}
-      .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-info strong{max-width:100%}
+      .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-current>span,.app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-info strong{max-width:100%}
 
       /* Leistung und Energie */
       .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-energy-grid .energy-stat{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px}
@@ -4118,14 +4237,6 @@ class SmartHomeProCard extends HTMLElement {
       .app .main[data-room-view] .room-device-grid .room-device-entities{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));column-gap:14px;row-gap:4px}
       .app .main[data-room-view] .room-device-grid .room-device-entity{padding-top:4px}
 
-      @media(max-width:520px){
-        .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control{grid-template-columns:28px minmax(0,1fr);grid-template-areas:"icon name" "dial dial" "cur cur" "act act"}
-        .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial{justify-self:center;width:min(52vw,160px)}
-        .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-card{flex-direction:column}
-        .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-preview{width:100%;height:auto;aspect-ratio:16/9}
-        .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-info{flex-direction:row;align-items:center;justify-content:space-between}
-      }
-
       /* Raumkachel: Temperatur-Badge vertikal auf Höhe der Licht-/Schalter-Icons zentrieren */
       .app .area-card .area-card-content>.area-temperature-badge{top:0!important;min-height:34px!important;box-sizing:border-box!important;align-items:center!important;padding-top:0!important;padding-bottom:0!important}
       .app .area-card .area-device-icons .area-device-indicator{min-height:34px!important;box-sizing:border-box!important;align-items:center!important}
@@ -4133,453 +4244,94 @@ class SmartHomeProCard extends HTMLElement {
       /* Raumkachel: Leistungs-Badge ohne Rahmen und Hintergrund */
       .app .area-card .area-energy>span[data-room-power]{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
-      /* Raumkacheln: Rahmen und blau-schwarzer Glas-Hintergrund wie die Heizungskachel,
-         mit erhöhter Transparenz, damit der Dashboard-Hintergrund sichtbar bleibt. */
-      .app .area-grid .area-card{
-        border:1px solid rgba(107,218,237,.38)!important;
-        border-radius:12px!important;
-        background:linear-gradient(125deg,rgba(26,79,98,.30),rgba(10,25,40,.46))!important;
-        background-color:rgba(10,25,40,.28)!important;
-        box-shadow:inset 3px 0 rgba(77,215,237,.62),0 8px 20px rgba(0,0,0,.18)!important;
-        backdrop-filter:blur(9px) saturate(125%);
-        -webkit-backdrop-filter:blur(9px) saturate(125%);
-      }
-      .app .area-grid .area-card:hover{
-        border-color:rgba(107,218,237,.58)!important;
-        background:linear-gradient(125deg,rgba(26,79,98,.38),rgba(10,25,40,.54))!important;
-        box-shadow:inset 3px 0 rgba(77,215,237,.82),0 12px 24px rgba(0,0,0,.24),0 0 16px rgba(77,215,237,.08)!important;
-      }
-      .app .area-grid .area-card .area-heading{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-
       /* Raumkachel 3.0.54: Kopfzeile auf einer gemeinsamen, vertikal zentrierten Achse */
-      .app .area-grid .area-card .area-card-content{
-        position:relative!important;display:grid!important;
-        grid-template-columns:minmax(0,1fr) auto!important;
-        grid-template-rows:minmax(38px,1fr) auto!important;
-        grid-template-areas:"heading devices" "temperature energy"!important;
-        align-items:center!important;align-content:stretch!important;
-        gap:10px 12px!important;min-height:112px!important;height:100%!important;
-        padding:2px 0!important;box-sizing:border-box!important
-      }
-      .app .area-grid .area-card .area-heading{
-        grid-area:heading!important;position:static!important;display:flex!important;
-        align-items:center!important;align-self:center!important;justify-content:flex-start!important;
-        gap:10px!important;min-width:0!important;margin:0!important;transform:none!important
-      }
-      .app .area-grid .area-card .area-icon{
-        position:static!important;display:flex!important;align-items:center!important;justify-content:center!important;
-        flex:0 0 34px!important;width:34px!important;height:34px!important;margin:0!important;padding:0!important;
-        border:0!important;background:transparent!important;box-shadow:none!important
-      }
+      .app .area-grid .area-card .area-card-content{position:relative!important;display:grid!important;gap:10px 12px!important;box-sizing:border-box!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"temperature devices" "heading heading" "energy energy"!important;align-items:center!important;align-content:stretch!important;height:100%!important}
+      .app .area-grid .area-card .area-heading{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;position:static!important;gap:10px!important;margin:0!important;transform:none!important;text-align:left!important}
+      .app .area-grid .area-card .area-icon{position:static!important;justify-content:center!important;padding:0!important}
       .app .area-grid .area-card .area-icon ha-icon{--mdc-icon-size:25px}
-      .app .area-grid .area-card .area-title{
-        position:static!important;transform:none!important;min-width:0!important;
-        text-align:left!important;font-size:17px!important;line-height:1.2!important
-      }
-      .app .area-grid .area-card .area-device-icons{
-        grid-area:devices!important;position:static!important;display:flex!important;
-        align-items:center!important;align-self:center!important;justify-content:flex-end!important;
-        gap:12px!important;width:auto!important;min-height:38px!important;margin:0!important
-      }
-      .app .area-grid .area-card .area-device-indicator{
-        display:inline-flex!important;align-items:center!important;justify-content:center!important;
-        min-height:34px!important;width:30px!important;padding:0!important;margin:0!important;
-        border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important
-      }
-      .app .area-grid .area-card .area-device-indicator .entity-icon{
-        display:inline-flex!important;align-items:center!important;justify-content:center!important;
-        color:#ffd34f!important;filter:drop-shadow(0 0 5px rgba(255,211,79,.82)) drop-shadow(0 0 11px rgba(255,190,45,.42))!important;
-        background:transparent!important;border:0!important;box-shadow:none!important
-      }
+      .app .area-grid .area-card .area-title{position:static!important;min-width:0!important;text-align:left!important;font-size:17px!important;line-height:1.2!important;transform:translateY(-5px)!important}
+      .app .area-grid .area-card .area-device-icons{position:static!important;display:flex!important;justify-content:flex-end!important;gap:12px!important;width:auto!important;margin:0!important}
+      .app .area-grid .area-card .area-device-indicator{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:34px!important;width:30px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+      .app .area-grid .area-card .area-device-indicator .entity-icon{display:inline-flex!important;align-items:center!important;justify-content:center!important;color:#ffd34f!important;filter:drop-shadow(0 0 5px rgba(255,211,79,.82)) drop-shadow(0 0 11px rgba(255,190,45,.42))!important;background:transparent!important;border:0!important;box-shadow:none!important}
       .app .area-grid .area-card .area-device-indicator .entity-icon ha-icon{--mdc-icon-size:23px;color:#ffd34f!important}
       .app .area-grid .area-card .area-device-indicator.is-on .entity-icon{color:#ffd34f!important;filter:drop-shadow(0 0 6px rgba(255,211,79,.9)) drop-shadow(0 0 13px rgba(255,190,45,.55))!important}
-      .app .area-grid .area-card .area-card-content>.area-temperature-badge{
-        grid-area:temperature!important;position:static!important;display:inline-flex!important;
-        align-self:center!important;justify-self:start!important;min-height:30px!important;
-        margin:0!important;transform:none!important;white-space:nowrap!important
-      }
-      .app .area-grid .area-card .area-energy{
-        grid-area:energy!important;position:static!important;display:flex!important;
-        align-items:center!important;align-self:center!important;justify-content:flex-end!important;
-        flex-wrap:wrap!important;gap:7px!important;min-height:30px!important;margin:0!important
-      }
-      .app .area-grid .area-card .area-energy>span[data-room-power],
-      .app .area-grid .area-card .area-energy>span[data-room-daily-badge]{
-        display:inline-flex!important;align-items:center!important;justify-content:center!important;
-        gap:5px!important;padding:5px 8px!important;border:1px solid rgba(184,216,229,.18)!important;
-        border-radius:9px!important;background:rgba(3,10,18,.34)!important;
-        box-shadow:inset 0 1px rgba(255,255,255,.04)!important;
-        backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important;
-        color:rgba(238,246,250,.9)!important;font-size:11px!important;font-weight:620!important;
-        line-height:1.2!important;font-variant-numeric:tabular-nums
-      }
-      .app .area-grid .area-card .area-energy>span[data-room-power] ha-icon,
-      .app .area-grid .area-card .area-energy>span[data-room-daily-badge] ha-icon{color:#9edce7!important}
-      @media(max-width:520px){
-        .app .area-grid .area-card .area-card-content{grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important;min-height:108px!important}
-        .app .area-grid .area-card .area-title{font-size:15px!important}
-        .app .area-grid .area-card .area-device-icons{gap:7px!important}
-        .app .area-grid .area-card .area-energy{gap:5px!important}
-      }
+      .app .area-grid .area-card .area-energy{position:static!important;display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:7px!important;margin:0!important}
+      .app .area-grid .area-card .area-energy>span[data-room-power],.app .area-grid .area-card .area-energy>span[data-room-daily-badge]{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;padding:5px 8px!important;border:1px solid rgba(184,216,229,.18)!important;border-radius:9px!important;background:rgba(3,10,18,.34)!important;box-shadow:inset 0 1px rgba(255,255,255,.04)!important;backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important;color:rgba(238,246,250,.9)!important;font-size:11px!important;font-weight:620!important;line-height:1.2!important;font-variant-numeric:tabular-nums}
+      .app .area-card .area-energy>span ha-icon,.app .area-grid .area-card .area-energy>span[data-room-power] ha-icon,.app .area-grid .area-card .area-energy>span[data-room-daily-badge] ha-icon{color:#9edce7!important}
+      .app .area-grid .area-card .area-temperature-badge ha-icon{--mdc-icon-size:23px!important;width:23px!important;height:23px!important;color:#ffd54a!important}
+      .app .area-grid .area-card .area-card-content>.area-temperature-badge{transform:none!important;position:static!important;display:inline-flex!important;align-items:center!important;min-height:34px!important;margin:0 2px!important;padding:5px 9px!important;white-space:nowrap!important;grid-area:temperature!important;justify-self:start!important;align-self:center!important}
+      .app .area-grid .area-card .area-device-icons{align-items:center!important;min-height:40px!important;grid-area:devices!important;justify-self:end!important;align-self:center!important}
+      .app .area-grid .area-card .area-heading{grid-area:heading!important;justify-self:start!important;align-self:center!important;justify-content:flex-start!important;width:100%!important;min-width:0!important;display:flex!important;align-items:center!important}
+      .app .area-grid .area-card .area-energy{grid-area:energy!important;justify-self:stretch!important;align-self:end!important;justify-content:flex-end!important;width:100%!important;min-height:30px!important}
 
-      /* 3.0.55: Raumtitel links in der vertikalen Kachelmitte;
-         Temperatur, Licht und Schalter gemeinsam in der oberen Zeile. */
-      .app .area-grid .area-card .area-card-content{
-        grid-template-columns:minmax(0,1fr) auto auto!important;
-        grid-template-rows:minmax(40px,1fr) auto!important;
-        grid-template-areas:"heading temperature devices" "energy energy energy"!important;
-        align-items:center!important;
-        align-content:stretch!important;
-        row-gap:8px!important;
-        min-height:112px!important;
-      }
-      .app .area-grid .area-card .area-heading{
-        grid-area:heading!important;
-        justify-self:stretch!important;
-        align-self:center!important;
-        justify-content:flex-start!important;
-        text-align:left!important;
-      }
-      .app .area-grid .area-card .area-card-content>.area-temperature-badge{
-        grid-area:temperature!important;
-        position:static!important;
-        justify-self:center!important;
-        align-self:center!important;
-        display:inline-flex!important;
-        align-items:center!important;
-        min-height:34px!important;
-        margin:0 2px!important;
-        padding:5px 9px!important;
-        white-space:nowrap!important;
-      }
-      .app .area-grid .area-card .area-temperature-badge ha-icon{
-        --mdc-icon-size:23px!important;
-        width:23px!important;
-        height:23px!important;
-        color:#ffd54a!important;
-      }
-      .app .area-grid .area-card .area-device-icons{
-        grid-area:devices!important;
-        justify-self:end!important;
-        align-self:center!important;
-        align-items:center!important;
-        min-height:40px!important;
-      }
-      .app .area-grid .area-card .area-energy{
-        grid-area:energy!important;
-        justify-content:flex-end!important;
-        align-self:center!important;
-        width:100%!important;
-      }
-      @media(max-width:520px){
-        .app .area-grid .area-card .area-card-content{
-          grid-template-columns:minmax(0,1fr) auto auto!important;
-          grid-template-rows:minmax(38px,1fr) auto!important;
-          grid-template-areas:"heading temperature devices" "energy energy energy"!important;
-          column-gap:6px!important;
-        }
-        .app .area-grid .area-card .area-temperature-badge{
-          gap:3px!important;
-          padding:4px 6px!important;
-          font-size:10px!important;
-        }
-        .app .area-grid .area-card .area-temperature-badge ha-icon{
-          --mdc-icon-size:23px!important;
-        }
-      }
-
-      /* 3.0.56: Drei-Zeilen-Layout der Raumkacheln. */
-      .app .area-grid .area-card .area-card-content{
-        grid-template-columns:minmax(0,1fr) auto!important;
-        grid-template-rows:auto minmax(42px,1fr) auto!important;
-        grid-template-areas:"temperature devices" "heading heading" "energy energy"!important;
-        align-items:center!important;
-        align-content:stretch!important;
-        row-gap:7px!important;
-        min-height:124px!important;
-        height:100%!important;
-        padding:3px 0!important;
-      }
-      .app .area-grid .area-card .area-card-content>.area-temperature-badge{
-        grid-area:temperature!important;
-        justify-self:start!important;
-        align-self:center!important;
-      }
-      .app .area-grid .area-card .area-device-icons{
-        grid-area:devices!important;
-        justify-self:end!important;
-        align-self:center!important;
-      }
-      .app .area-grid .area-card .area-heading{
-        grid-area:heading!important;
-        justify-self:start!important;
-        align-self:center!important;
-        justify-content:flex-start!important;
-        width:100%!important;
-        min-width:0!important;
-      }
-      .app .area-grid .area-card .area-energy{
-        grid-area:energy!important;
-        justify-self:stretch!important;
-        align-self:end!important;
-        justify-content:flex-end!important;
-        width:100%!important;
-        min-height:30px!important;
-      }
       /* Der Rahmen liegt nur um Icon und Wert als gemeinsames Leistungs-Badge,
          niemals um den inneren Text-Span der Wattzahl. */
-      .app .area-grid .area-card .area-energy>span[data-room-power] > span,
-      .app .area-grid .area-card .area-energy>span[data-room-daily-badge] > span{
-        display:inline!important;
-        padding:0!important;
-        margin:0!important;
-        border:0!important;
-        border-radius:0!important;
-        background:transparent!important;
-        box-shadow:none!important;
-        backdrop-filter:none!important;
-        -webkit-backdrop-filter:none!important;
-      }
+      .app .area-grid .area-card .area-energy>span[data-room-power] > span,.app .area-grid .area-card .area-energy>span[data-room-daily-badge] > span{display:inline!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
       @media(max-width:520px){
-        .app .area-grid .area-card .area-card-content{
-          grid-template-columns:minmax(0,1fr) auto!important;
-          grid-template-rows:auto minmax(38px,1fr) auto!important;
-          grid-template-areas:"temperature devices" "heading heading" "energy energy"!important;
-          min-height:118px!important;
-          row-gap:6px!important;
-        }
+        .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control{grid-template-columns:28px minmax(0,1fr);grid-template-areas:"icon name" "dial dial" "cur cur" "act act"}
+        .app :is(.main[data-room-view],.room-modal[data-room-area]) .climate-control .climate-dial{justify-self:center;width:min(52vw,160px)}
+        .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-card{flex-direction:column}
+        .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-preview{width:100%;height:auto;aspect-ratio:16/9}
+        .app :is(.main[data-room-view],.room-modal[data-room-area]) .room-camera-info{flex-direction:row;align-items:center;justify-content:space-between}
+        .app .area-grid .area-card .area-card-content{gap:8px!important}
+        .app .area-grid .area-card .area-title{font-size:15px!important}
+        .app .area-grid .area-card .area-device-icons{gap:7px!important}
+        .app .area-grid .area-card .area-card-content{column-gap:6px!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"temperature devices" "heading heading" "energy energy"!important}
+        .app .area-grid .area-card .area-temperature-badge{gap:3px!important;padding:4px 6px!important;font-size:10px!important}
+        .app .area-grid .area-card .area-temperature-badge ha-icon{--mdc-icon-size:23px!important}
         .app .area-grid .area-card .area-heading{gap:8px!important}
         .app .area-grid .area-card .area-energy{gap:5px!important}
       }
 
-      /* 3.0.57: Rahmen und transparenter Hintergrund nach dem Referenzdesign.
-         Ausschließlich die Kartenoberfläche wird verändert; das Drei-Zeilen-Layout
-         und sämtliche Positionen der Inhalte bleiben unverändert. */
-      .app .area-grid .area-card{
-        border:2px solid rgba(32,220,239,.88)!important;
-        border-radius:18px!important;
-        background:linear-gradient(135deg,rgba(0,34,52,.16),rgba(0,12,25,.22))!important;
-        background-color:rgba(0,18,30,.14)!important;
-        box-shadow:
-          inset 0 1px 0 rgba(165,248,255,.10),
-          0 0 0 1px rgba(32,220,239,.10),
-          0 0 16px rgba(0,210,235,.16),
-          0 8px 22px rgba(0,0,0,.13)!important;
-        backdrop-filter:blur(3px) saturate(115%)!important;
-        -webkit-backdrop-filter:blur(3px) saturate(115%)!important;
-        overflow:hidden;
-      }
-      .app .area-grid .area-card:hover{
-        border-color:rgba(66,237,249,.98)!important;
-        background:linear-gradient(135deg,rgba(0,48,66,.20),rgba(0,16,30,.25))!important;
-        background-color:rgba(0,20,34,.18)!important;
-        box-shadow:
-          inset 0 1px 0 rgba(190,252,255,.15),
-          0 0 0 1px rgba(32,220,239,.18),
-          0 0 20px rgba(0,220,245,.24),
-          0 10px 24px rgba(0,0,0,.16)!important;
-      }
-
-      /* Kleine vertikale Korrektur der Raumbezeichnung:
-         Icon 3 px und Text 5 px nach oben; übriges Layout bleibt unverändert. */
-      .app .area-grid .area-card .area-icon{
-        transform:translateY(-3px)!important;
-      }
-      .app .area-grid .area-card .area-title{
-        transform:translateY(-5px)!important;
-      }
-
       /* 3.0.60: Rahmen der Raum-Kacheln an das Widget
          "Aktuelle Leistungsverteilung" angleichen; Inhalt bleibt unverändert. */
-      .app .area-grid .area-card{
-        border:1px solid rgba(180,218,248,.24)!important;
-        border-radius:20px!important;
-        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
-        box-shadow:0 18px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.08)!important;
-        backdrop-filter:blur(8px) saturate(120%)!important;
-        -webkit-backdrop-filter:blur(8px) saturate(120%)!important;
-      }
-      .app .area-grid .area-card:hover{
-        border-color:rgba(180,218,248,.34)!important;
-        box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.10)!important;
-      }
+      .app .area-grid .area-card{transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;-webkit-backdrop-filter:blur(9px) saturate(125%);-webkit-backdrop-filter:blur(3px) saturate(115%)!important;overflow:hidden;border-radius:20px!important;background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;-webkit-backdrop-filter:blur(8px) saturate(120%)!important}
 
       /* 3.0.61: Übersichtskacheln erhalten denselben Rahmen und dieselbe
          transparente Oberfläche wie die Raum-Kacheln. Layout bleibt unverändert. */
-      .app .overview-mini{
-        border:1px solid rgba(180,218,248,.24)!important;
-        border-radius:20px!important;
-        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
-        box-shadow:0 18px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.08)!important;
-        backdrop-filter:blur(8px) saturate(120%)!important;
-        -webkit-backdrop-filter:blur(8px) saturate(120%)!important;
-      }
-      .app .overview-mini:hover{
-        border-color:rgba(180,218,248,.34)!important;
-        box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.10)!important;
-      }
+      .app .overview-mini{border:1px solid rgba(180,218,248,.24)!important;border-radius:20px!important;background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;box-shadow:0 18px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.08)!important;backdrop-filter:blur(8px) saturate(120%)!important;-webkit-backdrop-filter:blur(8px) saturate(120%)!important}
+      .app .overview-mini:hover{border-color:rgba(180,218,248,.34)!important;box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.10)!important}
 
       /* 3.0.62: Leistungssensor- und Zusammenfassungskacheln erhalten
          dieselbe Oberfläche wie Raum-Kacheln; Inhalte/Layout bleiben gleich. */
-      .app .energy-added-device,
-      .app .energy-summary-grid .summary-tile{
-        border:1px solid rgba(180,218,248,.24)!important;
-        border-radius:20px!important;
-        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
-        box-shadow:0 18px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.08)!important;
-        backdrop-filter:blur(8px) saturate(120%)!important;
-        -webkit-backdrop-filter:blur(8px) saturate(120%)!important;
-      }
-      .app .energy-added-device:hover,
-      .app .energy-summary-grid .summary-tile:hover{
-        border-color:rgba(180,218,248,.34)!important;
-        box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.10)!important;
-      }
+      .app .energy-added-device,.app .energy-summary-grid .summary-tile{-webkit-backdrop-filter:blur(8px) saturate(120%)!important;-webkit-backdrop-filter:none!important}
+      .app .area-grid .area-card:hover{background:linear-gradient(135deg,rgba(0,48,66,.20),rgba(0,16,30,.25))!important;background-color:rgba(0,20,34,.18)!important;border:1px solid rgba(160,160,160,.62)!important;box-shadow:none!important;transform:none!important}
 
-      /* 3.0.63: Raumkacheln mit schlichtem 1-px-Cyan-Rahmen;
-         das Raum-Icon sitzt 5 px höher auf Höhe des Raumtitels. */
-      /* 3.0.64: Schlichter grauer 1px-Rahmen für Raum-Kacheln,
-         ohne Schatten, Leuchteffekt oder Hover-Sonderbehandlung. */
-      .app .area-grid .area-card{
-        border:1px solid rgba(160,160,160,.62)!important;
-        box-shadow:none!important;
-        backdrop-filter:none!important;
-        -webkit-backdrop-filter:none!important;
-      }
-      .app .area-grid .area-card:hover{
-        border:1px solid rgba(160,160,160,.62)!important;
-        box-shadow:none!important;
-        transform:none!important;
-      }
-      .app .area-grid .area-card .area-icon{
-        transform:translateY(-5px)!important;
-      }
       /* Übersicht und Räume verwenden dieselbe Überschrift mit Trennlinie.
          Übersichtskacheln übernehmen Rahmen und Hintergrund der Raum-Kacheln. */
-      .app .overview-main-head{
-        display:flex!important;align-items:center!important;
-        margin:0 0 10px!important;padding:0 0 8px!important;
-        border-bottom:1px solid rgba(255,255,255,.1)!important;
-      }
-      .app .overview-main-head h2{
-        margin:0!important;color:#f2f2f3!important;
-        font-size:15px!important;letter-spacing:0!important;
-      }
-      .app .overview-main-widget:not(.overview-rooms-widget) .overview-mini{
-        border:1px solid rgba(160,160,160,.62)!important;
-        border-radius:20px!important;
-        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
-        box-shadow:none!important;
-        backdrop-filter:none!important;
-        -webkit-backdrop-filter:none!important;
-      }
-      .app .overview-main-widget:not(.overview-rooms-widget) .overview-mini:hover{
-        border:1px solid rgba(160,160,160,.62)!important;
-        box-shadow:none!important;
-        transform:none!important;
-      }
-      /* Version 3.0.66: Leistungs- und Zusammenfassungskacheln erhalten exakt
-         Rahmen und Hintergrund der Raum-Kacheln aus Version 3.0.64. */
-      .app .energy-added-device,
-      .app .energy-summary-grid .summary-tile{
-        border:1px solid rgba(160,160,160,.62)!important;
-        border-radius:12px!important;
-        background:linear-gradient(125deg,rgba(26,79,98,.30),rgba(10,25,40,.46))!important;
-        background-color:rgba(10,25,40,.28)!important;
-        box-shadow:none!important;
-        backdrop-filter:none!important;
-        -webkit-backdrop-filter:none!important;
-        transition:none!important;
-      }
-      .app .energy-added-device:hover,
-      .app .energy-summary-grid .summary-tile:hover{
-        border:1px solid rgba(160,160,160,.62)!important;
-        background:linear-gradient(125deg,rgba(26,79,98,.30),rgba(10,25,40,.46))!important;
-        box-shadow:none!important;
-        transform:none!important;
-      }
+      .app .overview-main-head{display:flex!important;align-items:center!important;margin:0 0 10px!important;padding:0 0 8px!important;border-bottom:1px solid rgba(255,255,255,.1)!important}
+      .app .overview-main-head h2{margin:0!important;color:#f2f2f3!important;font-size:15px!important;letter-spacing:0!important}
+      .app .overview-main-widget:not(.overview-rooms-widget) .overview-mini{border:1px solid rgba(160,160,160,.62)!important;border-radius:20px!important;background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+      .app .overview-main-widget:not(.overview-rooms-widget) .overview-mini:hover{border:1px solid rgba(160,160,160,.62)!important;box-shadow:none!important;transform:none!important}
 
       /* 3.0.70: Ursprüngliche volle Kachelbreite wiederherstellen und
          die Raumkacheln etwas kompakter in der Höhe darstellen. */
-      .app .area-grid .area-card{
-        width:100%!important;
-        justify-self:stretch!important;
-        box-sizing:border-box!important;
-        min-height:68px!important;
-      }
-      .app .area-grid .area-card .area-card-content{
-        min-height:108px!important;
-        grid-template-rows:auto minmax(34px,1fr) auto!important;
-        row-gap:5px!important;
-        padding:2px 0!important;
-      }
-      .app .area-grid .area-card .area-heading{
-        display:flex!important;
-        align-items:center!important;
-      }
-      .app .area-grid .area-card .area-icon{
-        display:grid!important;
-        place-items:center!important;
-        align-self:center!important;
-        justify-self:center!important;
-        flex:0 0 34px!important;
-        width:34px!important;
-        height:34px!important;
-        margin:0!important;
-        transform:none!important;
-      }
-      @media(max-width:520px){
-        .app .area-grid .area-card{min-height:64px!important}
-        .app .area-grid .area-card .area-card-content{
-          min-height:102px!important;
-          grid-template-rows:auto minmax(32px,1fr) auto!important;
-          row-gap:4px!important;
-        }
-      }
-      /* Vergleichsangabe tiefer setzen und links an Icon/Hauptwert ausrichten. */
-      .app .energy-summary-grid .summary-tile .summary-period-comparison{
-        left:13px!important;
-        right:auto!important;
-        bottom:2px!important;
-        margin:0!important;
-        text-align:left!important;
-        justify-self:start!important;
-      }
+      .app .area-grid .area-card{border:1px solid rgba(160,160,160,.62)!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;width:100%!important;justify-self:stretch!important;box-sizing:border-box!important;min-height:68px!important}
+      .app .area-grid .area-card .area-card-content{min-height:108px!important;grid-template-rows:auto minmax(34px,1fr) auto!important;row-gap:5px!important;padding:2px 0!important}
 
       /* 3.0.71: Raum-Icons ohne eigene Fläche. Die Positionierung bleibt unverändert. */
-      .app .area-grid .area-card .area-icon{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-      .app .area-grid .area-card .area-icon{
-        border:0!important;
-        border-radius:0!important;
-        background:transparent!important;
-        box-shadow:none!important;
-        -webkit-backdrop-filter:none!important;
-        backdrop-filter:none!important;
-        filter:none!important;
-        transform:translateY(-12px)!important;
+      .app .area-grid .area-card .area-icon{display:grid!important;place-items:center!important;align-self:center!important;justify-self:center!important;flex:0 0 34px!important;width:34px!important;height:34px!important;margin:0!important;-webkit-backdrop-filter:none!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;transform:translateY(-15px)!important}
+      @media(max-width:520px){
+        .app .area-grid .area-card{min-height:64px!important}
+        .app .area-grid .area-card .area-card-content{min-height:102px!important;grid-template-rows:auto minmax(32px,1fr) auto!important;row-gap:4px!important}
       }
 
-
-      /* 3.0.75: Raum-Icons weitere 3 px nach oben verschieben. */
-      .app .area-grid .area-card .area-icon{transform:translateY(-15px)!important}
+      /* Vergleichsangabe tiefer setzen und links an Icon/Hauptwert ausrichten. */
+      .app .energy-summary-grid .summary-tile .summary-period-comparison{left:13px!important;right:auto!important;bottom:2px!important;margin:0!important;text-align:left!important;justify-self:start!important}
 
       /* Licht und Schalter auf Raumseiten nebeneinander; Leistung & Energie folgt darunter. */
-      .app .main[data-room-view] .room-light-switch-row{
-        display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
-        gap:12px!important;align-items:start!important;width:100%!important
-      }
+      .app .main[data-room-view] .room-light-switch-row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;align-items:start!important;width:100%!important}
       .app .main[data-room-view] .room-light-switch-row>.room-section{min-width:0!important;margin:14px 0 16px!important}
       .app .main[data-room-view] .room-performance-section{grid-column:1/-1!important;margin-top:8px!important}
-      @media(max-width:680px){.app .main[data-room-view] .room-light-switch-row{grid-template-columns:1fr!important}}
 
       /* Licht und Schalter im Raum-Popup nebeneinander; andere Widgets bleiben volle Breite. */
       .app .room-modal[data-room-area]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start!important;column-gap:14px!important}
-      .app .room-modal[data-room-area]>.room-modal-head{grid-column:1/-1!important}
-      .app .room-modal[data-room-area]>.room-popup-widget[data-room-widget="lights"],
-      .app .room-modal[data-room-area]>.room-popup-widget[data-room-widget="switches"]{grid-column:span 1!important;min-width:0!important}
-      .app .room-modal[data-room-area]>.room-popup-widget:not([data-room-widget="lights"]):not([data-room-widget="switches"]){grid-column:1/-1!important}
-      @media(max-width:680px){.app .room-modal[data-room-area]{grid-template-columns:1fr!important}.app .room-modal[data-room-area]>.room-popup-widget{grid-column:1/-1!important}}
-
+      .app .room-modal[data-room-area]>.room-popup-widget[data-room-widget="lights"],.app .room-modal[data-room-area]>.room-popup-widget[data-room-widget="switches"]{grid-column:span 1!important;min-width:0!important}
+      .app .room-modal[data-room-area]>.room-modal-head,.app .room-modal[data-room-area]>.room-popup-widget:not([data-room-widget="lights"]):not([data-room-widget="switches"]){grid-column:1/-1!important}
+      @media(max-width:680px){
+        .app .main[data-room-view] .room-light-switch-row,.app .room-modal[data-room-area]{grid-template-columns:1fr!important}
+        .app .room-modal[data-room-area]>.room-popup-widget{grid-column:1/-1!important}
+      }
       .energy-breakdown-orbit{position:relative;width:min(100%,560px);margin:8px auto 0}
       .energy-breakdown-orbit svg{display:block;width:100%;height:auto;overflow:visible}
       .energy-breakdown-callout-name{font-size:11px;font-weight:650;paint-order:stroke;stroke:rgba(8,15,25,.75);stroke-width:2px;stroke-linejoin:round}
@@ -4587,26 +4339,17 @@ class SmartHomeProCard extends HTMLElement {
       .energy-breakdown-panel .energy-breakdown-total{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;text-align:center}
       .energy-breakdown-panel .energy-breakdown-total strong{font-size:20px;line-height:1.15;color:#f1f7ff;font-variant-numeric:tabular-nums}
       .energy-breakdown-panel .energy-breakdown-total small{font-size:10px;color:#b8cbe0}
-      @media(max-width:520px){.energy-breakdown-callout-name{font-size:10px}.energy-breakdown-callout-value{font-size:9px}}
+      @media(max-width:520px){
+        .energy-breakdown-callout-name{font-size:10px}
+        .energy-breakdown-callout-value{font-size:9px}
+      }
 
       /* Energiekacheln erhalten exakt Rahmen und Hintergrund der Raum-Kacheln. */
-      .app .energy-added-device,
-      .app .energy-summary-grid .summary-tile{
-        border:1px solid rgba(160,160,160,.62)!important;
-        border-radius:20px!important;
-        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
-        background-color:transparent!important;
-        box-shadow:none!important;
-        backdrop-filter:none!important;
-        -webkit-backdrop-filter:none!important;
-        transition:none!important
-      }
-      .app .energy-added-device:hover,
-      .app .energy-summary-grid .summary-tile:hover{
-        border:1px solid rgba(160,160,160,.62)!important;
-        background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;
-        box-shadow:none!important;transform:none!important
-      }
+      .app .energy-added-device,.app .energy-summary-grid .summary-tile{border:1px solid rgba(160,160,160,.62)!important;border-radius:20px!important;background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;background-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition:none!important}
+      .app .energy-added-device:hover,.app .energy-summary-grid .summary-tile:hover{border:1px solid rgba(160,160,160,.62)!important;background:linear-gradient(145deg,rgba(18,31,47,.34),rgba(6,13,24,.40))!important;box-shadow:none!important;transform:none!important}
+      @keyframes energyDash{to{stroke-dashoffset:-30}}
+      @keyframes dashboard-refresh-spin{to{transform:rotate(360deg)}}
+      @keyframes contact-alert-pulse{0%,100%{box-shadow:0 0 0 1px rgba(255,77,105,.12),0 0 10px rgba(255,55,85,.28)}50%{box-shadow:0 0 0 1px rgba(255,77,105,.28),0 0 19px rgba(255,55,85,.58)}}
     `;
   }
 

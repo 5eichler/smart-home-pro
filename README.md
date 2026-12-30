@@ -31,9 +31,11 @@ einer eigenen Dashboard-Oberfläche.
 
 -   Eine laufende Home-Assistant-Installation mit Lovelace.
 -   Zugriff auf die Home-Assistant-Bereiche, Geräte und Entitäten.
--   Für die Energieansicht passende Leistungssensoren und -- sofern
-    historische Summen angezeigt werden sollen -- von Home Assistant
-    erfasste Langzeitstatistiken.
+-   Für die Energieansicht Leistungssensoren (W oder kW). Für Summen und
+    Verbrauchswerte zusätzlich von Home Assistant erfasste
+    Langzeitstatistiken.
+-   Für die Tages-Energie der Räume und das Diagramm **Energieverbrauch**
+    Energiesensoren (Wh, kWh oder MWh) mit Langzeitstatistik.
 -   Optional: Wetter-, NINA-, Kalender- und Fahrzeug-Integrationen.
 
 Die Karte benötigt keinen separat einzutragenden API-Schlüssel. Die
@@ -76,29 +78,21 @@ Es gibt zwei übliche Installationswege. Verwende nur einen davon.
 5.  Lade das Dashboard anschließend neu. Bei hartnäckigen alten Dateien
     den Browser-Cache für die Home-Assistant-Seite leeren.
 
-Die Asset-Dateien müssen im Ordner `smart-home-pro-assets` neben den
-JavaScript-Dateien liegen.
-
 ### Variante B: Installation über HACS
 
 Wenn das Projekt als HACS-kompatibles GitHub-Repository eingebunden ist:
 
 1.  Füge das Repository in HACS als benutzerdefiniertes Repository vom
     Typ **Dashboard** hinzu, falls es nicht bereits verfügbar ist.
-
 2.  Installiere bzw. aktualisiere **Smart Home Pro** über HACS.
-
 3.  Prüfe, dass HACS sowohl `smart-home-pro.js` als auch den Ordner
     `smart-home-pro-assets` im selben Projektverzeichnis bereitstellt.
-
 4.  Registriere -- falls HACS die Ressource nicht automatisch angelegt
-    hat -- folgende Ressource:
+    hat -- folgende Ressource mit dem Typ **JavaScript-Modul**:
 
     ``` text
     /hacsfiles/smart-home-pro/smart-home-pro.js
     ```
-
-    Ressourcentyp: **JavaScript-Modul**.
 
 5.  Aktualisiere das Dashboard. Wenn noch die alte Version erscheint,
     leere den Browser-Cache oder führe einen erzwungenen Neuladevorgang
@@ -108,701 +102,447 @@ Die Karte ermittelt den Asset-Ordner relativ zur geladenen
 JavaScript-Datei. Deshalb müssen JavaScript-Datei und
 `smart-home-pro-assets`-Ordner nebeneinander liegen. Bei abweichendem
 Repository- oder Installationsnamen muss die Ressourcen-URL entsprechend
-angepasst werden.
+angepasst werden. Die installierte Version steht am unteren Rand der
+Karte.
+
+### Kartenkonfiguration
+
+| Option | Bedeutung |
+| --- | --- |
+| `title` | Titel in der Kopfzeile (Standard: `Smart Home Pro`). |
+| `weather_entity` | Optionale Wetter-Entität. Eine Auswahl in den Einstellungen hat Vorrang. |
+
+Trage diese Optionen im YAML-Editor ein. Der visuelle Karteneditor zeigt
+in dieser Version keine Eingabefelder an.
 
 ## Erste Schritte
 
 1.  Weise deine Geräte in Home Assistant den passenden **Bereichen** zu.
-    Die Karte verwendet diese Zuordnung, um Geräte den Raumkacheln und
-    Raumseiten zuzuordnen.
+    Die Karte verwendet diese Zuordnung für Raumkacheln und Raumseiten.
 2.  Öffne das Dashboard mit Smart Home Pro.
 3.  Falls Bereiche oder Geräte fehlen, wähle in der Kopfzeile
     **Aktualisieren**. Alternativ findest du unter **Einstellungen →
-    Allgemein** die Funktion **Register neu laden**.
+    Allgemein → Automatische Erkennung** die Funktion
+    **Register neu laden**.
 4.  Öffne die Einstellungen und wähle die Energie-Entitäten sowie
-    gegebenenfalls Wetter- und NINA-Entitäten aus.
+    gegebenenfalls Wetter-, NINA- und Internetgeschwindigkeits-Sensor aus.
 
-Nicht zugewiesene Entitäten können in den Einstellungen zum Ausblenden
-unter **Nicht zugewiesen** erscheinen.
+Entitäten ohne Bereich erscheinen unter **Einstellungen → Geräte
+ausblenden** in der Gruppe **Nicht zugewiesen**.
 
 ## Dashboard und allgemeine Bedienung
 
-Die Oberfläche ist in drei Bereiche gegliedert: Kopfzeile, linke Navigation
-und den jeweiligen Inhaltsbereich. Die Übersicht ist der zentrale Einstieg.
-Ein Klick auf eine Kachel öffnet – sofern für diese Kachel vorgesehen – ein
-Detail-Popup oder führt zur passenden Detailseite.
+Die Oberfläche besteht aus Kopfzeile, linker Navigation und
+Inhaltsbereich. Die Übersicht ist der zentrale Einstieg.
 
 ### Kopfzeile
 
-Die Kopfzeile enthält links die Dashboard-Schaltflächen und rechts die
-kompakten Statusanzeigen.
-
 | Symbol / Anzeige | Funktion |
 |---|---|
-| **Haus-Symbol / Smart Home Pro** | Führt zurück zur Übersichtsseite. |
-| **Aktualisieren (Kreispfeil)** | Liest Bereiche, Geräte und Entitäten erneut aus Home Assistant ein. Die gespeicherten Dashboard-Einstellungen bleiben erhalten. |
-| **Power-Button** | Schaltet die in den Einstellungen ausgewählten und freigegebenen Lichter, Schalter und `input_boolean`-Entitäten gemeinsam. Ist mindestens ein berücksichtigtes Gerät eingeschaltet, schaltet ein Klick die ausgewählten Geräte aus; andernfalls ein. Gelbe Hervorhebung bedeutet: Mindestens ein ausgewähltes Gerät ist eingeschaltet. |
-| **Warnungs-/Kontakt-Badge** | Wird hervorgehoben, wenn mindestens eine berücksichtigte Tür oder ein Fenster offen ist. Ein Klick zeigt die offenen Kontakte. Die Zahl gibt die Anzahl der erkannten offenen Kontakte wieder. |
-| **Internetgeschwindigkeit** | Zeigt den Messwert des in den Einstellungen ausgewählten Download-Geschwindigkeitssensors. Unterstützte Einheiten werden in Mbit/s umgerechnet. |
-| **Wetter** | Zeigt den aktuellen Wetterzustand und die Temperatur. Anklicken öffnet – sofern die Datenquellen eingerichtet sind – Wetterdetails, Vorhersage und NINA-Warninformationen. |
+| **Haus-Symbol und Titel** | Zeigt Logo und Kartentitel. Zur Übersicht gelangst du über die Navigation. |
+| **Aktualisieren (Kreispfeil)** | Lädt Bereiche, Geräte und Entitäten sowie Wetter-, Warn- und Kalenderdaten neu. Die Einstellungen bleiben erhalten. |
+| **Power-Button** | Schaltet die in den Einstellungen ausgewählten und freigegebenen Lichter, Schalter und `input_boolean`-Entitäten gemeinsam. Ist mindestens eines davon eingeschaltet, schaltet ein Klick alle aus, andernfalls alle ein. Er leuchtet gelb, solange ein ausgewähltes Gerät eingeschaltet ist. |
+| **Warn-Symbol (Türen/Fenster)** | Wird mit einer Zahl hervorgehoben, wenn Türen oder Fenster offen sind. Ein Klick zeigt ausschließlich die offenen Kontakte. Ausgeblendete Entitäten zählen nicht mit. |
+| **Internetgeschwindigkeit** | Messwert des ausgewählten Download-Sensors, umgerechnet in Mbit/s. |
+| **Wetter** | Wetterzustand und Temperatur. Ein Klick öffnet NINA-Warnungen und die 5-Tage-Vorhersage. Bei einer aktiven Warnung ist die Anzeige hervorgehoben. |
 | **Uhrzeit** | Öffnet das Uhrzeit-Popup. |
-| **Datum / Kalender** | Öffnet Kalenderinformationen und anstehende Termine, sofern Kalender-Entitäten verfügbar sind. |
-| **Zahnrad** | Öffnet die Einstellungen der Smart-Home-Pro-Karte. |
-| **Vollbild-Symbol** | Schaltet die Karte in den Vollbildmodus. Mit `Esc` oder erneutem Klick auf die Vollbild-Schaltfläche wird der Modus beendet. |
+| **Datum** | Öffnet die Kalendertermine (bis zu 20 Termine der nächsten 14 Tage). Bei einem Termin heute oder morgen ist die Anzeige hervorgehoben. |
+| **Zahnrad** | Öffnet die Einstellungen. |
+| **Vollbild-Symbol** | Schaltet den Vollbildmodus ein oder aus (auch mit `Esc` beenden). |
 
-Die Anzeigen für Internetgeschwindigkeit, Wetter, Uhrzeit und Datum sind
-Statusinformationen. Welche davon Werte zeigen, hängt von den ausgewählten
-Sensoren und den in Home Assistant eingerichteten Integrationen ab.
-Ein fehlender Wert bedeutet nicht automatisch, dass die Karte defekt ist;
-prüfe zunächst die zugehörige Entität und deren Zustand in Home Assistant.
+Ein fehlender Wert bedeutet nicht automatisch, dass die Karte defekt
+ist; prüfe zunächst die zugehörige Entität in Home Assistant.
 
 ### Linke Navigation
 
-- **Übersicht:** Öffnet die Status- und Raumkacheln.
-- **Energie:** Öffnet Energiefluss, zusätzliche Leistungssensoren und die
-  Energie-Zusammenfassung.
-- **Fahrzeuge:** Zeigt die manuell ausgewählten Fahrzeuggeräte und deren
-  erkannten Werte.
-- **Räume:** Jeder Eintrag führt zur vollständigen Raumseite des jeweiligen
-  Home-Assistant-Bereichs. Die Zahl rechts am Eintrag ist eine Anzahl
-  zugeordneter Elemente und keine Messgröße.
-- **Einklappen:** Verbirgt die Navigation und schafft mehr Platz für den
-  Inhaltsbereich. Ein erneuter Klick blendet sie wieder ein.
+- **Einklappen / Ausklappen:** Verkleinert bzw. vergrößert die
+  Navigation. Der Zustand wird gespeichert.
+- **Übersicht:** Status- und Raumkacheln.
+- **Energie:** Energiefluss, Diagramme, Leistungssensoren und
+  Zusammenfassung.
+- **Fahrzeuge:** Ausgewählte Fahrzeuggeräte und deren Werte.
+- **Räume:** Jeder Eintrag öffnet die Raumseite des Bereichs. Die Zahl
+  ist die Anzahl der sichtbaren Entitäten.
+- **Einstellungen:** Am unteren Ende der Navigation.
 
-Ausgeblendete Raumkacheln können weiterhin über die Raum-Navigation
-erreichbar sein. Das Ausblenden in Smart Home Pro entfernt keine Geräte
-oder Entitäten aus Home Assistant.
+Ausgeblendete Raumkacheln bleiben über die Raum-Navigation erreichbar.
+Das Ausblenden entfernt nichts aus Home Assistant.
 
 ### Übersichtsseite
 
-Die Übersichtsseite besteht aus zwei Abschnitten:
+**Statuskacheln**
 
-**1. Statuskacheln**
+- **Klima:** Niedrigste und höchste aktuelle Temperatur der
+  `climate`-Entitäten. Hervorgehoben, wenn mindestens eine nicht
+  ausgeschaltet ist.
+- **Licht:** Eingeschaltete und insgesamt erkannte Lichter.
+- **Schalter:** Eingeschaltete und insgesamt erkannte Schalter.
+- **Türen & Fenster:** Offene und insgesamt erkannte Kontakte.
 
-Die obere Kachelreihe fasst wichtige Zustände zusammen:
+Als Kontakt gilt ein `binary_sensor` mit der Geräteklasse `door`,
+`window` oder `opening` oder mit „Tür“, „Fenster“, „door“ bzw. „window“
+in ID oder Name.
 
-- **Klima:** Zeigt den verfügbaren Temperaturbereich der erkannten
-  Heizungs-/Klima-Entitäten. Die Anzeige hängt davon ab, welche
-  Temperaturwerte Home Assistant bereitstellt.
-- **Licht:** Zeigt, wie viele berücksichtigte Lichter eingeschaltet sind
-  und wie viele insgesamt erkannt wurden.
-- **Schalter:** Zeigt die Anzahl eingeschalteter Schalter im Verhältnis
-  zur Gesamtzahl der erkannten Schalter.
-- **Türen & Fenster:** Zeigt die Anzahl offener Kontakte im Verhältnis
-  zur Gesamtzahl der berücksichtigten Kontakte.
+Ein Klick auf eine Statuskachel öffnet das passende Popup. Darin lässt
+sich die Liste **Alle Geräte** aufklappen und jede Entität ein- oder
+ausblenden.
 
-Klicke eine Statuskachel an, um die zugehörige Detailansicht bzw. das
-Popup mit den passenden Geräten oder Entitäten zu öffnen. Die Kacheln
-können eigene Hintergrundbilder erhalten; diese werden unter
-**Einstellungen → Allgemein** konfiguriert.
+**Raumkacheln**
 
-**2. Raumkacheln**
+Für jeden sichtbaren Bereich gibt es eine Kachel. Je nach vorhandenen
+Entitäten zeigt sie:
 
-Darunter befindet sich eine Kachel für jeden sichtbaren Home-Assistant-
-Bereich. Eine Raumkachel kann – abhängig von den vorhandenen Entitäten –
-folgende Informationen enthalten:
+- **Raumname und Symbol**
+- **Statussymbole** für eingeschaltete Lichter, eingeschaltete Schalter
+  und offene Türen oder Fenster
+- **Leistung (W):** Summe der Leistungssensoren, nur bei positivem Wert
+- **Tages-Energie (kWh):** aus den Statistiken der Energiesensoren, nur
+  bei positivem Wert. Leistungssensoren werden nicht ersatzweise
+  hochgerechnet.
+- **Temperatur (°C):** Wert des ersten Klimageräts mit
+  Temperaturangabe, sonst der Mittelwert der Sensoren mit der
+  Geräteklasse Temperatur
 
-- **Raumname und Symbol:** Identifizieren den Bereich. Das Symbol richtet
-  sich nach dem erkannten Raumtyp bzw. der Bereichszuordnung.
-- **Gelbe Statussymbole:** Zeigen aktive, eingeschaltete Geräte im Raum.
-  Je nach erkannten Geräten können mehrere Statussymbole erscheinen.
-- **Leistung (W):** Zeigt die aktuell ermittelte elektrische Leistung
-  des Raums, sofern ein passender Sensorwert vorhanden und positiv ist.
-- **Energie (kWh):** Zeigt den ermittelten Tagesverbrauch, sofern ein
-  entsprechender Wert verfügbar und positiv ist.
-- **Temperatur (°C):** Zeigt die verfügbare Raumtemperatur. Ein Wert eines
-  Klimageräts wird bevorzugt; andernfalls kann der Mittelwert geeigneter
-  Temperatursensoren im Raum verwendet werden.
+Ein Klick auf Leistung, Energie oder Temperatur öffnet den
+Home-Assistant-Detaildialog. Ein Klick auf den Rest der Kachel öffnet
+das Raum-Popup.
 
-Nicht verfügbare oder nicht positive Leistungs- und Energieangaben werden
-nicht als leere bzw. irreführende Badges dargestellt. Daher können
-Raumkacheln unterschiedlich viele Badges enthalten.
+**Reihenfolge ändern:** Raumkacheln lassen sich per Ziehen und Ablegen
+umsortieren. Die Reihenfolge wird gespeichert.
 
-**Raum öffnen:** Klicke auf eine Raumkachel, um das Raum-Popup mit den
-verfügbaren Geräten und Widgets zu öffnen. Über den Raumnamen in der
-linken Navigation gelangst du zur vollständigen Raumseite.
+### Geräte bedienen
 
-**Reihenfolge ändern:** Raumkacheln lassen sich in der Übersicht per
-Ziehen und Ablegen umsortieren. Die Reihenfolge wird in den
-Karteneinstellungen gespeichert.
-
-### Pop-ups und Geräte bedienen
-
-- Ein Klick auf eine Status- oder Raumkachel öffnet die dazugehörigen
-  Details, sofern die Kachel ein Popup anbietet.
-- Licht- und Schalter-Steuerelemente können direkt im Popup bedient
-  werden, sofern das Gerät im Register **Bedienung** freigegeben ist.
-- Ein gesperrtes Gerät bleibt sichtbar, seine Schaltmöglichkeit ist jedoch
-  deaktiviert.
-- Die aufklappbare Liste **Alle Geräte** zeigt die zugeordneten Entitäten.
-  Dort können einzelne Entitäten in Smart Home Pro ein- oder ausgeblendet
-  werden.
+- Lichter, Schalter und `input_boolean` lassen sich ein- und
+  ausschalten, sofern sie im Register **Bedienung** freigegeben sind.
+  Gesperrte Geräte bleiben sichtbar, der Schalter ist deaktiviert.
+- Klimageräte (`climate`) besitzen ein Wählrad, **−**/**+** in
+  0,5-Grad-Schritten, die Modusauswahl und **Aus**.
+- Luftbefeuchter (`humidifier`) und Ventilatoren (`fan`) erscheinen unter
+  **Heizung**, lassen sich in dieser Version aber nicht über die Karte
+  schalten.
 - Ein Klick auf eine unterstützte Geräte- oder Sensorfläche öffnet den
-  Home-Assistant-Detaildialog, wenn die Fläche keine eigene Bedienaktion
-  besitzt.
-- Pop-ups über das Schließen-Symbol schließen. Bei Dialogen mit einer
-  eigenen Aktion hat die Aktion Vorrang.
-
-### Beispielansicht
-
-Die folgende Dashboard-Aufnahme zeigt den grundsätzlichen Aufbau mit
-Kopfzeile, Navigation, Statuskacheln und Raumkacheln. Namen, Zähler und
-Live-Messwerte wurden für die Dokumentation unkenntlich gemacht.
+  Home-Assistant-Detaildialog.
+- Popups schließt du über das Schließen-Symbol.
 
 ## Räume und Raum-Popups
 
-Ein Klick auf eine Raumkachel in der Übersicht öffnet das Raum-Popup.
-Über die Seitenleiste gelangst du zur vollständigen Raumseite.
+Die **Raumseite** (über die Navigation) und das **Raum-Popup** (über die
+Raumkachel) zeigen die Geräte eines Bereichs. Die Reihenfolge der
+Abschnitte ist fest vorgegeben:
 
-Je nach verfügbaren Entitäten kann ein Raum unter anderem folgende
-Inhalte zeigen:
+| Raumseite | Raum-Popup |
+| --- | --- |
+| Kamera | Kamera |
+| Heizung | Heizung |
+| Licht und Schalter (nebeneinander) | Licht und Schalter (nebeneinander) |
+| Leistung & Energie | Fenster und Türen |
+| Fenster und Türen | Leistung & Energie |
+| Weitere Geräte | Alle Geräte |
 
--   **Licht und Schalter:** Unterstützte Lichter und Schalter lassen
-    sich direkt bedienen, sofern die Bedienung in den Einstellungen
-    nicht gesperrt wurde.
--   **Heizung und Klima:** Bei unterstützten `climate`-Entitäten können
-    Solltemperatur und verfügbarer HVAC-Modus angepasst werden.
--   **Kameras:** Die Karte zeigt eine Vorschau, wenn die Kamera ein
-    `entity_picture` bereitstellt und die Bildadresse die
-    Sicherheitsprüfung der Karte besteht. Akzeptiert werden nur
-    gleich-originige HTTP(S)-Adressen unter `/api/` oder `/local/`.
-    Externe Bildserver und andere URL-Schemata werden nicht angezeigt.
--   **Türen und Fenster:** Kontaktzustände werden angezeigt; offene
-    Kontakte werden hervorgehoben.
--   **Leistung und Energie:** Verfügbare, passende Leistungs- und
-    Energiesensoren können in die Raumwerte einfließen.
--   **Alle Geräte:** Eine aufklappbare Liste zeigt die zugeordneten
-    Entitäten und Zustände. Einzelne Entitäten lassen sich dort ein-
-    oder ausblenden.
+Auf schmalen Displays stehen Licht und Schalter untereinander.
 
-Die Raumkacheln zeigen Statussymbole nur für eingeschaltete Lichter und
-Schalter. Ein Tür-/Fenster-Symbol erscheint bei offenen Kontakten und
-wird gelb hervorgehoben. Momentanleistung und Tagesverbrauch werden nur
-bei positiven Werten angezeigt. Eine Temperaturanzeige erscheint bei
-positiven Temperaturwerten: Der aktuelle Wert eines Klimageräts wird
-bevorzugt; andernfalls zeigt die Kachel den Mittelwert der
-Temperatursensoren im Raum. Die Temperatur steht in der unteren
-Raumkachel-Zeile bei den Energieangaben.
+- **Kategoriefilter (Raumseite):** Über die Schaltflächen oben lässt sich
+  die Ansicht auf eine Gerätekategorie einschränken; **Alle** zeigt
+  wieder alles.
+- **Weitere Geräte (Raumseite):** Übrige Entitäten, nach Gerät gruppiert,
+  z. B. Rollläden, Medien und Sensoren.
+- **Kopfzeile des Popups:** Summe der aktuellen Leistung und Summe der
+  Zählerstände aller Energiesensoren (nicht der Tagesverbrauch).
+- **Leistung & Energie:** Aktuelle Leistung und Tages-Energie. Ohne
+  passende Statistik erscheint **Keine Statistik** bzw. **– kWh**.
+- **Alle Geräte (Popup):** Aufklappbare Liste mit Zuständen und
+  Ein-/Ausblenden.
+- **Kameras:** Eine Vorschau erscheint, wenn die Kamera ein
+  `entity_picture` mit gleich-originiger HTTP(S)-Adresse unter `/api/`
+  oder `/local/` liefert. Im geöffneten Popup wird sie alle 10 Sekunden
+  aktualisiert.
 
-### Raum- und Widget-Reihenfolge
-
--   Raumkacheln können in der Übersicht per Ziehen und Ablegen
-    umsortiert werden.
--   Über **Anordnen** im Raum-Popup kannst du die Reihenfolge der
-    verfügbaren Raum-Widgets mit den Auf-/Ab-Schaltflächen ändern.
--   Die Reihenfolgen werden lokal im Browser gespeichert.
+> **Hinweis zur Schaltfläche „Anordnen“:** Im Raum-Popup lässt sich die
+> Schaltfläche anklicken, die geänderte Reihenfolge wird in dieser
+> Version jedoch nicht angewendet.
 
 ## Energie
 
-Die Energieseite bündelt den aktuellen Energiefluss, einzelne
-Leistungssensoren und eine historische Verbrauchszusammenfassung. Die
-Energiefluss und Zusammenfassung verwenden die in den Einstellungen
-ausgewählten Home-Assistant-Entitäten. Die Leistungsverteilung bezieht alle
-erkannten Leistungssensoren ein. Welche Anzeigen sinnvolle Werte zeigen,
-hängt von den vorhandenen Sensoren und deren Einheiten ab.
+Die Energieseite zeigt von oben nach unten: **Energiefluss**, **Aktuelle
+Leistungsverteilung** und **Energieverbrauch**, **Leistungssensoren** und
+**Zusammenfassung**.
 
 ### Energiefluss
 
-Im oberen Abschnitt **Energiefluss** werden die wichtigsten Energiepfade
-als Kacheln dargestellt:
+- **Solar:** aktuelle PV-Leistung, Status **Aktiv/Inaktiv** und Verhältnis
+  zum Hausverbrauch in Prozent.
+- **Netz:** aktuelle Leistung, getrennt nach **Bezug** und
+  **Einspeisung**.
+- **Hausverbrauch:** aktuelle Leistung mit Anteilen **Solar** und
+  **Netz**.
+- **Batterie:** Leistung getrennt nach **Laden** und **Entladen** sowie
+  **Akkustand** mit Füllbalken.
+- **Wallbox:** aktuelle Ladeleistung.
 
-- **Solar:** aktuelle Leistung der Photovoltaikanlage.
-- **Netz:** aktuelle Leistung am Netzanschluss. Je nach Vorzeichen des
-  Sensors wird Bezug oder Einspeisung dargestellt.
-- **Hausverbrauch:** aktuelle Leistung, die im Haushalt verbraucht wird.
-- **Batterie:** aktuelle Lade- bzw. Entladeleistung. Wenn ein passender
-  Sensor ausgewählt ist, wird zusätzlich der Ladezustand angezeigt.
-- **Wallbox:** aktuelle Ladeleistung der Wallbox, sofern ein passender
-  Sensor konfiguriert ist.
+Animierte Verbindungslinien zeigen die Flussrichtung. Die Rahmenfarben
+bedeuten:
 
-Die Verbindungslinien zwischen den Kacheln visualisieren die
-Energiebeziehungen. Ihre Position wird an die tatsächliche Anordnung der
-Kacheln angepasst. Die Kacheln zeigen je nach Messwert und Betriebszustand
-unterschiedliche farbliche Hervorhebungen. Die Farben sind eine
-Statushilfe; für die genaue Interpretation ist weiterhin der angezeigte
-Wert und die Vorzeichenkonvention des Sensors maßgeblich.
-
-### Aktuelle Leistungsverteilung
-
-Unter dem Energiefluss zeigt **Aktuelle Leistungsverteilung** den
-Hausverbrauch als 100-Prozent-Balken. Farbige Segmente und Verbindungslinien
-ordnen die von Home Assistant erkannten Leistungssensoren ihren Anteilen zu.
-Das Widget aktualisiert seine Werte einmal pro Minute.
-Angezeigt werden alle verfügbaren `sensor.*`-Entitäten mit der Geräteklasse
-Leistung oder einer Einheit in W bzw. kW, die aktuell mehr als 0 W melden,
-unabhängig davon, ob sie unter **Leistungssensoren** zur Anzeige ausgewählt
-wurden. Werte bis einschließlich 5 W werden als **Niedrigverbraucher**
-zusammengefasst. Ein Hover-Tooltip listet die enthaltenen Sensoren mit ihren
-Werten auf; bei einzeln gezeigten Verbrauchern zeigt er ebenfalls den
-Namen und Wattwert. Die Segmentbeschriftungen zeigen die aktuelle Leistung
-in Watt statt Prozentwerten; **Nicht erfasst** zeigt die nicht zugeordnete
-Leistung in Watt und wird grau markiert. Welche Leistungssensoren
-berücksichtigt werden, kannst du
-unter **Einstellungen → Energie → Aktuelle Leistungsverteilung** auswählen.
-Überschreiten die addierten Sensorwerte den Hausverbrauch, werden die
-Sensoranteile auf 100 Prozent normiert; bei 0 W oder nicht verfügbarem
-Hausverbrauch werden sie ebenfalls untereinander normiert. Bei vielen
-Sensoren lässt sich die Grafik horizontal scrollen.
-
-### Leistungssensoren
-
-Unterhalb des Energieflusses befindet sich der Abschnitt
-**Leistungssensoren**. Dort werden die zusätzlich ausgewählten
-Verbraucher bzw. Geräte als kompakte Kacheln angezeigt.
-
-- Der Kacheltitel bezeichnet das Gerät oder den individuell vergebenen
-  Namen.
-- Der Wert zeigt die aktuell gemessene Leistung, üblicherweise in Watt.
-- Ein gelb hervorgehobenes Blitzsymbol kennzeichnet einen aktiven bzw.
-  positiven Leistungswert.
-- Ein Klick auf eine unterstützte Sensor- oder Gerätefläche öffnet den
-  Home-Assistant-Detaildialog, sofern keine eigene Aktion hinterlegt ist.
-
-Welche Sensoren hier erscheinen, legst du unter
-**Einstellungen → Energie → Zusätzliche Leistungssensoren** fest:
-
-1. Suche den gewünschten Sensor in der Liste. Die Suchfunktion hilft,
-   lange Listen einzugrenzen.
-2. Aktiviere **Anzeigen**.
-3. Trage bei Bedarf einen eigenen Kacheltitel ein. Bleibt das Titelfeld
-   leer, wird der ermittelte Gerätename verwendet.
-
-### Zusammenfassung
-
-Im unteren Abschnitt **Zusammenfassung** werden Energie- und
-Verbrauchswerte als Kacheln zusammengefasst. Dazu gehören:
-
-- **Solarerzeugung:** erzeugte elektrische Energie.
-- **Hausverbrauch:** insgesamt verbrauchte Energie.
-- **Netzbezug:** aus dem öffentlichen Netz bezogene Energie.
-- **Autarkie:** angezeigter Autarkiewert in Prozent.
-- **Wallbox:** Energie- bzw. Ladeverbrauch, sofern dafür geeignete
-  Statistikdaten vorliegen.
-
-Über das Auswahlfeld rechts oberhalb der Kacheln wird der Zeitraum
-festgelegt: **Tag**, **Monat** oder **Jahr**. Die Kacheln werden passend
-zum gewählten Zeitraum aktualisiert. Rechts unten in jeder Kachel stehen
-zusätzlich der Wert des vorherigen Zeitraums (**Vortag**, **Vormonat**
-oder **Vorjahr**) sowie die prozentuale Veränderung zum gewählten Zeitraum.
-Wenn für eine Kennzahl keine geeignete Statistik verfügbar ist, kann
-statt eines Wertes ein Hinweis wie **Keine Statistik** erscheinen.
-
-### Energiequellen zuordnen
-
-Öffne **Einstellungen → Energie**. Dort kannst du -- sofern passende
-Sensoren vorhanden sind -- folgende Rollen zuordnen:
-
-| Einstellung | Erwarteter Messwert |
+| Kachel | Farbe |
 | --- | --- |
-| **Solar** | Aktuelle Solar-/PV-Leistung |
-| **Netz** | Aktuelle Netzbezugs- bzw. Einspeiseleistung |
-| **Hausverbrauch** | Aktuelle Leistung des Hausverbrauchs |
-| **Batterie-Leistung** | Aktuelle Lade- bzw. Entladeleistung |
-| **Wallbox** | Aktuelle Ladeleistung der Wallbox |
-| **Batterie-Ladestand** | Ladezustand, üblicherweise in Prozent |
-
-Die Auswahlmöglichkeiten werden aus den verfügbaren Sensoren ermittelt.
-Für Leistungsrollen werden erkannte Leistungssensoren angeboten; für den
-Batterie-Ladestand werden passende Prozent- bzw. Batterie-Sensoren
-berücksichtigt.
-
-Das Energieflussdiagramm verwendet thematische Hintergründe für Solar
-(`energy-solar.webp`), Netz (`energy-grid.webp`), Hausverbrauch
-(`energy-house.webp`), Batterie (`energy-battery.webp`) und Wallbox
-(`energy-wallbox.webp`). Zusätzlich zeigen die Kacheln dekorative
-Illustrationen.
+| Solar | Gelb bei Erzeugung |
+| Netz | Grün bei Einspeisung, Rot bei Bezug |
+| Hausverbrauch | Grün bei Solarüberschuss, Rot wenn der Verbrauch höher ist |
+| Batterie | Grün beim Laden, Rot beim Entladen |
+| Wallbox | Rot beim Laden |
 
 ### Vorzeichenrichtung
 
-Die Richtung von Netz- und Batterieleistung wird anhand des Vorzeichens
-des ausgewählten Sensors bestimmt. Wenn Bezug/Einspeisung oder
-Laden/Entladen in der Darstellung vertauscht sind, aktiviere beim
-betreffenden Sensor **Vorzeichen umkehren**.
+Die Karte erwartet folgende Vorzeichen:
 
-Prüfe vor der Umkehr, welche Vorzeichenkonvention deine Integration
-verwendet. Die Karte kann eine abweichende Sensor-Konvention nicht
-automatisch für jede Integration erkennen.
+| Sensor | Positiv | Negativ |
+| --- | --- | --- |
+| Netz | Bezug | Einspeisung |
+| Batterie | Entladen | Laden |
 
-### Hinweise zu Messwerten und Statistiken
+Ist die Darstellung vertauscht, aktiviere unter **Einstellungen →
+Energie** beim betreffenden Sensor **Vorzeichen umkehren**. Leistungswerte
+werden ohne Minuszeichen angezeigt.
 
-- Leistungswerte beschreiben die momentane Leistung und werden
-  typischerweise in W oder kW angezeigt.
-- Energiewerte beschreiben eine über einen Zeitraum aufsummierte Menge
-  und werden typischerweise in kWh angezeigt. Leistung (W) und Energie
-  (kWh) sind unterschiedliche Messgrößen und nicht direkt vergleichbar.
-- Historische Summen hängen davon ab, dass Home Assistant für die
-  verwendeten Sensoren geeignete Langzeitstatistiken bereitstellt.
-- Die Energiezuordnung dieser Karte wird in ihren eigenen Einstellungen
-  verwaltet. Sie wird nicht automatisch aus dem
-  Home-Assistant-Energie-Dashboard übernommen.
-- Wenn ein Sensor fehlt, nicht angeboten wird oder unplausible Werte
-  liefert, prüfe zunächst dessen Verfügbarkeit, Einheit, Geräteklasse
-  und Statistik-Konfiguration in Home Assistant.
+### Aktuelle Leistungsverteilung
+
+Ein Ringdiagramm mit Legende zeigt, wie sich die aktuelle Leistung auf die
+Sensoren verteilt. In der Mitte steht die Summe der Sensorleistung,
+darüber der Hausverbrauch.
+
+- Berücksichtigt werden alle `sensor.*`-Leistungssensoren (W/kW) mit
+  einem Wert über 0 W, sofern sie in den Einstellungen nicht abgewählt
+  wurden. Anfangs sind alle ausgewählt.
+- **%** bzw. **Wert** wechselt zwischen Prozent und Watt. Diese Wahl wird
+  nicht gespeichert.
+- Anteile bis 2 % werden als **Weitere Verbraucher** zusammengefasst.
+- Liegt der Hausverbrauch über der Sensorsumme, erscheint der Rest grau
+  als **Nicht einzeln erfasst**. Andernfalls beziehen sich die Anteile
+  auf die Sensorsumme.
+- Das Widget aktualisiert sich einmal pro Minute.
+
+> **Tipp:** Wähle die Sensoren für Solar, Netz, Hausverbrauch und Batterie
+> in dieser Liste ab, damit sie nicht als Verbraucher mitgezählt werden.
+
+### Energieverbrauch
+
+Ein Ringdiagramm zeigt den Verbrauch der ausgewählten **Energiesensoren**
+für **Tag** (heute), **Monat** (laufender Monat) oder **Jahr** (laufendes
+Jahr). In der Mitte steht die Gesamtsumme in kWh. **%** und **Wert**
+wechseln die Beschriftung; Anteile bis 2 % erscheinen als **Weitere
+Verbraucher**. Zeitraum und Darstellung werden gespeichert.
+
+Die Sensoren wählst du unter **Einstellungen → Energie →
+Energieverbrauch-Kreis**. Ein Gesamtzähler des Hauses sollte dort
+abgewählt werden, sonst wird der Verbrauch doppelt gezählt.
+
+### Leistungssensoren
+
+Hier erscheinen die ausgewählten Verbraucher als Kacheln mit aktueller
+Leistung und dem Verbrauch des gewählten Zeitraums (**Tag**, **Monat**,
+**Jahr**). Der Verbrauch wird aus den Mittelwert-Statistiken des
+Leistungssensors berechnet.
+
+- Das Symbol leuchtet, wenn ein demselben Gerät zugeordneter Schalter
+  eingeschaltet ist. Ohne eindeutige Zuordnung bleibt es dunkel.
+- Sensoren, deren Titel auf eine Wallbox oder ein Fahrzeug hindeutet,
+  erhalten ein Ladestationssymbol.
+- Ein Klick öffnet den Home-Assistant-Detaildialog.
+
+Auswahl und eigene Titel legst du unter **Einstellungen → Energie →
+Zusätzliche Leistungssensoren** fest.
+
+### Zusammenfassung
+
+Kacheln für **Solarerzeugung**, **Hausverbrauch**, **Netzbezug**,
+**Autarkie** und **Wallbox**, wählbar für **Tag**, **Monat** oder
+**Jahr**. Grundlage sind die Statistiken der zugeordneten
+Leistungssensoren. Die Autarkie ergibt sich aus Solarerzeugung geteilt
+durch die Summe aus Solarerzeugung und Netzbezug.
+
+Jede Kachel nennt zusätzlich den Wert von **Vortag**, **Vormonat** oder
+**Vorjahr** und die prozentuale Veränderung. Verglichen wird der noch
+laufende Zeitraum mit dem **vollständigen** vorherigen Zeitraum.
 
 ## Fahrzeuge
 
-Die Seite **Fahrzeuge** bündelt ausgewählte Fahrzeugdaten in einer eigenen
-Übersicht. Die Werte werden live aus den in Home Assistant vorhandenen
-Entitäten gelesen. Welche Informationen erscheinen, hängt deshalb von der
-Fahrzeugintegration und den verfügbaren Sensoren ab.
-
-Die Fahrzeugseite öffnet direkt mit dem Fuhrpark und den Fahrzeugkarten.
-Der frühere Kopfbereich **„Deine Fahrzeuge“** wurde entfernt.
+Die Seite **Fahrzeuge** zeigt unter **Fuhrpark** die ausgewählten
+Fahrzeuge. Die Werte werden aus den in Home Assistant vorhandenen
+Entitäten gelesen.
 
 ### Fahrzeug hinzufügen und entfernen
 
-1. Öffne **Fahrzeuge** in der linken Seitenleiste.
-2. Klicke neben der Überschrift **Fuhrpark** auf **+**.
-3. Wähle im Auswahlfenster ein passendes Home-Assistant-Gerät aus. Die
-   Karte übernimmt das ausgewählte Gerät in den Fuhrpark.
-4. Zum Entfernen eines Fahrzeugs verwendest du das **Minus-Symbol** an
-   der entsprechenden Fahrzeugkarte. Dadurch wird es aus der Smart-Home-
-   Pro-Übersicht entfernt; das Gerät und seine Entitäten bleiben in
-   Home Assistant bestehen.
+1. Öffne **Fahrzeuge** in der Navigation.
+2. Klicke neben **Fuhrpark** auf **+**.
+3. Wähle das Fahrzeuggerät aus. Die Liste enthält alle Geräte mit
+   verfügbaren Entitäten; bei längeren Listen hilft das Suchfeld.
+4. Zum Entfernen klickst du auf das **Minus-Symbol** der Fahrzeugkarte.
+   Gerät und Entitäten bleiben in Home Assistant bestehen.
 
 ### Fahrzeugkarte und Statuswerte
 
-Jedes hinzugefügte Fahrzeug erhält eine eigene Karte. Der Fahrzeugname
-und das Fahrzeugsymbol stehen im oberen Bereich. Je nach verfügbaren
-Entitäten werden darunter erkannte Werte in einzelnen Feldern dargestellt:
-
-| Anzeige | Bedeutung |
+| Anzeige | Erkannt an ID oder Name |
 | --- | --- |
-| **Reichweite** | Vom Fahrzeug gemeldete verbleibende Reichweite, üblicherweise in km. |
-| **Akku** | Gemeldeter Ladezustand der Antriebsbatterie, üblicherweise in Prozent. |
-| **Kilometerstand** | Vom Fahrzeug bzw. der Integration gemeldeter Gesamtkilometerstand. |
-| **Zentralverriegelung** | Status der fahrzeugweiten Verriegelung, sofern eine passende Entität vorhanden ist. |
+| **Reichweite** | `range`, `reichweite` |
+| **Akku** | `battery`, `batterie`, `soc`, `akkustand` |
+| **Kilometerstand** | `odometer`, `kilometer`, `mileage`, `laufleistung` |
+| **Zentralverriegelung** | Schloss- bzw. Verriegelungs-Entität des ganzen Fahrzeugs; Anzeige **Geöffnet** oder **Geschlossen** |
 
-Nicht jedes Fahrzeug stellt alle Werte bereit. Fehlt ein Feld oder wird
-kein Wert angezeigt, prüfe die zugehörigen Entitäten und deren Zustände
-in Home Assistant. Smart Home Pro kann nur Daten anzeigen, die die
-Integration tatsächlich liefert.
+Nicht jedes Fahrzeug stellt alle Werte bereit; fehlende Werte erscheinen
+als **–**. Die Aktualität hängt von der Fahrzeug-Integration ab.
 
-### Alle Entitäten anzeigen
-
-Über **Alle Entitäten anzeigen** öffnest du die Liste der Entitäten, die
-dem ausgewählten Fahrzeuggerät zugeordnet sind. Diese Ansicht hilft
-beim Prüfen, welche Sensoren und Statusinformationen Home Assistant für
-das Fahrzeug bereitstellt. Ein Klick auf eine unterstützte Entität kann
-den zugehörigen Home-Assistant-Detaildialog öffnen.
-
-### Hinweise zur Datenaktualität
-
-Die Fahrzeugkarte übernimmt Zustände aus Home Assistant. Die Aktualität
-hängt daher von der jeweiligen Fahrzeug-Integration, deren
-Aktualisierungsintervall und der Erreichbarkeit des Fahrzeugs bzw. des
-Anbieterdienstes ab. Ein unveränderter Wert bedeutet nicht automatisch,
-dass Smart Home Pro einen Fehler hat; möglicherweise wurde von der
-Integration noch kein neuer Zustand geliefert.
-
+Ein Klick auf einen Wert öffnet den Home-Assistant-Detaildialog. **Alle
+Entitäten anzeigen** listet sämtliche Entitäten des Geräts.
 
 ## Einstellungen
 
-Die Dashboard-Einstellungen erreichst du über das **Zahnrad-Symbol** rechts
-in der Kopfzeile. Die Einstellungsseite ist in vier Register gegliedert:
-**Allgemein**, **Geräte ausblenden**, **Bedienung** und **Energie**.
-Wähle das gewünschte Register über die Leiste direkt unter der Überschrift.
-Die markierte Registerkarte ist farbig hervorgehoben.
+Die Einstellungen erreichst du über das **Zahnrad** oder den Eintrag am
+Ende der Navigation. Es gibt vier Register: **Allgemein**, **Geräte
+ausblenden**, **Bedienung** und **Energie**. Die einzelnen Blöcke lassen
+sich auf- und zuklappen.
+
+Auswahlfelder öffnen ein Popup; ab acht Einträgen enthält es ein
+Suchfeld. Die Listen mit Kontrollkästchen haben kein Suchfeld.
 
 ### Allgemein
 
-Im Register **Allgemein** werden grundlegende Darstellung und zentrale
-Kopfzeilenfunktionen eingerichtet.
-
-- **Kompakte Karten:** Verringert den Abstand zwischen den Geräten und
-  macht die Darstellung dichter.
-- **Ein-/Ausschalt-Button in der Kopfzeile:** Wähle die Lichter, Schalter
-  oder `input_boolean`-Entitäten aus, die gemeinsam geschaltet werden
-  sollen. Über das Suchfeld kannst du die Geräteliste filtern. Der Button
-  in der Kopfzeile leuchtet gelb, wenn mindestens ein ausgewähltes Gerät
-  eingeschaltet ist. Ein Klick schaltet die ausgewählten und freigegebenen
-  Geräte gemeinsam ein oder aus. Im Register **Bedienung** gesperrte
-  Geräte werden übersprungen.
-- **Automatische Erkennung / Register neu laden:** Liest Bereiche, Geräte
-  und Entitätszuordnungen erneut aus Home Assistant ein. Verwende die
-  Funktion, wenn neue Geräte oder Zuordnungen in Smart Home Pro noch
-  nicht erscheinen.
-- **Wetter- und Warnquellen:** Wähle die Wetter-Entität für Anzeige und
-  Vorhersage sowie einen NINA-Warnsensor. Die Anzeige hängt davon ab,
-  welche Integrationen und Daten Home Assistant bereitstellt.
-- **Internetgeschwindigkeit:** Wähle den Sensor für die Download-
-  Geschwindigkeit. Der Messwert erscheint in der Kopfzeile und wird bei
-  Sensorupdates aktualisiert; unterstützte Einheiten werden in Mbit/s
-  umgerechnet.
-
-#### Raumkacheln
-
-In der Liste **Raumkacheln** kannst du Räume suchen und für jeden Raum
-separat Titel und Sichtbarkeit festlegen. Ein leerer Titel verwendet den
-ursprünglichen Bereichsnamen. Mit **Ausblenden** entfernst du eine
-Raumkachel aus der Übersicht; der Raum bleibt über die Seitenleiste
-erreichbar.
-
-Übersichts- und Energie-Zusammenfassungskacheln verwenden keine eigenen
-Hintergrundbilder. Ihre Darstellung wird über das Dashboard-Design bestimmt.
+- **Darstellung → Kompakte Karten:** Weniger Abstand zwischen den Geräten.
+- **Ein-/Ausschalt-Button in der Kopfzeile:** Auswahl von bis zu 100
+  Lichtern, Schaltern und `input_boolean`-Entitäten. Gesperrte Geräte
+  werden beim Schalten übersprungen.
+- **Raumkacheln:** Je Raum ein eigener Titel und **Ausblenden**. Ein
+  leerer Titel verwendet den Bereichsnamen.
+- **Automatische Erkennung:** Zeigt den letzten Ladezeitpunkt und bietet
+  **Register neu laden**.
+- **Wetter und Warnungen:** Download-Geschwindigkeitssensor,
+  Wetter-Entität (oder **Automatisch**) und NINA-Warnsensor.
 
 ### Geräte ausblenden
 
-Dieses Register steuert, welche Geräte und Entitäten in Smart Home Pro
-angezeigt werden. Räume und Geräte lassen sich über die Pfeile auf- und
-zuklappen. Das Suchfeld filtert die Liste nach Raum, Gerät oder Entität.
-Die Anzeige nennt außerdem, wie viele Entitäten insgesamt vorhanden und
-wie viele aktuell ausgeblendet sind.
+Räume und Geräte lassen sich auf- und zuklappen. Du kannst einzelne
+Entitäten oder mit **Gerät ausblenden** ein ganzes Gerät ausblenden. Die
+Anzahl der ausgeblendeten Entitäten wird angezeigt.
 
-- Wähle einzelne Entitäten aus, um sie auszublenden bzw. wieder
-  einzublenden.
-- Das Ausblenden eines Geräts wählt alle zugehörigen Entitäten aus.
-- **Alle wieder einblenden** setzt die Ausblend-Auswahl zurück.
-
-Das Ausblenden wirkt ausschließlich in Smart Home Pro. Geräte und
-Entitäten werden in Home Assistant weder gelöscht noch verändert.
+**Alle wieder einblenden** setzt alle ausgeblendeten Geräte und Entitäten
+**sowie alle ausgeblendeten Raumkacheln** zurück.
 
 ### Bedienung
 
-Im Register **Bedienung von Lichtern und Schaltern** legst du fest, welche
-Geräte sich über Smart Home Pro schalten lassen. Die scrollbare Liste zeigt,
-wie viele Geräte aktuell freigegeben sind. **Alle auswählen** erlaubt die
-Bedienung für alle gelisteten Geräte; **Auswahl leeren** sperrt sie für alle.
-Die Checkbox rechts aktiviert oder sperrt die Bedienung:
-
-- **Aktiviert:** Schaltflächen und Schnellbedienung sind verfügbar.
-- **Deaktiviert:** Das Gerät bleibt sichtbar, seine Bedienelemente sind
-  jedoch ausgegraut bzw. gesperrt.
-
-Diese Einschränkung gilt innerhalb der Karte und ersetzt nicht die
-Benutzer- und Rechteverwaltung von Home Assistant.
+Lege je Licht und Schalter fest, ob die Karte schalten darf. **Alle
+auswählen** gibt alle frei, **Auswahl leeren** sperrt alle. Die
+Einschränkung gilt nur innerhalb der Karte und ersetzt nicht die
+Rechteverwaltung von Home Assistant.
 
 ### Energie
 
-Im Register **Energie** ordnest du die Sensoren den Rollen des
-Energieflusses zu:
-
-| Einstellung | Zweck |
+| Block | Zweck |
 | --- | --- |
-| **Solar** | Aktuelle Solar- bzw. PV-Leistung |
-| **Netz** | Netzbezug bzw. Einspeiseleistung |
-| **Hausverbrauch** | Aktuelle Leistung des Hauses |
-| **Batterie-Leistung** | Lade- bzw. Entladeleistung |
-| **Wallbox** | Aktuelle Ladeleistung der Wallbox |
-| **Batterie-Ladestand** | Ladezustand des Speichers, üblicherweise in Prozent |
+| **Leistungssensoren** | Sensoren für **Solar**, **Netz**, **Hausverbrauch**, **Batterie-Leistung**, **Wallbox** und **Batterie-Ladestand** zuordnen, bei Bedarf mit **Vorzeichen umkehren** |
+| **Zusätzliche Leistungssensoren** | Kacheln der Energieseite auswählen (**Anzeigen**) und benennen |
+| **Energieverbrauch-Kreis** | Energiesensoren für das Diagramm **Energieverbrauch** auswählen |
+| **Aktuelle Leistungsverteilung** | Leistungssensoren für die Verteilung auswählen |
 
-Bei den Leistungsrollen kannst du zusätzlich **Vorzeichen umkehren**
-aktivieren. Nutze diese Option, wenn die Integration Bezug/Einspeisung
-oder Laden/Entladen mit umgekehrtem Vorzeichen liefert. Prüfe die
-Vorzeichenkonvention des Sensors, bevor du die Option änderst.
-
-Unter **Zusätzliche Leistungssensoren** kannst du weitere erkannte
-Leistungssensoren für die Energieseite aktivieren. Mit **Anzeigen** wird
-der Sensor als Kachel eingeblendet. Das Textfeld daneben ermöglicht
-einen eigenen Kacheltitel; bleibt es leer, wird der ermittelte Gerätename
-verwendet. Die Liste ist scrollbar und zeigt, wie viele Sensoren aktuell
-eingeblendet sind. **Alle auswählen** und **Auswahl leeren** ändern die
-Auswahl gesammelt.
-
-In jeder eingeblendeten Leistungssensor-Kachel werden zwei Werte gezeigt:
-die **aktuelle Leistung** (W bzw. kW) und ein Badge mit dem
-bisherigen Tagesverbrauch (kWh). Der Tagesverbrauch wird aus den in
-Home Assistant aufgezeichneten Langzeitstatistiken des Leistungssensors
-berechnet. Dafür muss der Sensor für Statistiken geeignet sein und
-Home Assistant entsprechende Statistikdaten bereitstellen. Direkt nach
-dem Laden kann zunächst **Lade …** erscheinen; fehlen geeignete Daten,
-wird **Keine Statistik** bzw. **– kWh** angezeigt. Die Statistik wird
-periodisch zwischengespeichert und nach dem Laden der Daten aktualisiert.
-
-### Speichern und Synchronisieren
-
-Die persönlichen Einstellungen werden im Home-Assistant-Benutzerspeicher
-abgelegt und zusätzlich lokal zwischengespeichert. Dadurch stehen sie
-bei verfügbarer Synchronisierung auch in anderen Sitzungen desselben
-Home-Assistant-Benutzers zur Verfügung. Die lokale Kopie dient als
-Rückfalloption. Nach Änderungen solltest du kurz warten, bis die
-Speicherung abgeschlossen ist, bevor du die Seite wechselst oder den
-Browser schließt.
-
+Die letzten drei Blöcke bieten **Alle auswählen** und **Auswahl leeren**.
+Die Zuordnung wird nicht aus dem Home-Assistant-Energie-Dashboard
+übernommen.
 
 ## Speicherung und Datenschutz
 
-Smart Home Pro speichert persönliche Darstellungs- und Auswahloptionen
-im Home-Assistant-Benutzerspeicher und hält zusätzlich eine lokale
-Kopie im `localStorage` des Browsers. Dadurch werden Einstellungen
-zwischen Geräten und Browsern synchronisiert, wenn dort derselbe
-Home-Assistant-Benutzer angemeldet ist. Es wird dafür kein externer
-Dienst verwendet.
+Smart Home Pro speichert die Einstellungen im
+Home-Assistant-Benutzerspeicher und zusätzlich im `localStorage` des
+Browsers. So stehen sie auf allen Geräten mit demselben
+Home-Assistant-Benutzer zur Verfügung. Es wird dafür kein externer Dienst
+verwendet.
 
 Dazu gehören beispielsweise:
 
--   Raum- und Widget-Reihenfolgen
+-   Reihenfolge der Raumkacheln
 -   ausgeblendete Räume, Geräte und Entitäten
--   Energiequellen und Vorzeichenoptionen
+-   Energiequellen, Vorzeichenoptionen und Sensorauswahlen
+-   Zeiträume der Energieanzeigen
 -   ausgewählte Fahrzeuge
 -   eigene Raum- und Sensortitel
 -   Darstellungsoptionen
 
-Beim ersten Start wird die vorhandene lokale Kopie in den
-Home-Assistant-Benutzerspeicher übernommen, falls dort noch keine
-Einstellungen liegen. Existiert bereits eine synchronisierte Kopie,
-wird diese lokal angewendet. Änderungen werden anschließend auch an
-andere aktive Sitzungen desselben Benutzers verteilt.
+Beim ersten Start wird die lokale Kopie in den Benutzerspeicher
+übernommen, falls dort noch nichts liegt; andernfalls wird die
+synchronisierte Kopie lokal angewendet. Ein geänderter
+Internetgeschwindigkeitssensor wird auf anderen Geräten erst nach einem
+Neuladen wirksam.
 
-Die lokale Kopie ist an Browser und Home-Assistant-Adresse gebunden.
-Wenn die Benutzersynchronisierung in der installierten Home-Assistant-
-Version nicht verfügbar ist oder fehlschlägt, bleiben die Einstellungen
-lokal nutzbar; sofern `system_log.write` verfügbar ist, wird eine
-Warnung im Home-Assistant-Protokoll vermerkt. Wird der Browser-Speicher
-gelöscht, können Einstellungen aus dem
-Benutzerspeicher erneut geladen werden, sofern die Synchronisierung
-verfügbar ist. Die lokale Sicherung ersetzt kein Home-Assistant-Backup.
-
-Beim Aktualisieren der JavaScript-Datei bleiben gespeicherte
-Einstellungen normalerweise erhalten.
+Ist die Benutzersynchronisierung nicht verfügbar, bleiben die
+Einstellungen lokal nutzbar. Die lokale Kopie ersetzt kein
+Home-Assistant-Backup. Beim Aktualisieren der JavaScript-Datei bleiben
+die Einstellungen normalerweise erhalten.
 
 ## Fehlerbehebung und Protokolle
 
-  -----------------------------------------------------------------------
-  Problem                             Mögliche Ursache und Prüfung
-  ----------------------------------- -----------------------------------
-  Karte wird nicht geladen            Ressourcen-URL, Ressourcentyp
-                                      **JavaScript-Modul**, Dateiname und
-                                      Browser-Cache prüfen.
+| Problem | Mögliche Ursache und Prüfung |
+| --- | --- |
+| Karte wird nicht geladen | Ressourcen-URL, Ressourcentyp **JavaScript-Modul**, Dateiname und Browser-Cache prüfen. |
+| Bilder fehlen | Liegt `smart-home-pro-assets` neben der JavaScript-Datei? |
+| Räume oder Geräte fehlen | Bereichszuordnung prüfen, dann **Aktualisieren** wählen. |
+| Kamera zeigt kein Bild | `entity_picture` vorhanden? Adresse auf derselben Origin unter `/api/` oder `/local/`? |
+| Energiequelle wird nicht angeboten | Sensor verfügbar, nicht ausgeblendet und mit Geräteklasse Leistung oder Einheit W/kW? |
+| Energierichtung vertauscht | **Vorzeichen umkehren** aktivieren. |
+| **Keine Statistik** oder **Statistik nicht verfügbar** | Zeichnet Home Assistant für den Sensor Langzeitstatistiken auf? Stimmt die Einheit (W/kW bzw. Wh/kWh/MWh)? |
+| Verbrauch scheint doppelt | Gesamtzähler in den Diagramm-Auswahlen abwählen. |
+| Fahrzeugwerte fehlen | Richtiges Gerät gewählt? Passen ID oder Name zu den Begriffen oben? |
+| Einstellungen werden nicht synchronisiert | In beiden Sitzungen derselbe Benutzer? Hinweise stehen im Systemprotokoll. |
 
-  Räume oder Geräte fehlen            Bereichszuordnung in Home Assistant
-                                      prüfen und anschließend
-                                      **Aktualisieren** bzw. **Register
-                                      neu laden** wählen.
-
-  Raum-Popup enthält keine Geräte     Prüfen, ob die Entitäten einem
-                                      Bereich oder einem Gerät in diesem
-                                      Bereich zugeordnet sind und in Home
-                                      Assistant verfügbar sind.
-
-  Kamera zeigt kein Bild              Prüfen, ob `entity_picture`
-                                      vorhanden ist. Die Bildadresse muss
-                                      von derselben Home-Assistant-Origin
-                                      stammen und mit `/api/` oder
-                                      `/local/` beginnen.
-
-  Energiequelle wird nicht angeboten  Prüfen, ob der Sensor verfügbar und
-                                      als Leistungssensor erkannt ist.
-                                      Für Leistungsrollen werden
-                                      insbesondere Geräteklasse bzw.
-                                      Einheit wie W/kW berücksichtigt.
-
-  Batterie-Ladestand fehlt            Einen verfügbaren Batterie- oder
-                                      Prozent-Sensor auswählen.
-
-  Energieflussrichtung ist vertauscht Beim entsprechenden Sensor unter
-                                      **Einstellungen → Energie**
-                                      **Vorzeichen umkehren** aktivieren.
-
-  Historische Zusammenfassung ist     Prüfen, ob Home Assistant für den
-  leer                                Sensor Langzeitstatistiken
-                                      aufzeichnet und ob die
-                                      Statistikdaten verfügbar sind.
-
-  Fahrzeugwerte fehlen                Prüfen, ob das richtige Gerät
-                                      ausgewählt ist und die zugehörigen
-                                      Entitäten in Home Assistant Werte
-                                      liefern.
-
-  Einstellungen werden nicht          Prüfen, ob in beiden Sitzungen
-  synchronisiert                      derselbe Home-Assistant-Benutzer
-                                      angemeldet ist. Bei nicht
-                                      verfügbarer Benutzersynchronisierung
-                                      bleibt die lokale Kopie aktiv;
-                                      Hinweise stehen im Systemprotokoll.
-  -----------------------------------------------------------------------
+Fehlen Zustände (`unknown`/`unavailable`), liest die Karte die Register
+alle 60 Sekunden erneut ein.
 
 ### Home-Assistant-Protokoll
 
-Smart Home Pro schreibt wichtige Startinformationen und Fehler in das
-Home-Assistant-Systemprotokoll. Öffne in Home Assistant **Einstellungen
-→ System → Protokolle** und suche nach `smart_home_pro` oder
-`Smart Home Pro`.
-
-Wiederholte identische Meldungen werden begrenzt, damit das Protokoll
-nicht durch ständig wiederholte Einträge überfüllt wird. Wenn der
-Home-Assistant-Dienst `system_log.write` nicht verfügbar ist oder der
-Aufruf fehlschlägt, kann die Karte diese Meldung nicht in das
-Systemprotokoll schreiben.
+Smart Home Pro schreibt Startinformationen, Warnungen und Fehler in das
+Systemprotokoll. Öffne **Einstellungen → System → Protokolle** und suche
+nach `smart_home_pro` oder `Smart Home Pro`. Identische Meldungen werden
+höchstens alle 5 Minuten wiederholt. Ist `system_log.write` nicht
+verfügbar, entfällt der Eintrag.
 
 ## Versions- und Funktionshinweise
 
-### Version 3.0.x
+### Version 3.x.x
 
-- Das Widget **Leistungssensoren** zeigt nun auch die Werte des Vortags, 
-  des Vormonats oder des Vorjahres an.
-- Das Widget **Leistungssensoren** besitzt eine eigene Zeitraum-Auswahl
-  (**Tag**, **Monat** oder **Jahr**). Sie steuert den in kWh angezeigten
-  Verbrauch jeder Leistungssensor-Kachel unabhängig von der Zusammenfassung.
-- Die Verbrauchswerte werden anhand der von Home Assistant bereitgestellten
-  Langzeitstatistiken des jeweiligen Leistungssensors berechnet.
-- Während Statistiken geladen werden, erscheint ein Ladehinweis; wenn keine
-  geeigneten Daten vorhanden sind, wird dies entsprechend angezeigt.
-- Die Energie-Zusammenfassung bietet ebenfalls die Zeiträume **Tag**,
-  **Monat** und **Jahr**. Die Auswahl **Aktuell** wurde entfernt.
-- Die Anzeige der Internetgeschwindigkeit in der Kopfzeile wurde
-  optisch vereinfacht: Rahmen, Hintergrundfläche und Schatten wurden
-  entfernt. Symbol und Messwert bleiben erhalten.
-- Die Darstellung fügt sich dadurch dezenter in die Kopfzeile ein.
-- Hintergrundbilder und Bildauswahl für Raum-, Übersichts- und
-  Energie-Zusammenfassungskacheln wurden entfernt. Die Seitenhintergründe
-  der Übersicht, Energie und Fahrzeuge bleiben erhalten.
-- Die Listen in den Einstellungen verfügen über Suchfelder.
-- Geräte und Entitäten lassen sich beim Ausblenden gezielt durchsuchen.
-- Auch die Listen für Bedienungsfreigaben, zusätzliche Leistungssensoren,
-  Power-Button-Geräte und Raumkacheln können gefiltert werden.
-- Die Suchfilter aktualisieren die angezeigten Einträge während der Eingabe;
-  sie verändern nicht die zugrunde liegenden Auswahl- oder
-  Ausblende-Einstellungen.
-- Allgemeine Überarbeitung und Stabilisierung der bestehenden Funktionen
-  als Grundlage für die folgenden Einstellungs- und Darstellungsupdates.
-- Ein konfigurierbarer Download-Geschwindigkeitssensor wird in der
-  Kopfzeile angezeigt und bei Zustandsänderungen aktualisiert.
-- Raumkacheln blenden Statussymbole für ausgeschaltete Geräte sowie
-  nicht positive Momentanleistung und Tagesverbräuche aus.
-- Die Einstellungsoptionen für eigene Hintergründe der Raumkacheln wurden
+- Status- und Raumkacheln; Raumkacheln per Ziehen und Ablegen sortierbar.
+- Statussymbole für eingeschaltete Lichter und Schalter sowie offene Türen
+  und Fenster.
+- Leistung, Tages-Energie und Temperatur auf den Raumkacheln, jeweils mit
+  Absprung zum Home-Assistant-Detaildialog.
+- Tages-Energie stammt ausschließlich aus den Statistiken der
+  Energiesensoren.
+- Raumseiten mit Kategoriefiltern; Licht und Schalter nebeneinander.
+- Raum-Popups mit Kameravorschau, Geräteliste und Ein-/Ausblenden.
+- Aktualisieren-Button, Power-Button für eine Gerätegruppe und
+  Warnanzeige für offene Türen und Fenster.
+- Internetgeschwindigkeit in schlichter Darstellung ohne Rahmen.
+- Wetter mit 5-Tage-Vorhersage und NINA-Warnungen samt betroffener
+  Regionen; Kalender mit Terminen der nächsten 14 Tage.
+- Vollbildmodus.
+- Energiefluss mit Hintergrundbildern, Illustrationen, animierten
+  Verbindungen, farbigen Rahmen und Akkustandsanzeige.
+- **Aktuelle Leistungsverteilung** als Ringdiagramm mit Umschaltung
+  zwischen Prozent und Watt; Anteile bis 2 % werden als **Weitere
+  Verbraucher** zusammengefasst.
+- Neues Diagramm **Energieverbrauch** nach Geräten für Tag, Monat und
+  Jahr mit eigener Sensorauswahl.
+- **Leistungssensoren** mit eigener Zeitraum-Auswahl für den Verbrauch je
+  Kachel.
+- **Zusammenfassung** für Tag, Monat und Jahr mit Vergleich zu Vortag,
+  Vormonat oder Vorjahr. Die Auswahl **Aktuell** wurde entfernt.
+- Fuhrpark mit Fahrzeugkarten; der Kopfbereich „Deine Fahrzeuge“ wurde
   entfernt.
-- Die Verbindungslinien im Energieflussdiagramm werden passend zu den
-  Kachelpositionen und der verfügbaren Größe dynamisch ausgerichtet.
-- Fahrzeugkarten zeigen kein Hintergrundbild mehr.
-- Die aktuellen Leistungswerte im Energieflussdiagramm sind größer
-  dargestellt und dadurch leichter lesbar. Auf schmalen Displays wird
-  die Schriftgröße angepasst.
-- Die Energieseite zeigt unter dem Energiefluss die **Aktuelle
-  Leistungsverteilung** als abgerundeten 100-Prozent-Balken mit farbigen
-  Sensorsegmenten, Namen und Verbindungslinien. In den Energieeinstellungen
-  lassen sich die berücksichtigten Sensoren auswählen; beim ersten Aufruf
-  sind alle erkannten Leistungssensoren ausgewählt. Das Widget aktualisiert
-  sich einmal pro Minute. Sensoren ohne aktuellen positiven Leistungswert
-  bleiben ausgeblendet.
-- Sensoren mit einem positiven Messwert bis einschließlich 5 W werden als
-  **Niedrigverbraucher** zusammengefasst. Hover-Tooltips zeigen für diese
-  Gruppe alle Namen und Wattwerte sowie für einzelne Segmente den jeweiligen
-  Namen und Wattwert. Die Balkenbeschriftungen zeigen Leistungswerte in Watt;
-  nicht erfasster Verbrauch wird grau dargestellt.
-- Bei offenen, im Übersichts-Widget sichtbaren Türen oder Fenstern erscheint ein rotes Kopfzeilen-Badge; ein Klick zeigt ausschließlich diese offenen Kontakte.
-- Die Eingabe eigener Raum- und Leistungssensor-Titel behält den Fokus während Home-Assistant-Zustandsupdates.
-- Energiefluss-Kacheln verwenden thematische Hintergrundbilder und dekorative SVG-Illustrationen; der Akkustand wird groß mit Füllbalken angezeigt und bei Zustandsupdates live aktualisiert.
-- Der Power-Button in der Kopfzeile schaltet ausgewählte, freigegebene Lichter, Schalter und `input_boolean`-Entitäten gemeinsam ein oder aus und leuchtet bei aktivem Gerät gelb.
-- Das Wetter-Popup zeigt für aktive NINA-Warnungen deren Überschriften und betroffene Regionen an.
-- Raum-Popups zeigen zugeordnete Kameras mit regelmäßig aktualisierten Livebild-Vorschauen; verfügbare Widgets lassen sich pro Raum über „Anordnen“ verschieben. Die Reihenfolge wird lokal gespeichert.
-- Raumkacheln zeigen zugeordnete offene Türen und Fenster gelb hervorgehoben sowie die verfügbare Raumtemperatur; Klimagerätewerte werden vor einem Mittelwert der Temperatursensoren bevorzugt.
-- Titel und Sichtbarkeit der einzelnen Raumkacheln werden gemeinsam im
-  Bereich **Allgemein → Raumkacheln** konfiguriert.
-- Einstellungen werden zusätzlich im Home-Assistant-Benutzerspeicher synchronisiert; die lokale Kopie bleibt als Rückfalloption erhalten.
-- Kalender werden in kleinen parallelen Gruppen geladen. Ein Fehler eines Kalenders blockiert die übrigen Kalender nicht.
-- Auf kleinen Displays reduziert die Karte die Glasunschärfe; bei aktivierter Betriebssystemoption für reduzierte Bewegung werden Animationen und Übergänge minimiert.
-- dynamische Ermittlung von Bereichen, Geräten und Entitäten aus Home Assistant
-- Übersicht mit Status- und Raumkacheln
-- Raum-Popups mit verfügbaren Steuerungen, Kamera-Vorschau und Geräteliste
-- konfigurierbare Energiequellen, zusätzliche Leistungssensoren und Energie-Zusammenfassung
-- auswählbare Fahrzeuggeräte mit automatisch erkannten Fahrzeugwerten
-- Fahrzeugübersicht mit gestaltetem Kopfbereich und thematischem Hintergrundmotiv
-- Wetter-, NINA- und Kalenderinformationen in den Kopfzeilen-Popups, sofern passende Integrationen und Entitäten vorhanden sind
-- lokale Speicherung von Darstellungs-, Reihenfolge- und Auswahloptionen
-- Sicherheitsprüfungen für Kamera-Bildadressen, gespeicherte Einstellungen und unterstützte Service-Aufrufe
-- dunkle Frosted-Black-Glass-Oberfläche mit Farbverlauf
-
+- Aufklappbare Einstellungsblöcke in vier Registern.
+- Titel und Sichtbarkeit der Raumkacheln unter **Allgemein**.
+- Synchronisierung über den Home-Assistant-Benutzerspeicher mit lokaler
+  Rückfallkopie.
+- Eigene Hintergrundbilder für Raum-, Übersichts- und
+  Zusammenfassungskacheln wurden entfernt.
+- Sicherheitsprüfungen für Kameraadressen, gespeicherte Einstellungen und
+  Dienstaufrufe.
+- Weniger Glasunschärfe auf kleinen Displays; reduzierte Bewegung wird
+  berücksichtigt.
+- Internes CSS bereinigt und zusammengefasst, ohne Änderung am Aussehen.
 
 ## Version 2.6.x
 - Energiequellen und Einzelgeräte werden ausschließlich über die lokalen Einstellungen der Karte ausgewählt; Home-Assistant-Energieeinstellungen werden nicht mehr abgerufen.
