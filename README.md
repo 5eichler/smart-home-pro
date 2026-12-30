@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.3**
+**Version 3.1.5**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -308,8 +308,7 @@ werden ohne Minuszeichen angezeigt.
 Ein Ringdiagramm zeigt die aktuelle Leistung der ausgewählten Geräte.
 Gerätenamen und Messwerte stehen rund um den Kreis; Verbindungslinien
 verweisen auf den jeweiligen Kreisanteil. In der Kreismitte steht die
-Summe der erfassten Sensorleistung. Unter **Einstellungen → Energie**
-lässt sich für jedes Gerät ein eigener Anzeigename festlegen.
+Summe der erfassten Sensorleistung.
 
 - **%** bzw. **Wert** wechselt zwischen Anteilen und Watt.
 - Geräte mit einem Anteil bis einschließlich 2 % werden als **Weitere
@@ -323,19 +322,14 @@ lässt sich für jedes Gerät ein eigener Anzeigename festlegen.
 Ein Ringdiagramm zeigt die Verbrauchswerte der ausgewählten Geräte für
 **Tag** (heute), **Monat** (laufender Monat) oder **Jahr** (laufendes Jahr).
 Mehrere Energiesensoren desselben Geräts werden zu einem Gerätewert
-addiert. Der Kreis hat dieselbe Größe wie der Kreis der
-Leistungsverteilung. In der Kreismitte steht die Gesamtsumme in kWh. **%**
-und **Wert** wechseln die Beschriftung; Anteile bis 2 % erscheinen als
-**Weitere Verbraucher**. **Nicht einzeln erfasst** zeigt die Differenz
-zwischen der Summe aller verfügbaren, nicht ausgeblendeten
-Geräte-Energiesensoren und den einzeln ausgewählten Gerätewerten. Unter
-**Einstellungen → Energie** kann für jedes Gerät ein eigener Anzeigename
-für dieses Diagramm festgelegt werden. Zeitraum und Darstellung werden gespeichert.
+addiert. In der Kreismitte steht die Gesamtsumme in kWh. **%** und
+**Wert** wechseln die Beschriftung; Anteile bis 2 % erscheinen als
+**Weitere Verbraucher**. Zeitraum und Darstellung werden gespeichert.
 
-### Zusammenfassung
+### Weitere Informationen
 
-Kacheln für **Solarerzeugung**, **Hausverbrauch**, **Netzbezug**,
-**Autarkie** und **Wallbox**, wählbar für **Tag**, **Monat** oder
+Kacheln für **Solarerzeugung**, **Netzbezug**, **Autarkie** und
+**Wallbox**, wählbar für **Tag**, **Monat** oder
 **Jahr**. Grundlage sind die Statistiken der zugeordneten
 Leistungssensoren. Die Autarkie ergibt sich aus Solarerzeugung geteilt
 durch die Summe aus Solarerzeugung und Netzbezug.
@@ -418,7 +412,10 @@ Rechteverwaltung von Home Assistant.
 | Block | Zweck |
 | --- | --- |
 | **Leistungsquellen** | Sensoren für **Solar**, **Netz**, **Hausverbrauch**, **Batterie-Leistung**, **Wallbox** und **Batterie-Ladestand** zuordnen, bei Bedarf mit **Vorzeichen umkehren** |
-| **Geräte für Leistungsverteilung und Energieverteilung** | Eine gemeinsame Geräteliste für beide Diagramme. Jedes Gerät erscheint einmal, auch wenn es mehrere Leistungs- oder Energiesensoren besitzt. Darunter können getrennte Anzeigenamen für Leistungsverteilung und Energieverteilung eingegeben werden; leere Felder verwenden den Home-Assistant-Gerätenamen. |
+| **Gesamtverbrauch Haus** | Separate Energiesensoren für **Tages-Hausverbrauch**, **Monats-Hausverbrauch**, **Jahres-Hausverbrauch** und **Overall-Hausverbrauch** zuordnen. Diese Werte bilden die Bezugsgröße für „Nicht einzeln erfasst“ im Energiekreis. |
+| **Geräte für Leistungsverteilung und Energieverteilung** | Eine gemeinsame Geräteliste für beide Diagramme. Jedes Gerät erscheint einmal, auch wenn es mehrere Leistungs- oder Energiesensoren besitzt. |
+
+Für die Energieverteilung wird der Haus-Gesamtverbrauch passend zum gewählten Zeitraum verwendet: **Tages-Hausverbrauch** für Tag, **Monats-Hausverbrauch** für Monat und **Jahres-Hausverbrauch** für Jahr. Die Differenz zum Verbrauch der einzeln dargestellten Geräte wird als **Nicht einzeln erfasst** angezeigt. Ist für den jeweiligen Zeitraum kein eigener Sensor ausgewählt, verwendet die Karte den **Overall-Hausverbrauch** als kumulativen Zählerstand; dieser ist dann nur eine Gesamtzähler-Bezugsgröße und kein Zeitraum-Delta. Die Tages-, Monats- und Jahres-Sensoren benötigen passende Langzeitstatistiken in Home Assistant.
 
 Die gemeinsame Geräteliste bietet **Alle auswählen** und **Auswahl leeren**.
 Ein ausgewähltes Gerät wird in der Leistungsverteilung verwendet, wenn es
@@ -487,12 +484,21 @@ verfügbar, entfällt der Eintrag.
 
 ## Versions- und Funktionshinweise
 
-### Version 3.x.x
+### Version 3.1.4
+- Unter **Einstellungen → Energie → Gesamtverbrauch Haus** können eigene Energiesensoren für Tages-, Monats-, Jahres- und Overall-Hausverbrauch ausgewählt werden.
+- Der Anteil **Nicht einzeln erfasst** im Energiekreis wird aus dem passenden Haus-Gesamtverbrauch abzüglich der Summe der ausgewählten Einzelgeräte berechnet.
+- Für Tag, Monat und Jahr werden die Langzeitstatistiken des jeweils zugeordneten Hausverbrauchssensors verwendet. Der Overall-Sensor dient als kumulativer Zählerstand, wenn kein Zeitraum-Sensor zugeordnet ist; auch bei ihm wird für den gewählten Zeitraum die passende Statistik-Differenz berechnet.
+- Die Zuordnungen werden gemeinsam mit den übrigen Energieeinstellungen persistent gespeichert.
 
-- Der Ring der Energieverteilung wurde auf dieselbe Größe wie der Ring der Leistungsverteilung gebracht.
-- Gerätenamen und Werte an beiden Ringen sind größer dargestellt.
-- Die Energieverteilung ergänzt **Nicht einzeln erfasst** als Differenz zwischen allen verfügbaren, nicht ausgeblendeten Geräte-Energiesensoren und den ausgewählten Einzelgeräten.
-- Für jedes Gerät können unter **Einstellungen → Energie** getrennte Anzeigenamen für Leistungsverteilung und Energieverteilung hinterlegt werden. Die Namen werden persistent gespeichert und in den jeweiligen Diagrammen verwendet.
+### Version 3.1.5
+- Hintergrund und Badge-Fläche der Internetgeschwindigkeitsanzeige in der Kopfzeile entfernt.
+- Titeltext aus der Kopfzeile entfernt; das Logo und die übrigen Kopfzeilenelemente bleiben erhalten.
+- Die Kopfzeilen-Buttons **Geräte neu laden**, **Geräte ein/ausschalten** und **Offene Fenster und Türen** haben einheitliche Abmessungen.
+- Die Kachel **Hausverbrauch** aus dem Bereich **Weitere Informationen** entfernt.
+- Abschnitt **Zusammenfassung** in **Weitere Informationen** umbenannt.
+
+## Version 3.x.x
+
 - Widgets **Aktuelle Leistungsverteilung** und **Energieverbrauch** in **Leistungsverteilung** und **Energieverteilung** umbenannt.
 - Leistungsverteilung zeigt Gerätenamen und Messwerte rund um den Kreis; Verbindungslinien verweisen auf den jeweiligen Kreisanteil.
 - Beide Verteilungsdiagramme verwenden eine gemeinsame, gerätebasierte Auswahl unter **Einstellungen → Energie**.
@@ -524,7 +530,7 @@ verfügbar, entfällt der Eintrag.
 - Gemeinsame gerätebasierte Auswahl für beide Verteilungsdiagramme; jedes
   Gerät wird nur einmal angeboten und je Diagramm nur mit passendem
   Sensor verwendet.
-- **Zusammenfassung** für Tag, Monat und Jahr mit Vergleich zu Vortag,
+- **Weitere Informationen** für Tag, Monat und Jahr mit Vergleich zu Vortag,
   Vormonat oder Vorjahr. Die Auswahl **Aktuell** wurde entfernt.
 - Fuhrpark mit Fahrzeugkarten; der Kopfbereich „Deine Fahrzeuge“ wurde
   entfernt.
@@ -533,7 +539,7 @@ verfügbar, entfällt der Eintrag.
 - Synchronisierung über den Home-Assistant-Benutzerspeicher mit lokaler
   Rückfallkopie.
 - Eigene Hintergrundbilder für Raum-, Übersichts- und
-  Zusammenfassungskacheln wurden entfernt.
+  Kacheln im Bereich „Weitere Informationen“ wurden entfernt.
 - Sicherheitsprüfungen für Kameraadressen, gespeicherte Einstellungen und
   Dienstaufrufe.
 - Weniger Glasunschärfe auf kleinen Displays; reduzierte Bewegung wird
@@ -584,7 +590,7 @@ verfügbar, entfällt der Eintrag.
 - Einzelne Raumkacheln lassen sich unter „Allgemein“ in den Einstellungen ausblenden; die Auswahl bleibt lokal gespeichert und die Räume bleiben in der Seitenleiste erreichbar.
 - Die Licht-, Schalter- und Heizungsicons auf Raumkacheln werden ohne Zahlen-Badges angezeigt.
 - Das Fahrzeug-Standortwidget wurde entfernt.
-- Leistungssensor-, Übersichts-, Raum-, Fahrzeug- und Raumseiten-Kacheln verwenden dieselbe dezente Rahmenfarbe wie die Zusammenfassungskacheln der Energieseite.
+- Leistungssensor-, Übersichts-, Raum-, Fahrzeug- und Raumseiten-Kacheln verwenden dieselbe dezente Rahmenfarbe wie die Kacheln im Bereich „Weitere Informationen“ der Energieseite.
 - Auf der Übersichtsseite sind die vier Statuskacheln und alle Raumkacheln in den Bereichen „Übersicht“ und „Räume“ gebündelt.
 - Gruppierende Haupt-Widgets zeigen keine eigene Fläche mehr; Überschriften und Inhalte bleiben im kompakten Flat-Layout erhalten.
 - Eigene Dialoge verwenden einheitlich die Breite des Raumkachel-Popups (maximal 900 px).
