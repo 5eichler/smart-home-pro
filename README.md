@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.5**
+**Version 3.1.6**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -322,9 +322,19 @@ Summe der erfassten Sensorleistung.
 Ein Ringdiagramm zeigt die Verbrauchswerte der ausgewählten Geräte für
 **Tag** (heute), **Monat** (laufender Monat) oder **Jahr** (laufendes Jahr).
 Mehrere Energiesensoren desselben Geräts werden zu einem Gerätewert
-addiert. In der Kreismitte steht die Gesamtsumme in kWh. **%** und
-**Wert** wechseln die Beschriftung; Anteile bis 2 % erscheinen als
-**Weitere Verbraucher**. Zeitraum und Darstellung werden gespeichert.
+addiert. Als Gesamtwert und Bezugsgröße dient der unter **Einstellungen →
+Energie → Gesamtverbrauch Haus** für den Zeitraum ausgewählte Sensor
+(ersatzweise der Overall-Zähler). In der Kreismitte steht dieser
+Haus-Gesamtverbrauch in kWh.
+
+Einzelne Geräte werden nur dann separat am Kreis beschriftet, wenn ihr
+Verbrauch **mehr als 1 %** des Haus-Gesamtverbrauchs beträgt. Die Werte
+aller übrigen ausgewählten und sichtbaren Geräte werden gemeinsam als
+**Weitere Verbraucher** dargestellt. Dieser Sammelanteil wird auf den
+Haus-Gesamtverbrauch ergänzt, sodass auch nicht durch die ausgewählten
+Einzelgeräte abgedeckter Verbrauch darin enthalten ist. **%** und
+**Wert** wechseln die Beschriftung; Zeitraum und Darstellung werden
+gespeichert.
 
 ### Weitere Informationen
 
@@ -490,7 +500,12 @@ verfügbar, entfällt der Eintrag.
 - Für Tag, Monat und Jahr werden die Langzeitstatistiken des jeweils zugeordneten Hausverbrauchssensors verwendet. Der Overall-Sensor dient als kumulativer Zählerstand, wenn kein Zeitraum-Sensor zugeordnet ist; auch bei ihm wird für den gewählten Zeitraum die passende Statistik-Differenz berechnet.
 - Die Zuordnungen werden gemeinsam mit den übrigen Energieeinstellungen persistent gespeichert.
 
-### Version 3.1.5
+### Version 3.1.6
+- Energieverteilung verwendet den eingestellten Tages-, Monats- oder Jahres-Hausverbrauch als Gesamtwert und Bezugsgröße; falls kein Zeitraum-Sensor gesetzt ist, wird der Overall-Zähler verwendet.
+- In der Energieverteilung werden Geräte nur einzeln beschriftet, wenn ihr Verbrauch mehr als 1 % des Haus-Gesamtverbrauchs beträgt.
+- Die übrigen ausgewählten Geräte werden als **Weitere Verbraucher** zusammengefasst. Der Sammelanteil enthält außerdem die Differenz zum eingestellten Haus-Gesamtverbrauch, damit der Ring den Gesamtverbrauch abbildet.
+
+## Version 3.1.5
 - Hintergrund und Badge-Fläche der Internetgeschwindigkeitsanzeige in der Kopfzeile entfernt.
 - Titeltext aus der Kopfzeile entfernt; das Logo und die übrigen Kopfzeilenelemente bleiben erhalten.
 - Die Kopfzeilen-Buttons **Geräte neu laden**, **Geräte ein/ausschalten** und **Offene Fenster und Türen** haben einheitliche Abmessungen.
