@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.7";
+const CARD_VERSION = "3.1.10";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2398,7 +2398,7 @@ class SmartHomeProCard extends HTMLElement {
     }
     if (!segments.length) segments.push({ value: null, share: 100, color: "#3e4a59", label: "Keine aktiven Sensoren", valueText: "– W" });
     const mode = this._powerDistributionMode || "percent";
-    const centerX = 280, centerY = 190, radius = 70;
+    const centerX = 190, centerY = 190, radius = 70;
     const circumference = 2 * Math.PI * radius;
     let offset = 0;
     const rings = segments.map(item => {
@@ -2407,25 +2407,14 @@ class SmartHomeProCard extends HTMLElement {
       offset += length;
       return ring;
     }).join("");
-    let cumulative = 0;
-    const callouts = segments.map((item, index) => {
-      const share = item.share / 100;
-      const angle = -Math.PI / 2 + (cumulative + share / 2) * Math.PI * 2;
-      cumulative += share;
-      const sx = centerX + Math.cos(angle) * (radius + 11);
-      const sy = centerY + Math.sin(angle) * (radius + 11);
-      const labelAngle = -Math.PI / 2 + (index / Math.max(1, segments.length)) * Math.PI * 2;
-      const sideX = centerX + Math.cos(labelAngle) * 235;
-      const sideY = centerY + Math.sin(labelAngle) * 145;
-      const anchor = Math.cos(labelAngle) >= 0 ? "start" : "end";
-      const tx = sideX + (anchor === "start" ? 8 : -8);
+    const legend = segments.map((item, index) => {
       const shown = mode === "percent" ? `${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : item.valueText;
-      const shortLabel = item.label.length > 22 ? `${item.label.slice(0, 21)}…` : item.label;
-      return `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${(centerX + Math.cos(angle) * 91).toFixed(1)} ${(centerY + Math.sin(angle) * 91).toFixed(1)} L ${sideX.toFixed(1)} ${sideY.toFixed(1)}" fill="none" stroke="${item.color}" stroke-width="1.5" stroke-linecap="round"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.5" fill="${item.color}"/><text x="${tx.toFixed(1)}" y="${(sideY - 3).toFixed(1)}" text-anchor="${anchor}" class="power-distribution-callout-name" fill="#f1f7ff"><title>${this._esc(item.label)}</title>${this._esc(shortLabel)}</text><text x="${tx.toFixed(1)}" y="${(sideY + 13).toFixed(1)}" text-anchor="${anchor}" class="power-distribution-callout-value" fill="${item.color}">${this._esc(shown)}</text>`;
+      const tooltip = item.tooltip || `${item.label}: ${shown}`;
+      return `<div class="distribution-legend-row" title="${this._esc(tooltip)}"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown)}</strong></div>`;
     }).join("");
     const houseText = Number.isFinite(houseWatts) ? wattsText(houseWatts) : "nicht verfügbar";
     const status = !activeDevices.length ? "Keine aktiven Leistungssensoren bei den ausgewählten Geräten gefunden." : "";
-    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Leistungsverteilung</h2><p>Hausverbrauch: ${houseText}</p></div><div class="energy-breakdown-mode" role="group" aria-label="Darstellung der Leistungsverteilung"><button type="button" data-power-distribution-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-power-distribution-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></header>${status ? `<p class="energy-distribution-note">${status}</p>` : `<div class="power-distribution-orbit"><svg viewBox="0 0 560 380" role="img" aria-label="Leistungsverteilung nach ausgewählten Geräten">${rings}${callouts}</svg><div class="power-distribution-total"><strong>${wattsText(totalWatts)}</strong><small>Sensorleistung</small></div></div>`}</section>`;
+    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Leistungsverteilung</h2><p>Hausverbrauch: ${houseText}</p></div><div class="energy-breakdown-mode" role="group" aria-label="Darstellung der Leistungsverteilung"><button type="button" data-power-distribution-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-power-distribution-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></header>${status ? `<p class="energy-distribution-note">${status}</p>` : `<div class="distribution-content"><div class="power-distribution-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Leistungsverteilung">${rings}</svg><div class="power-distribution-total"><strong>${Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W"}</strong><small>Hausverbrauch</small></div></div><div class="distribution-legend">${legend}</div></div>`}</section>`;
   }
 
   _updatePowerDistributionWidget() {
@@ -2538,33 +2527,41 @@ class SmartHomeProCard extends HTMLElement {
     const selectedHouseId = housePower?.id || "";
     const houseTotal = selectedHouseId ? readKwh(selectedHouseId) : 0;
 
-    const grouped = new Map();
-    for (const entity of entities || []) {
-      if (!entity.device_id || this._isHidden(entity)) continue;
-      if (!grouped.has(entity.device_id)) {
-        grouped.set(entity.device_id, {
-          id: entity.device_id,
-          label: this._settings.energyDistributionNames?.[entity.device_id] || this._entityDeviceName(entity),
-          kwh: 0
-        });
-      }
-      grouped.get(entity.device_id).kwh += readKwh(entity);
-    }
-
-    const selectedRows = [...grouped.values()].filter(item => item.kwh > 0);
-    // Explicitly label only devices that account for more than 1% of the
-    // configured house total. Everything else is combined into one segment.
+    // Apply the 1% threshold to each selected, visible energy sensor
+    // independently (not to a device-level sum).
+    const selectedRows = (entities || [])
+      .filter(entity => entity?.device_id && !this._isHidden(entity))
+      .map(entity => ({
+        id: entity.entity_id,
+        label: entity.stateObj?.attributes?.friendly_name || entity.name || entity.entity_id,
+        kwh: readKwh(entity)
+      }))
+      .filter(item => item.kwh > 0);
     const individuallyVisible = selectedRows.filter(item =>
       houseTotal > 0 && (item.kwh / houseTotal) * 100 > 1
     );
-    const individuallyVisibleTotal = individuallyVisible.reduce((sum, item) => sum + item.kwh, 0);
-    const otherConsumers = Math.max(0, houseTotal - individuallyVisibleTotal);
+    const smallConsumers = selectedRows.filter(item =>
+      houseTotal > 0 && (item.kwh / houseTotal) * 100 <= 1
+    );
+    const selectedSensorTotal = selectedRows.reduce((sum, item) => sum + item.kwh, 0);
+    const smallConsumersTotal = smallConsumers.reduce((sum, item) => sum + item.kwh, 0);
+    const notIndividuallyMeasured = Math.max(0, houseTotal - selectedSensorTotal);
+
     const rows = individuallyVisible.slice();
-    if (otherConsumers > 0.0001) {
+    if (smallConsumersTotal > 0.0001) {
       rows.push({
         id: "__other_consumers__",
         label: "Weitere Verbraucher",
-        kwh: otherConsumers
+        kwh: smallConsumersTotal,
+        tooltip: smallConsumers.map(item => `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`).join("\n")
+      });
+    }
+    if (notIndividuallyMeasured > 0.0001) {
+      rows.push({
+        id: "__not_individually_measured__",
+        label: "Nicht einzeln erfasst",
+        kwh: notIndividuallyMeasured,
+        tooltip: `Hausverbrauch (${houseTotal.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh) minus ausgewählte sichtbare Energiesensoren (${selectedSensorTotal.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh).`
       });
     }
 
@@ -2574,35 +2571,25 @@ class SmartHomeProCard extends HTMLElement {
     const palette = ["#45c8e8", "#8bd17c", "#f4bd55", "#aa91ed", "#ef8e9b", "#5c9de8", "#70c7ae", "#c2a46d", "#a4b5c8", "#d88b45", "#77a8d8", "#b3cf65"];
     const circumference = 2 * Math.PI * 70;
     let offset = 0;
-    const centerX = 280, centerY = 190, radius = 70;
+    const centerX = 190, centerY = 190, radius = 70;
     const rings = rows.map((item, index) => {
       const share = total > 0 ? item.kwh / total : 0;
       const length = circumference * share;
-      const color = palette[index % palette.length];
-      const ring = `<circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="${color}" stroke-width="19" stroke-dasharray="${length.toFixed(3)} ${(circumference - length).toFixed(3)}" stroke-dashoffset="${(-offset).toFixed(3)}" transform="rotate(-90 ${centerX} ${centerY})"/>`;
+      const color = item.id === "__not_individually_measured__" ? "#596575" : palette[index % palette.length];
+      const title = item.tooltip || `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
+      const ring = `<circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="${color}" stroke-width="19" stroke-dasharray="${length.toFixed(3)} ${(circumference - length).toFixed(3)}" stroke-dashoffset="${(-offset).toFixed(3)}" transform="rotate(-90 ${centerX} ${centerY})"><title>${this._esc(title)}</title></circle>`;
       offset += length;
       return ring;
     }).join("");
-    const callouts = rows.map((item, index) => {
+    const legend = rows.map((item, index) => {
       const share = total > 0 ? item.kwh / total : 0;
-      const startAngle = -Math.PI / 2 + (rows.slice(0, index).reduce((sum, row) => sum + row.kwh, 0) / (total || 1)) * Math.PI * 2;
-      const endAngle = startAngle + share * Math.PI * 2;
-      const angle = (startAngle + endAngle) / 2;
-      const sx = centerX + Math.cos(angle) * (radius + 11);
-      const sy = centerY + Math.sin(angle) * (radius + 11);
-      const slotAngle = -Math.PI / 2 + (index / Math.max(1, rows.length)) * Math.PI * 2;
-      const sideX = centerX + Math.cos(slotAngle) * 205;
-      const sideY = centerY + Math.sin(slotAngle) * 145;
-      const anchor = Math.cos(slotAngle) >= 0 ? "start" : "end";
-      const tx = sideX + (anchor === "start" ? 8 : -8);
-      const color = palette[index % palette.length];
+      const color = item.id === "__not_individually_measured__" ? "#596575" : palette[index % palette.length];
       const shown = mode === "percent" ? `${(share * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : `${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
-      const labelLimit = 23;
-      const shortLabel = item.label.length > labelLimit ? `${item.label.slice(0, labelLimit - 1)}…` : item.label;
-      return `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${(centerX + Math.cos(angle) * 91).toFixed(1)} ${(centerY + Math.sin(angle) * 91).toFixed(1)} L ${sideX.toFixed(1)} ${sideY.toFixed(1)}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.5" fill="${color}"/><circle cx="${sideX.toFixed(1)}" cy="${sideY.toFixed(1)}" r="2.5" fill="${color}"/><text x="${tx.toFixed(1)}" y="${(sideY - 3).toFixed(1)}" text-anchor="${anchor}" class="energy-breakdown-callout-name" fill="#f1f1f2"><title>${this._esc(item.label)}</title>${this._esc(shortLabel)}</text><text x="${tx.toFixed(1)}" y="${(sideY + 13).toFixed(1)}" text-anchor="${anchor}" class="energy-breakdown-callout-value" fill="${color}">${shown}</text>`;
+      const tooltip = item.tooltip || `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
+      return `<div class="distribution-legend-row" title="${this._esc(tooltip)}"><i style="--segment-color:${color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown)}</strong></div>`;
     }).join("");
     const status = !entities?.length ? "Keine Energieverbrauchssensoren ausgewählt." : !selectedHouseId ? "Bitte unter Einstellungen → Energie eine Leistungsquelle „Hausverbrauch“ auswählen." : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !rows.length ? `Für ${periodLabel} liegen keine Verbrauchswerte vor.` : "";
-    return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : `<div class="energy-breakdown-orbit"><svg viewBox="0 0 560 380" role="img" aria-label="Energieverteilung nach ausgewählten Geräten für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}${callouts}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div>`}</section>`;
+    return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : `<div class="distribution-content"><div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div><div class="distribution-legend">${legend}</div></div>`}</section>`;
   }
 
   _energyView() {
@@ -3825,10 +3812,15 @@ class SmartHomeProCard extends HTMLElement {
       .energy-comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
       .energy-comparison-grid>.energy-distribution-panel,.energy-comparison-grid>.energy-breakdown-panel{min-width:0;margin:0;height:100%;box-sizing:border-box}
       @media(max-width:760px){.energy-comparison-grid{grid-template-columns:1fr}}
-      .power-distribution-orbit{position:relative;width:100%;max-width:560px;aspect-ratio:560/380;margin:0 auto}
+      .distribution-content{display:grid;grid-template-columns:minmax(150px,0.9fr) minmax(0,1.1fr);align-items:center;gap:14px;min-width:0;margin-top:8px}
+      .distribution-legend{display:grid;align-content:center;gap:9px;min-width:0;max-height:300px;overflow:auto;padding:4px 3px 4px 0}
+      .distribution-legend-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;color:#dce8f4;font-size:12px;line-height:1.35}
+      .distribution-legend-row i{width:9px;height:9px;border-radius:50%;background:var(--segment-color)}
+      .distribution-legend-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .distribution-legend-row strong{color:#f1f7ff;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .power-distribution-orbit{position:relative;width:100%;max-width:380px;aspect-ratio:1;margin:0 auto}
+
       .power-distribution-orbit svg{display:block;width:100%;height:100%;overflow:visible}
-      .power-distribution-callout-name{font-size:10px;font-weight:600}
-      .power-distribution-callout-value{font-size:10px;font-weight:700}
       .power-distribution-total{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
       .power-distribution-total strong{font-size:clamp(15px,2vw,20px);color:#f1f7ff;font-variant-numeric:tabular-nums}
       .power-distribution-total small{font-size:10px;color:#aab8ca}
@@ -3841,7 +3833,9 @@ class SmartHomeProCard extends HTMLElement {
         .energy-comparison-grid{grid-template-columns:1fr}
       }
       @media(max-width:560px){
-        .power-distribution-orbit{max-width:100%;}
+        .distribution-content{grid-template-columns:minmax(0,1fr);gap:10px}
+        .power-distribution-orbit,.energy-breakdown-orbit{max-width:300px}
+        .distribution-legend{max-height:220px}
       }
       .energy-breakdown-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
       .energy-breakdown-head h2{margin:0;font-size:16px;color:#f1f7ff}
@@ -4460,18 +4454,12 @@ class SmartHomeProCard extends HTMLElement {
         .app .main[data-room-view] .room-light-switch-row,.app .room-modal[data-room-area]{grid-template-columns:1fr!important}
         .app .room-modal[data-room-area]>.room-popup-widget{grid-column:1/-1!important}
       }
-      .energy-breakdown-orbit{position:relative;width:min(100%,560px);margin:8px auto 0}
-      .energy-breakdown-orbit svg{display:block;width:100%;height:auto;overflow:visible}
-      .power-distribution-callout-name{font-size:13px;font-weight:700;paint-order:stroke;stroke:rgba(8,15,25,.75);stroke-width:2px;stroke-linejoin:round}
-      .power-distribution-callout-value{font-size:12px;font-weight:750}
-      .energy-breakdown-callout-name{font-size:13px;font-weight:700;paint-order:stroke;stroke:rgba(8,15,25,.75);stroke-width:2px;stroke-linejoin:round}
-      .energy-breakdown-callout-value{font-size:12px;font-weight:750}
+      .energy-breakdown-orbit{position:relative;width:100%;max-width:380px;aspect-ratio:1;margin:0 auto}
+      .energy-breakdown-orbit svg{display:block;width:100%;height:100%;overflow:visible}
       .energy-breakdown-panel .energy-breakdown-total{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;text-align:center}
       .energy-breakdown-panel .energy-breakdown-total strong{font-size:20px;line-height:1.15;color:#f1f7ff;font-variant-numeric:tabular-nums}
       .energy-breakdown-panel .energy-breakdown-total small{font-size:10px;color:#b8cbe0}
       @media(max-width:520px){
-        .power-distribution-callout-name,.energy-breakdown-callout-name{font-size:11px}
-        .power-distribution-callout-value,.energy-breakdown-callout-value{font-size:10px}
       }
 
       /* Energiekacheln erhalten exakt Rahmen und Hintergrund der Raum-Kacheln. */

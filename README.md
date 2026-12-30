@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.7**
+**Version 3.1.10**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -267,6 +267,8 @@ Auf schmalen Displays stehen Licht und Schalter untereinander.
 
 ## Energie
 
+**Leistungsverteilung:** Der Wert in der Mitte des Rings stammt aus dem aktuell in den Einstellungen unter **Leistungsquellen → Hausverbrauch** ausgewählten Leistungssensor (W/kW).
+
 Die Energieseite zeigt von oben nach unten: **Energiefluss**, die beiden
 nebeneinander angeordneten Diagramme **Leistungsverteilung** und
 **Energieverteilung** sowie die **Zusammenfassung**.
@@ -309,10 +311,11 @@ werden ohne Minuszeichen angezeigt.
 
 ### Leistungsverteilung
 
-Ein Ringdiagramm zeigt die aktuelle Leistung der ausgewählten Geräte.
-Gerätenamen und Messwerte stehen rund um den Kreis; Verbindungslinien
-verweisen auf den jeweiligen Kreisanteil. In der Kreismitte steht die
-Summe der erfassten Sensorleistung.
+Ein Ringdiagramm zeigt links die aktuelle Leistung der ausgewählten Geräte.
+Rechts daneben steht eine scrollbare Liste mit den Gerätebezeichnungen und
+den zugehörigen Anteilen bzw. Wattwerten. Die Verbindungslinien und
+Beschriftungen rund um den Kreis wurden entfernt. In der Kreismitte steht
+die Summe der erfassten Sensorleistung.
 
 - **%** bzw. **Wert** wechselt zwischen Anteilen und Watt.
 - Geräte mit einem Anteil bis einschließlich 2 % werden als **Weitere
@@ -323,22 +326,33 @@ Summe der erfassten Sensorleistung.
 
 ### Energieverteilung
 
-Ein Ringdiagramm zeigt die Verbrauchswerte der ausgewählten Geräte für
+Ein Ringdiagramm zeigt links die Verbrauchswerte der ausgewählten Geräte für
 **Tag** (heute), **Monat** (laufender Monat) oder **Jahr** (laufendes Jahr).
+Rechts daneben steht eine scrollbare Liste mit den Gerätebezeichnungen und
+den zugehörigen Anteilen bzw. Verbrauchswerten. Beschriftungen und
+Verbindungslinien rund um den Kreis werden nicht mehr angezeigt.
 Mehrere Energiesensoren desselben Geräts werden zu einem Gerätewert
 addiert. Als Gesamtwert und Bezugsgröße dient der unter **Einstellungen →
 Energie → Gesamtverbrauch Haus** für den Zeitraum ausgewählte Sensor
 (ersatzweise der Overall-Zähler). In der Kreismitte steht dieser
 Haus-Gesamtverbrauch in kWh.
 
-Einzelne Geräte werden nur dann separat am Kreis beschriftet, wenn ihr
-Verbrauch **mehr als 1 %** des Haus-Gesamtverbrauchs beträgt. Die Werte
-aller übrigen ausgewählten und sichtbaren Geräte werden gemeinsam als
-**Weitere Verbraucher** dargestellt. Dieser Sammelanteil wird auf den
-Haus-Gesamtverbrauch ergänzt, sodass auch nicht durch die ausgewählten
-Einzelgeräte abgedeckter Verbrauch darin enthalten ist. **%** und
-**Wert** wechseln die Beschriftung; Zeitraum und Darstellung werden
-gespeichert.
+Einzelne Geräte werden separat am Kreis beschriftet, wenn ihr Verbrauch
+**mehr als 1 %** des Haus-Gesamtverbrauchs beträgt. Es gibt zwei getrennte
+Sammelanteile:
+
+- **Weitere Verbraucher:** Summe aller ausgewählten und sichtbaren Geräte,
+  deren jeweiliger Verbrauch höchstens **1 %** des Haus-Gesamtverbrauchs
+  beträgt. Beim Überfahren des Kreisabschnitts mit der Maus werden die
+  enthaltenen Geräte einschließlich ihrer Verbrauchswerte aufgelistet.
+- **Nicht einzeln erfasst:** Haus-Gesamtverbrauch abzüglich der Summe
+  **aller** ausgewählten und sichtbaren Energiesensoren – also auch der
+  kleinen Verbraucher aus **Weitere Verbraucher**. Der Mouse-over erläutert
+  die Berechnung.
+
+Damit wird der nicht einzeln erfasste Anteil nicht mehr mit den kleinen
+Verbrauchern vermischt. **%** und **Wert** wechseln die Beschriftung;
+Zeitraum und Darstellung werden gespeichert.
 
 ### Weitere Informationen
 
@@ -500,7 +514,13 @@ verfügbar, entfällt der Eintrag.
 
 ### Version 3.x.x
 
+- Die Mitte des Rings **Leistungsverteilung** zeigt den aktuellen Wert des in den Einstellungen ausgewählten Hausverbrauchs-Leistungssensors statt der Summe der ausgewählten Einzelgeräte.
+- Leistungsverteilung und Energieverteilung zeigen die Anteile als Liste rechts neben dem Ringdiagramm.
+- Beschriftungen und Verbindungslinien rund um die Kreise wurden entfernt. Auf schmalen Displays wechselt die Darstellung untereinander.
 - Zwischenversion mit separaten Entitätsauswahlen für Tages-, Monats-, Jahres- und Overall-Hausverbrauch. Diese Einstellungen wurden in Version 3.1.7 entfernt und durch die Leistungsquelle **Hausverbrauch** ersetzt.
+- Der Energiekreis trennt **Weitere Verbraucher** und **Nicht einzeln erfasst**.
+- **Weitere Verbraucher** summiert nur ausgewählte, sichtbare Geräte mit jeweils höchstens 1 % Anteil am Haus-Gesamtverbrauch; der Mouse-over listet alle enthaltenen Geräte und ihre Werte auf.
+- **Nicht einzeln erfasst** ist der Haus-Gesamtverbrauch abzüglich der Summe aller ausgewählten und sichtbaren Energiesensoren.
 - Raumseiten und Raum-Popups besitzen einen eigenen Bereich **Rollladensteuerung** für `cover`-Entitäten, rechts neben dem Heizungsbereich.
 - Rollläden können dort über **Öffnen**, **Stopp** und **Schließen** bedient werden; eine verfügbare Position wird angezeigt.
 - Der separate Einstellungsbereich **Gesamtverbrauch Haus** wurde entfernt.
