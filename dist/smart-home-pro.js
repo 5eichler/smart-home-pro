@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.16";
+const CARD_VERSION = "3.1.18";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2448,13 +2448,22 @@ class SmartHomeProCard extends HTMLElement {
   _ensureEnergyBreakdownStatistics(period, entities) {
     if (!this._hass?.callWS) return null;
     const window = this._energyStatisticsWindow(period);
-    // Use the same cumulative-energy strategy as the room tiles: compare the
-    // last sum statistic before the selected period with the latest sum inside
-    // the period. For today, request the finer 5-minute buckets used by rooms.
+    // Energy counters are queried exactly like the room tiles: sum only,
+    // same period bucket, same baseline look-back and the shared delta helper.
     const bucket = period === "day" ? "5minute" : "day";
-    const queryStart = new Date(window.start);
-    queryStart.setTime(queryStart.getTime() - (period === "day" ? 2 * 60 * 60 * 1000 : 2 * 24 * 60 * 60 * 1000));
-    const ids = [...new Set((entities || []).filter(entity => entity && !this._isHidden(entity) && (this._isEnergyEntity(entity) || entity.entity_id === this._energyConfig?.home)).map(entity => entity.entity_id).filter(Boolean))].sort();
+    const lookbackMs = period === "day" ? 2 * 60 * 60 * 1000 : 2 * 24 * 60 * 60 * 1000;
+    const queryStart = new Date(window.start.getTime() - lookbackMs);
+    const energyIds = [...new Set((entities || [])
+      .filter(entity => entity && !this._isHidden(entity) && this._isEnergyEntity(entity))
+      .map(entity => entity.entity_id).filter(Boolean))].sort();
+    const homePowerId = this._energyConfig?.home || "";
+    const homePowerEntity = (entities || []).find(entity => entity?.entity_id === homePowerId) ||
+      (homePowerId && this._hass.states?.[homePowerId]
+        ? { entity_id: homePowerId, stateObj: this._hass.states[homePowerId] }
+        : null);
+    const homeUnit = String(homePowerEntity?.stateObj?.attributes?.unit_of_measurement || "").trim().toLowerCase();
+    const requestHomeMean = Boolean(homePowerId && homePowerEntity && (homeUnit === "w" || homeUnit === "kw"));
+    const ids = [...new Set([...energyIds, ...(requestHomeMean ? [homePowerId] : [])])].sort();
     const key = `energy-consumption:${period}:${window.start.getTime()}:${ids.join(",")}`;
     const cached = this._energySummaryStatsCache.get(key);
     if (cached?.expiresAt > Date.now()) return key;
@@ -2464,47 +2473,61 @@ class SmartHomeProCard extends HTMLElement {
       this._energySummaryStatsCache.set(key, { values: new Map(), expiresAt: Date.now() + 600000 });
       return key;
     }
+
     this._energySummaryStatsLoading.add(key);
-    Promise.resolve().then(() => this._hass.callWS({
-      type: "recorder/statistics_during_period",
-      start_time: queryStart.toISOString(),
-      end_time: window.end.toISOString(),
-      statistic_ids: ids,
-      period: bucket,
-      // Energy entities use exactly the same cumulative sum statistic as
-      // _ensureRoomDailyEnergyStatistics. Mean remains requested only for a
-      // configured house power sensor, which must be integrated into kWh.
-      types: ["sum", "mean"],
-    })).then(result => {
+    const query = (statisticIds, types, periodBucket = bucket) => statisticIds.length
+      ? this._hass.callWS({
+          type: "recorder/statistics_during_period",
+          start_time: queryStart.toISOString(),
+          end_time: window.end.toISOString(),
+          statistic_ids: statisticIds,
+          period: periodBucket,
+          types,
+        })
+      : Promise.resolve({});
+
+    Promise.allSettled([
+      // Do not mix mean with sum: this request is intentionally identical to
+      // the room-tile request for the same energy sensor IDs.
+      query(energyIds, ["sum"]),
+      // The configured house power sensor is a separate power integration.
+      query(requestHomeMean ? [homePowerId] : [], ["mean"]),
+    ]).then(([energyResult, homeResult]) => {
+      if (energyResult.status !== "fulfilled") throw energyResult.reason;
       const values = new Map();
-      for (const entity of entities || []) {
-        const id = entity?.entity_id;
-        if (!ids.includes(id)) continue;
-        const unit = String(entity.stateObj?.attributes?.unit_of_measurement || this._hass.states[id]?.attributes?.unit_of_measurement || "").trim().toLowerCase();
-        const stats = result?.[id] || result?.statistics?.[id] || [];
-        if (id === this._energyConfig?.home && (unit === "w" || unit === "kw")) {
-          const powerMultiplier = unit === "kw" ? 1000 : 1;
-          const points = stats.map(stat => {
-            const rawTime = typeof stat.start === "number" ? stat.start : Date.parse(stat.start);
-            const time = Number.isFinite(rawTime) && rawTime < 1e12 ? rawTime * 1000 : rawTime;
-            const mean = Number(stat.mean);
-            return { time, mean };
-          }).filter(point => Number.isFinite(point.time) && Number.isFinite(point.mean))
-            .filter(point => point.time >= window.start.getTime() && point.time <= window.end.getTime())
-            .sort((a, b) => a.time - b.time);
-          let wattHours = 0;
-          for (let index = 0; index < points.length; index++) {
-            const point = points[index];
-            const nextTime = points[index + 1]?.time || window.end.getTime();
-            const durationHours = Math.max(0, Math.min(nextTime, window.end.getTime()) - point.time) / 3600000;
-            wattHours += Math.max(0, point.mean * powerMultiplier) * durationHours;
-          }
-          if (wattHours > 0) values.set(id, { positiveWh: wattHours, negativeWh: 0, hasData: true });
-          continue;
-        }
+      const energyStatsResult = energyResult.value;
+      for (const id of energyIds) {
+        const entity = (entities || []).find(item => item?.entity_id === id);
+        const unit = String(entity?.stateObj?.attributes?.unit_of_measurement || this._hass.states[id]?.attributes?.unit_of_measurement || "").trim().toLowerCase();
+        const stats = energyStatsResult?.[id] || energyStatsResult?.statistics?.[id] || [];
         const deltaWh = this._cumulativeEnergyConsumptionWh(stats, unit, window);
         if (deltaWh !== null) values.set(id, { positiveWh: deltaWh, negativeWh: 0, hasData: true });
       }
+
+      if (requestHomeMean && homeResult.status === "fulfilled") {
+        const statsResult = homeResult.value;
+        const stats = statsResult?.[homePowerId] || statsResult?.statistics?.[homePowerId] || [];
+        const powerMultiplier = homeUnit === "kw" ? 1000 : 1;
+        const points = stats.map(stat => {
+          const rawTime = typeof stat.start === "number" ? stat.start : Date.parse(stat.start);
+          const time = Number.isFinite(rawTime) && rawTime < 1e12 ? rawTime * 1000 : rawTime;
+          const mean = Number(stat.mean);
+          return { time, mean };
+        }).filter(point => Number.isFinite(point.time) && Number.isFinite(point.mean))
+          .filter(point => point.time >= window.start.getTime() && point.time <= window.end.getTime())
+          .sort((a, b) => a.time - b.time);
+        let wattHours = 0;
+        for (let index = 0; index < points.length; index++) {
+          const point = points[index];
+          const nextTime = points[index + 1]?.time || window.end.getTime();
+          const durationHours = Math.max(0, Math.min(nextTime, window.end.getTime()) - point.time) / 3600000;
+          wattHours += Math.max(0, point.mean * powerMultiplier) * durationHours;
+        }
+        if (wattHours > 0) values.set(homePowerId, { positiveWh: wattHours, negativeWh: 0, hasData: true });
+      } else if (requestHomeMean && homeResult.status === "rejected") {
+        this._logHomeAssistant("warning", "Hausverbrauchs-Leistungsstatistik konnte nicht geladen werden", homeResult.reason);
+      }
+
       this._energySummaryStatsCache.set(key, { values, expiresAt: Date.now() + 600000 });
       this._energySummaryStatsErrors.delete(key);
     }).catch(err => {
@@ -3874,13 +3897,13 @@ class SmartHomeProCard extends HTMLElement {
       .energy-comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
       .energy-comparison-grid>.energy-distribution-panel,.energy-comparison-grid>.energy-breakdown-panel{min-width:0;margin:0;height:100%;box-sizing:border-box}
       @media(max-width:760px){.energy-comparison-grid{grid-template-columns:1fr}}
-      .distribution-content{display:grid;grid-template-columns:minmax(150px,0.9fr) minmax(0,1.1fr);align-items:center;gap:14px;min-width:0;margin-top:8px}
+      .distribution-content{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,0.85fr);align-items:center;gap:14px;min-width:0;margin-top:8px}
       .distribution-legend{display:grid;align-content:center;gap:9px;min-width:0;max-height:300px;overflow:auto;padding:4px 3px 4px 0}
       .distribution-legend-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;color:#dce8f4;font-size:12px;line-height:1.35}
       .distribution-legend-row i{width:9px;height:9px;border-radius:50%;background:var(--segment-color)}
       .distribution-legend-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .distribution-legend-row strong{color:#f1f7ff;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-      .power-distribution-orbit{position:relative;width:100%;max-width:380px;aspect-ratio:1;margin:0 auto}
+      .power-distribution-orbit{position:relative;width:100%;max-width:460px;aspect-ratio:1;margin:0 auto}
 
       .power-distribution-orbit svg{display:block;width:100%;height:100%;overflow:visible}
       .power-distribution-total{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
@@ -3896,7 +3919,7 @@ class SmartHomeProCard extends HTMLElement {
       }
       @media(max-width:560px){
         .distribution-content{grid-template-columns:minmax(0,1fr);gap:10px}
-        .power-distribution-orbit,.energy-breakdown-orbit{max-width:300px}
+        .power-distribution-orbit,.energy-breakdown-orbit{max-width:340px}
         .distribution-legend{max-height:220px}
       }
       .energy-breakdown-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
@@ -4534,7 +4557,7 @@ class SmartHomeProCard extends HTMLElement {
         .app .main[data-room-view] .room-light-switch-row,.app .room-modal[data-room-area]{grid-template-columns:1fr!important}
         .app .room-modal[data-room-area]>.room-popup-widget{grid-column:1/-1!important}
       }
-      .energy-breakdown-orbit{position:relative;width:100%;max-width:380px;aspect-ratio:1;margin:0 auto}
+      .energy-breakdown-orbit{position:relative;width:100%;max-width:460px;aspect-ratio:1;margin:0 auto}
       .energy-breakdown-orbit svg{display:block;width:100%;height:100%;overflow:visible}
       .energy-breakdown-panel .energy-breakdown-total{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;text-align:center}
       .energy-breakdown-panel .energy-breakdown-total strong{font-size:20px;line-height:1.15;color:#f1f7ff;font-variant-numeric:tabular-nums}

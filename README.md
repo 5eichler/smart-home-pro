@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.16**
+**Version 3.1.18**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -521,6 +521,9 @@ verfügbar, entfällt der Eintrag.
 
 ### Version 3.x.x
 
+- Die Ringdiagramme in den Widgets „Leistungsverteilung“ und „Energieverteilung“ werden größer dargestellt. Dafür wurde ihnen innerhalb der Widget-Inhalte mehr Breite zugewiesen und die maximale Kreisgröße erhöht. Auf kleinen Displays bleibt die Darstellung responsiv; auch dort wurde die maximale Größe leicht angehoben.
+- Energiesensoren in der Energieverteilung werden separat und ausschließlich mit `sum`-Statistiken abgefragt – identisch zur Statistikabfrage der Raumkacheln.
+- Die `mean`-Abfrage für den konfigurierten Hausverbrauchs-Leistungssensor erfolgt separat, damit sie die Energiesensor-Abfrage nicht beeinflusst.
 - Die beiden Kennzahlen-Badges für aktuelle Leistung und Verbrauch wurden aus der Kopfzeile der Raum-Popups entfernt. Die separaten Leistungs- und Energieanzeigen im Popup-Inhalt bleiben unverändert.
 - Raumkacheln und Energieverteilung verwenden jetzt dieselbe zentrale Funktion zur Auswertung kumulativer Home-Assistant-`sum`-Langzeitstatistiken. Beide vergleichen den letzten Zählerstand vor Periodenbeginn mit dem letzten verfügbaren Zählerstand innerhalb des Zeitraums und rechnen Wh/kWh/MWh identisch um. Die Energieverteilung nutzt weiterhin 5-Minuten-Statistiken für den Tag und Tagesstatistiken für Monat/Jahr; der Hausverbrauchs-Leistungssensor wird weiterhin separat aus `mean`-Statistiken integriert.
 - Das Badge **Internetgeschwindigkeit** in der Kopfzeile öffnet beim Anklicken den nativen Home-Assistant-Detaildialog des ausgewählten Sensors.
