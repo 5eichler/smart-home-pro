@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.18**
+**Version 3.1.19**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -517,10 +517,47 @@ nach `smart_home_pro` oder `Smart Home Pro`. Identische Meldungen werden
 höchstens alle 5 Minuten wiederholt. Ist `system_log.write` nicht
 verfügbar, entfällt der Eintrag.
 
+Ab Version **3.1.19** protokolliert das Widget **Energieverteilung** nach
+einer Statistikabfrage zusätzlich für jeden Energiesensor eine Diagnose:
+Entitäts-ID, Einheit, Statistikintervall (`5minute` für Tag bzw. `day` für
+Monat/Jahr), Anzahl der gelieferten Statistikpunkte, erster und letzter
+Zeitpunkt samt `sum`-Wert sowie den berechneten Verbrauch in Wh. Für den
+konfigurierten Hausverbrauchs-Leistungssensor wird analog die Anzahl sowie
+der erste/letzte `mean`-Punkt und der integrierte Verbrauch protokolliert.
+
+**So rufst du die Daten ab:**
+
+1. Öffne in Home Assistant **Einstellungen → System → Protokolle**.
+2. Suche nach `smart_home_pro` oder nach `Energieverteilung Statistik`.
+3. Stelle im Widget **Energieverteilung** den gewünschten Zeitraum ein und
+   lade die Energieseite neu. Nach Abschluss der Abfrage erscheinen die
+   Diagnoseeinträge im Systemprotokoll.
+4. Kopiere für die Fehlersuche die Zeilen `Energieverteilung Statistik …`
+   für die betroffenen Sensoren sowie `Energieverteilung Hausverbrauch …`.
+
+Die Protokolle enthalten Messwerte und Zeitpunkte deiner Sensoren. Teile
+sie nur, wenn du diese Informationen weitergeben möchtest. Die Diagnose
+wird nach jeder neu ausgeführten Abfrage geschrieben; durch den Cache
+erscheint sie nicht bei jedem Neuzeichnen der Karte erneut.
+
 ## Versions- und Funktionshinweise
 
 ### Version 3.x.x
 
+- Statistikdiagnose für die Energieverteilung ergänzt.
+  Für jeden Energiesensor werden die von Home Assistant gelieferten
+  `sum`-Statistikpunkte (Anzahl, erster/letzter Punkt und berechnetes Delta)
+  und für den Hausverbrauchs-Leistungssensor die `mean`-Punkte samt
+  integrierter Energiemenge im Home-Assistant-Systemprotokoll ausgegeben.
+- **Version 3.1.19:** Die Mitte des Rings **Leistungsverteilung** bleibt
+  sichtbar, auch wenn gerade kein ausgewählter Einzelverbraucher positive
+  Leistung meldet. Der aktuelle Wert des konfigurierten Hausverbrauchs-
+  Leistungssensors wird dadurch nicht mehr durch den Statushinweis
+  ausgeblendet.
+- **Version 3.1.19:** Der Ring **Energieverteilung** bleibt sichtbar,
+  sobald eine Hausverbrauchs-Leistungsquelle konfiguriert ist – auch wenn
+  keine Geräte ausgewählt sind. Der Gesamtwert in der Mitte kann so
+  weiterhin angezeigt bzw. diagnostiziert werden.
 - Die Ringdiagramme in den Widgets „Leistungsverteilung“ und „Energieverteilung“ werden größer dargestellt. Dafür wurde ihnen innerhalb der Widget-Inhalte mehr Breite zugewiesen und die maximale Kreisgröße erhöht. Auf kleinen Displays bleibt die Darstellung responsiv; auch dort wurde die maximale Größe leicht angehoben.
 - Energiesensoren in der Energieverteilung werden separat und ausschließlich mit `sum`-Statistiken abgefragt – identisch zur Statistikabfrage der Raumkacheln.
 - Die `mean`-Abfrage für den konfigurierten Hausverbrauchs-Leistungssensor erfolgt separat, damit sie die Energiesensor-Abfrage nicht beeinflusst.

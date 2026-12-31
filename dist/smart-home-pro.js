@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.18";
+const CARD_VERSION = "3.1.19";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2432,7 +2432,7 @@ class SmartHomeProCard extends HTMLElement {
     }).join("");
     const houseText = Number.isFinite(houseWatts) ? wattsText(houseWatts) : "nicht verfügbar";
     const status = !activeDevices.length ? "Keine aktiven Leistungssensoren bei den ausgewählten Geräten gefunden." : "";
-    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Leistungsverteilung</h2><p>Hausverbrauch: ${houseText}</p></div><div class="energy-breakdown-mode" role="group" aria-label="Darstellung der Leistungsverteilung"><button type="button" data-power-distribution-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-power-distribution-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></header>${status ? `<p class="energy-distribution-note">${status}</p>` : `<div class="distribution-content"><div class="power-distribution-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Leistungsverteilung">${rings}</svg><div class="power-distribution-total"><strong>${Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W"}</strong><small>Hausverbrauch</small></div></div><div class="distribution-legend">${legend}</div></div>`}</section>`;
+    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Leistungsverteilung</h2><p>Hausverbrauch: ${houseText}</p></div><div class="energy-breakdown-mode" role="group" aria-label="Darstellung der Leistungsverteilung"><button type="button" data-power-distribution-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-power-distribution-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></header>${status ? `<p class="energy-distribution-note">${status}</p>` : ""}<div class="distribution-content"><div class="power-distribution-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Leistungsverteilung">${rings}</svg><div class="power-distribution-total"><strong>${Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W"}</strong><small>Hausverbrauch</small></div></div><div class="distribution-legend">${legend}</div></div></section>`;
   }
 
   _updatePowerDistributionWidget() {
@@ -2473,6 +2473,7 @@ class SmartHomeProCard extends HTMLElement {
       this._energySummaryStatsCache.set(key, { values: new Map(), expiresAt: Date.now() + 600000 });
       return key;
     }
+    this._logHomeAssistant("info", `0001 ${period} #### ${energyIds.join(",")} #### ${homePowerId} #### ${requestHomeMean}`);
 
     this._energySummaryStatsLoading.add(key);
     const query = (statisticIds, types, periodBucket = bucket) => statisticIds.length
@@ -2502,6 +2503,11 @@ class SmartHomeProCard extends HTMLElement {
         const stats = energyStatsResult?.[id] || energyStatsResult?.statistics?.[id] || [];
         const deltaWh = this._cumulativeEnergyConsumptionWh(stats, unit, window);
         if (deltaWh !== null) values.set(id, { positiveWh: deltaWh, negativeWh: 0, hasData: true });
+        const ordered = Array.isArray(stats) ? [...stats].sort((a, b) => String(a.start || "").localeCompare(String(b.start || ""))) : [];
+        const first = ordered[0] || null;
+        const last = ordered[ordered.length - 1] || null;
+        const preview = stat => stat ? { start: stat.start ?? null, sum: stat.sum ?? null, state: stat.state ?? null } : null;
+        this._logHomeAssistant("info", `Energieverteilung Statistik ${id}: unit=${unit || "(keine)"}, period=${bucket}, count=${Array.isArray(stats) ? stats.length : "ungültig"}, first=${JSON.stringify(preview(first))}, last=${JSON.stringify(preview(last))}, deltaWh=${deltaWh === null ? "null" : deltaWh}`);
       }
 
       if (requestHomeMean && homeResult.status === "fulfilled") {
@@ -2524,6 +2530,9 @@ class SmartHomeProCard extends HTMLElement {
           wattHours += Math.max(0, point.mean * powerMultiplier) * durationHours;
         }
         if (wattHours > 0) values.set(homePowerId, { positiveWh: wattHours, negativeWh: 0, hasData: true });
+        const first = points[0] || null;
+        const last = points[points.length - 1] || null;
+        this._logHomeAssistant("info", `Energieverteilung Hausverbrauch ${homePowerId}: unit=${homeUnit}, period=${bucket}, count=${Array.isArray(stats) ? stats.length : "ungültig"}, first=${JSON.stringify(first)}, last=${JSON.stringify(last)}, integratedWh=${wattHours}`);
       } else if (requestHomeMean && homeResult.status === "rejected") {
         this._logHomeAssistant("warning", "Hausverbrauchs-Leistungsstatistik konnte nicht geladen werden", homeResult.reason);
       }
@@ -2630,7 +2639,7 @@ class SmartHomeProCard extends HTMLElement {
     });
     const legend = [...legendRows, ...statusRows].join("");
     const status = !deviceRows.length ? "Keine Geräte ausgewählt." : !selectedHouseId ? "Bitte unter Einstellungen → Energie eine Leistungsquelle „Hausverbrauch“ auswählen." : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !rows.length ? `Für ${periodLabel} liegen keine Verbrauchswerte vor.` : "";
-    return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : ""}${deviceRows.length ? `<div class="distribution-content"><div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div><div class="distribution-legend">${legend}</div></div>` : ""}</section>`;
+    return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : ""}${(deviceRows.length || selectedHouseId) ? `<div class="distribution-content"><div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div><div class="distribution-legend">${legend}</div></div>` : ""}</section>`;
   }
 
   _energyView() {
