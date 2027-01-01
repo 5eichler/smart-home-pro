@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.33**
+**Version 3.1.35**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -338,7 +338,8 @@ Geräte für **Tag** (heute), **Monat** (laufender Monat) oder **Jahr**
 (laufendes Jahr). Rechts daneben steht eine scrollbare Liste mit denselben
 ausgewählten Geräten wie in der **Leistungsverteilung**. Geräte bleiben
 auch dann in der Liste, wenn kein Energiesensor oder für den gewählten
-Zeitraum kein positiver Verbrauchswert vorhanden ist. Mehrere
+Zeitraum kein von null abweichender Verbrauchswert vorhanden ist. Negative
+Verbrauchsdifferenzen werden mit Vorzeichen angezeigt. Mehrere
 Energiesensoren desselben Geräts werden zu einem Gerätewert addiert.
 
 Die Berechnung des **Haus-Gesamtverbrauchs in der Kreismitte** ist vollständig
@@ -350,12 +351,12 @@ Haus-Gesamtverbrauchs erfolgen in eigenen Funktionen und einem eigenen Cache.
 Fehler oder fehlende Statistikdaten einzelner Geräte beeinflussen daher
 nicht die Berechnung des Werts in der Kreismitte.
 
-Die Geräteliste enthält ausschließlich einzeln ausgewählte Geräte. Die
+Für **Tag** stammen die Einzelverbräuche aus exakt derselben Statistikroutine und demselben Cache wie die Tages-Energie der Raumkacheln. Für **Monat** und **Jahr** wird dieselbe kumulative Zählerdifferenz-Berechnung auf den jeweiligen Zeitraum angewendet. Die Geräteliste enthält ausschließlich einzeln ausgewählte Geräte. Die
 Sammelzeilen **Weitere Verbraucher** und **Nicht einzeln erfasst** werden
 nicht mehr angezeigt. **%** und **Wert** wechseln die Darstellung der
 einzelnen Geräte; Zeitraum und Darstellungsmodus werden gespeichert.
 
-Unter dem Ring auf der linken Seite zeigt das Verlaufsdiagramm den integrierten
+Unter Ring und Geräteliste über die gesamte Widgetbreite zeigt das Verlaufsdiagramm den integrierten
 Haus-Gesamtverbrauch: bei **Tag** stündlich, bei **Monat** nach Tagen und bei
 **Jahr** nach Monaten.
 
@@ -489,6 +490,23 @@ Einstellungen lokal nutzbar. Die lokale Kopie ersetzt kein
 Home-Assistant-Backup. Beim Aktualisieren der JavaScript-Datei bleiben
 die Einstellungen normalerweise erhalten.
 
+## Automatisierte Tests
+
+Im ZIP-Paket befindet sich unter `tests/` ein Regressionstest für die
+Energie-Seite. Voraussetzung ist eine installierte Node.js-Version.
+Führe den Test im entpackten Projektordner aus:
+
+```bash
+node --check smart-home-pro.js
+node --test tests/smart-home-pro.test.js
+```
+
+Die Tests prüfen insbesondere, dass `_energyView()` die deklarierte Variable
+`homePower` an die separate Hausverbrauchs-Statistikfunktion übergibt und
+dass die Statistikabfragen für Einzelgeräte (`sum`) und Haus-Gesamtverbrauch
+(`mean`) voneinander getrennt bleiben. Sie sind Quellcode-/Regressionstests;
+sie ersetzen keinen Live-Test in Home Assistant.
+
 ## Fehlerbehebung und Protokolle
 
 | Problem | Mögliche Ursache und Prüfung |
@@ -533,18 +551,40 @@ Auswertung anderer Sensoren.
 
 ### Version 3.x.x
 
+- Beide Verteilungsringe und die zugehörigen Listen wurden weiter nach oben ausgerichtet. Die Verteilungswidgets sind durch kleinere Ringflächen, reduzierte Innenabstände und kompaktere Listen niedriger; dadurch wird insgesamt weniger Seitenhöhe benötigt.
+- Die Geräteliste der Energieverteilung zeigt ausschließlich Geräte mit vorhandenem, numerischem und von 0 verschiedenem Verbrauchswert. Geräte ohne Energiesensor, mit Lade-/Fehlerstatus oder mit einem Wert von 0 werden nicht als Platzhalter angezeigt. Der rechnerische Rest „Nicht einzeln erfasst“ bleibt gegebenenfalls als Ringsegment erhalten, erscheint aber nicht in der Geräteliste.
+- Die Kreise in den Widgets „Leistungsverteilung“ und „Energieverteilung“ wurden auf maximal 300 × 300 Pixel vergrößert. Die responsive Begrenzung bleibt auch auf schmalen Displays erhalten.
+- Beide Kreise in den Verteilungswidgets wurden gegenüber Version 3.1.30 zusätzlich um 30 Pixel nach oben verschoben.
+- Beide Verteilungskreise wurden weitere 20 Pixel nach oben verschoben (insgesamt translateY(-50px)). Der Abstand zwischen Ringbereich und Verlaufsdiagramm wurde um 50 Pixel reduziert.
+- Beide Verteilungskreise wurden weitere 10 Pixel nach oben verschoben (translateY(-60px)). Der innere Abstand zwischen den Kreisen und den Verlaufsdiagrammen wurde gegenüber Version 3.1.32 um weitere 30 Pixel reduziert.
+Mehrere Rollladensteuerungen eines Raums werden in der Raumansicht als gemeinsame Gruppensteuerung dargestellt. Öffnen, Stoppen und Schließen steuern alle sichtbaren Rollläden des Raums gleichzeitig. Über „Einzelsteuerungen anzeigen“ öffnet sich ein separates Popup mit den individuellen Positionsreglern und Bedienelementen. Die Gruppensteuerung verwendet Home-Assistant-Cover-Services mit einer validierten Liste von Entity-IDs.
+Raumkacheln zeigen Licht- und Schalter-Icons dauerhaft grau, wenn passende Geräte vorhanden, aber ausgeschaltet sind. Die Icon-Abstände wurden verkleinert. Rollladen- und Kamera-Icons erscheinen nur bei vorhandenen Geräten; Rollläden leuchten gelb, sobald mindestens ein Rollladen geschlossen ist, Kameras bei aktivem Status (on/streaming/recording bzw. `is_streaming=true`).
 - Layout der Widgets **Leistungsverteilung** und **Energieverteilung** angepasst: Ringdiagramm oben links, Verlaufsdiagramm direkt darunter und Verbraucherliste rechts daneben über die gemeinsame Höhe.
 - Die Verlaufsdiagramme bleiben unter dem Ring in der linken Spalte; die Legende wird nicht mehr oberhalb des Verlaufs über die gesamte Widgetbreite angeordnet.
 - Auf schmalen Displays werden Ring, Verlauf und Liste responsiv untereinander dargestellt.
-Berechnung und Darstellung des Haus-Gesamtverbrauchs in der Mitte des Energierings sind vollständig in eigene Funktionen ausgelagert. Die Statistikabfrage, Auswertung und Cache-Verwaltung sind unabhängig von der Statistikberechnung der einzelnen Geräte in der Verbraucherliste.
-Die Verbraucherliste und die Ringsegmente zeigen nur noch einzeln ausgewählte Geräte. Die Sammelpositionen **Weitere Verbraucher** und **Nicht einzeln erfasst** wurden entfernt.
-Die Ringdiagramme in Leistungsverteilung und Energieverteilung sind oben bündig ausgerichtet; die Legenden bleiben daneben.
-Unter der Leistungsverteilung erscheint ein Stundenverlauf der Haus-Gesamtleistung für den aktuellen Tag. Die Anzeige basiert auf den Home-Assistant-`mean`-Langzeitstatistiken des ausgewählten Hausverbrauchs-Leistungssensors.
-Unter der Energieverteilung erscheint der Verlauf des integrierten Haus-Gesamtverbrauchs. Für Tag werden Stunden, für Monat Tage und für Jahr Monate dargestellt. Die Werte werden aus den `mean`-Statistiken des Hausverbrauchs-Leistungssensors zeitanteilig in kWh integriert.
-Fehlende oder noch ladende Verlaufsstatistiken werden im jeweiligen Widget kenntlich gemacht; sie verhindern nicht die Darstellung der Ringdiagramme.
-Leistungssensoren werden nur bei exakt `W` oder `kW` (oder Geräteklasse `power`) erkannt. Sensoren mit Einheiten wie `W/m²` werden aus der automatischen Leistungssensorgruppe ausgeschlossen. Ungültige Einheiten brechen die Statistikverarbeitung anderer Sensoren nicht mehr ab.
-Statistikdiagnosen für Energie- und Hausverbrauchssensoren werden als WARNING in das Home-Assistant-Systemprotokoll geschrieben. Pro Sensor werden Anzahl, erster und letzter Statistikpunkt sowie der berechnete Verbrauch protokolliert.
-Das Ringdiagramm der Leistungsverteilung bleibt auch dann sichtbar, wenn aktuell keine ausgewählten Einzelgeräte positive Leistung melden. Der Hausverbrauch in der Kreismitte wird unabhängig davon angezeigt, sofern der konfigurierte Hausverbrauchssensor einen gültigen Wert liefert.
+Layout der Leistungsverteilung und Energieverteilung fest auf die gewünschte Anordnung ausgerichtet: Ring oben links, Verlaufsdiagramm darunter links und die Geräteliste über die gesamte rechte Höhe. Auf schmalen Displays werden die Bereiche untereinander angeordnet.
+- Die Energieverteilung verwendet für den Zeitraum **Tag** jetzt dieselbe Statistikabfrage, denselben Cache und dieselbe kumulative Verbrauchsberechnung wie die Raumkacheln (`_ensureRoomDailyEnergyStatistics` und `_cumulativeEnergyConsumptionWh`). Für Monat und Jahr wird weiterhin dieselbe kumulative Delta-Funktion mit dem jeweiligen Zeitraum verwendet.
+- Die Statistikabfrage der Energieverteilung wird auf die ausgewählten Geräte-Energiesensoren begrenzt; Haus-Gesamtverbrauch und Geräteliste bleiben getrennte Datenpfade.
+- Beide Verteilungsringe werden oben bündig ausgerichtet. Die SVG-Radien wurden von 70 auf 91 Einheiten (+30 %) vergrößert.
+- Der obere Bereich aus Ring und Geräteliste wird nicht mehr künstlich gestreckt. Grid-Zeilen, Abstände und Diagrammabstand sind auf den tatsächlichen Inhalt reduziert, damit kein unnötiger Leerraum zwischen Verteilung und Verlauf entsteht.
+- Layout der Verteilungswidgets wieder auf die Anordnung aus 1.png zurückgestellt: Ring links oben, Geräteliste rechts oben und Verlaufsdiagramm darunter über die gesamte Widgetbreite. Die maximale Höhe/Breite der Ringdarstellung wurde um 40 % reduziert; die Liste ist auf eine kompaktere Höhe begrenzt.
+- Energieverteilung ergänzt um **Nicht einzeln erfasst**. Der Wert entspricht der positiven Differenz zwischen Haus-Gesamtverbrauch und der Summe der Beträge der einzeln erfassten Geräte. Der Eintrag erscheint als graues Ringsegment und immer als letzter Listeneintrag.
+- Geräte in beiden Verteilungslisten werden absteigend nach dem Betrag ihres Messwerts sortiert. **Nicht einzeln erfasst** bleibt unabhängig von der Sortierung am Ende der Liste.
+- Die Kachel **Solarerzeugung** verwendet jetzt den unter **Einstellungen → Energie → Hausverbrauch** konfigurierten Hausverbrauch-Leistungssensor. Die übrigen Energiefluss- und Autarkie-Berechnungen behalten ihre bisherigen Sensorzuordnungen.
+- Negative Leistungswerte werden in der Liste der Leistungsverteilung mit Vorzeichen angezeigt. Die Ringanteile verwenden weiterhin den Betrag, damit negative Werte keine ungültige SVG-Geometrie erzeugen.
+- Negative Energie-Deltas werden nicht mehr verworfen. Die Energieverteilung zeigt damit auch negative kWh-Werte an; die Ringanteile basieren auf dem Betrag des jeweiligen Werts, während die Wertanzeige das Vorzeichen beibehält.
+- Die gemeinsame kumulative Statistikfunktion akzeptiert jetzt auch negative Differenzen, sodass die Raum-Tageswerte und die Energieverteilung dieselbe Vorzeichenbehandlung verwenden.
+- Fehler in `_energyView()` behoben: Die Statistikfunktion für den Haus-Gesamtverbrauch erhält jetzt die tatsächlich deklarierte Variable `homePower`. Dadurch wird ein `ReferenceError` durch die nicht definierte Variable `housePower` vermieden.
+- Regressionstests für die Hausverbrauchsvariable, die getrennten Statistikpfade für Geräte und Haus-Gesamtverbrauch sowie das Entfernen der Sammelpositionen ergänzt. Die Tests können mit `node --test tests/smart-home-pro.test.js` ausgeführt werden.
+- Berechnung und Darstellung des Haus-Gesamtverbrauchs in der Mitte des Energierings sind vollständig in eigene Funktionen ausgelagert. Die Statistikabfrage, Auswertung und Cache-Verwaltung sind unabhängig von der Statistikberechnung der einzelnen Geräte in der Verbraucherliste.
+- Die Verbraucherliste und die Ringsegmente zeigen nur noch einzeln ausgewählte Geräte. Die Sammelpositionen **Weitere Verbraucher** und **Nicht einzeln erfasst** wurden entfernt.
+- Die Ringdiagramme in Leistungsverteilung und Energieverteilung sind oben bündig ausgerichtet; die Legenden bleiben daneben.
+- Unter der Leistungsverteilung erscheint ein Stundenverlauf der Haus-Gesamtleistung für den aktuellen Tag. Die Anzeige basiert auf den Home-Assistant-`mean`-Langzeitstatistiken des ausgewählten Hausverbrauchs-Leistungssensors.
+- Unter der Energieverteilung erscheint der Verlauf des integrierten Haus-Gesamtverbrauchs. Für Tag werden Stunden, für Monat Tage und für Jahr Monate dargestellt. Die Werte werden aus den `mean`-Statistiken des Hausverbrauchs-Leistungssensors zeitanteilig in kWh integriert.
+- Fehlende oder noch ladende Verlaufsstatistiken werden im jeweiligen Widget kenntlich gemacht; sie verhindern nicht die Darstellung der Ringdiagramme.
+- Leistungssensoren werden nur bei exakt `W` oder `kW` (oder Geräteklasse `power`) erkannt. Sensoren mit Einheiten wie `W/m²` werden aus der automatischen Leistungssensorgruppe ausgeschlossen. Ungültige Einheiten brechen die Statistikverarbeitung anderer Sensoren nicht mehr ab.
+- Statistikdiagnosen für Energie- und Hausverbrauchssensoren werden als WARNING in das Home-Assistant-Systemprotokoll geschrieben. Pro Sensor werden Anzahl, erster und letzter Statistikpunkt sowie der berechnete Verbrauch protokolliert.
+- Das Ringdiagramm der Leistungsverteilung bleibt auch dann sichtbar, wenn aktuell keine ausgewählten Einzelgeräte positive Leistung melden. Der Hausverbrauch in der Kreismitte wird unabhängig davon angezeigt, sofern der konfigurierte Hausverbrauchssensor einen gültigen Wert liefert.
 - Die Ringdiagramme in den Widgets „Leistungsverteilung“ und „Energieverteilung“ werden größer dargestellt. Dafür wurde ihnen innerhalb der Widget-Inhalte mehr Breite zugewiesen und die maximale Kreisgröße erhöht. Auf kleinen Displays bleibt die Darstellung responsiv; auch dort wurde die maximale Größe leicht angehoben.
 - Energiesensoren in der Energieverteilung werden separat und ausschließlich mit `sum`-Statistiken abgefragt – identisch zur Statistikabfrage der Raumkacheln.
 - Die `mean`-Abfrage für den konfigurierten Hausverbrauchs-Leistungssensor erfolgt separat, damit sie die Energiesensor-Abfrage nicht beeinflusst.
@@ -740,3 +780,6 @@ vollständiger Laufzeittest mit jeder Home-Assistant-Version, jedem Gerät
 oder jeder Integration. Nach einem Update sollten insbesondere
 Navigation, Raum-Popups, Schaltfunktionen, Energiezuordnungen und
 Fahrzeuganzeigen in der eigenen Installation geprüft werden.
+
+### Solarerzeugung-Kachel
+Die Kachel **Solarerzeugung** liest ihren aktuellen Leistungswert und ihre Langzeitstatistiken aus dem in den Energieeinstellungen ausgewählten Hausverbrauch-Leistungssensor. Die separate Energieflussanzeige und die Autarkieberechnung behalten weiterhin ihre eigenen konfigurierten Solar- und Netzsensoren.
