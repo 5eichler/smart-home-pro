@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.35";
+const CARD_VERSION = "3.1.36";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1459,13 +1459,18 @@ class SmartHomeProCard extends HTMLElement {
     const allOpen = covers.every(entity => entity.stateObj?.state === "open");
     const stateLabel = allClosed ? "Alle geschlossen" : allOpen ? "Alle geöffnet" : "Gemischte Position";
     return `<article class="popup-device cover-group-control">
-      <div class="cover-group-summary"><span class="cover-group-icon">${this._icon(allClosed ? "mdi:blinds" : "mdi:blinds-open",34)}</span><div><strong>Alle Rollläden</strong><small>${covers.length} Steuerungen · ${stateLabel}</small></div>${position !== null ? `<b>${position} %</b>` : ""}</div>
-      <div class="cover-group-actions">
-        <button type="button" class="cover-command" data-cover-group-action="open_cover" data-cover-group-entities="${this._esc(JSON.stringify(ids))}">${this._icon("mdi:chevron-up",22)}<span>Öffnen</span></button>
-        <button type="button" class="cover-command cover-stop" data-cover-group-action="stop_cover" data-cover-group-entities="${this._esc(JSON.stringify(ids))}">${this._icon("mdi:stop",19)}<span>Stopp</span></button>
-        <button type="button" class="cover-command" data-cover-group-action="close_cover" data-cover-group-entities="${this._esc(JSON.stringify(ids))}">${this._icon("mdi:chevron-down",22)}<span>Schließen</span></button>
+      <div class="cover-group-summary" role="button" tabindex="0" data-cover-group-details="${this._esc(areaId)}" aria-label="Einzelne Rollläden im Raum ${this._esc(this._areaName(areaId))} öffnen" title="Für einzelne Rollläden hier klicken">
+        <span class="cover-group-icon">${this._icon(allClosed ? "mdi:blinds" : "mdi:blinds-open",34)}</span>
+        <div class="cover-group-heading"><strong>Raum-Rollläden</strong><small>${covers.length} ${covers.length === 1 ? "Rollladen" : "Rollläden"} · ${stateLabel}</small></div>
+        <div class="cover-group-position">${position !== null ? `<b>${position} %</b><small>Ø Position</small>` : `<small>Gruppensteuerung</small>`}</div>
+        <span class="cover-group-more" aria-hidden="true">${this._icon("mdi:chevron-right",20)}</span>
       </div>
-      <button type="button" class="cover-group-details" data-cover-group-details="${this._esc(areaId)}">${this._icon("mdi:tune-variant",17)} Einzelsteuerungen anzeigen ${this._icon("mdi:chevron-right",17)}</button>
+      <div class="cover-group-actions" aria-label="Alle Rollläden steuern">
+        <button type="button" class="cover-command cover-open" data-cover-group-action="open_cover" data-cover-group-entities="${this._esc(JSON.stringify(ids))}">${this._icon("mdi:chevron-up",22)}<span>Öffnen</span></button>
+        <button type="button" class="cover-command cover-stop" data-cover-group-action="stop_cover" data-cover-group-entities="${this._esc(JSON.stringify(ids))}">${this._icon("mdi:stop",19)}<span>Stopp</span></button>
+        <button type="button" class="cover-command cover-close" data-cover-group-action="close_cover" data-cover-group-entities="${this._esc(JSON.stringify(ids))}">${this._icon("mdi:chevron-down",22)}<span>Schließen</span></button>
+      </div>
+      <div class="cover-group-footnote">${this._icon("mdi:gesture-tap",14)} Kopfbereich antippen für Einzelsteuerungen</div>
     </article>`;
   }
 
@@ -3478,10 +3483,11 @@ class SmartHomeProCard extends HTMLElement {
       try { await this._callAllowedService("cover", el.dataset.coverGroupAction, { entity_id: ids }); }
       catch (err) { this._logHomeAssistant("error", `Gruppensteuerung cover.${el.dataset.coverGroupAction} fehlgeschlagen`, err); }
     }));
-    this.shadowRoot.querySelectorAll("[data-cover-group-details]").forEach(el => el.addEventListener("click", event => {
-      event.stopPropagation();
-      this._openCoverDetailsPopup(el.dataset.coverGroupDetails);
-    }));
+    this.shadowRoot.querySelectorAll("[data-cover-group-details]").forEach(el => {
+      const openDetails = event => { event.stopPropagation(); this._openCoverDetailsPopup(el.dataset.coverGroupDetails); };
+      el.addEventListener("click", openDetails);
+      el.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openDetails(event); } });
+    });
     this.shadowRoot.querySelectorAll("[data-cover-position]").forEach(el => el.addEventListener("change", async () => {
       const entityId = el.dataset.coverPosition;
       const position = Number(el.value);
@@ -4798,11 +4804,15 @@ class SmartHomeProCardEditor extends HTMLElement {
     if (!this._config || !this.shadowRoot) return;
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
     this.shadowRoot.innerHTML = `<style>div{display:grid;gap:8px}label{display:grid;gap:4px}
-      .app .cover-group-control{display:flex;flex-direction:column;gap:12px;padding:14px!important;border:1px solid rgba(72,194,247,.25);border-radius:14px;background:rgba(13,31,47,.48)}
-      .app .cover-group-summary{display:flex;align-items:center;gap:12px}.app .cover-group-summary>div{display:flex;flex:1;flex-direction:column;gap:4px}.app .cover-group-summary small{color:rgba(225,237,244,.65);font-size:11px}.app .cover-group-summary>b{color:#65d0fb;font-size:15px}
-      .app .cover-group-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:12px;background:rgba(54,189,242,.12);color:#65d0fb}
-      .app .cover-group-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-      .app .cover-group-details{display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;border:1px solid rgba(151,184,207,.2);border-radius:9px;background:rgba(48,116,157,.12);color:#bfeaff;cursor:pointer}
+      .app .cover-group-control{display:flex;flex-direction:column;gap:13px;padding:16px!important;border:1px solid rgba(72,194,247,.24);border-radius:17px;background:linear-gradient(145deg,rgba(18,43,61,.82),rgba(8,21,34,.72));box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 10px 26px rgba(0,0,0,.12)}
+      .app .cover-group-summary{display:flex;align-items:center;gap:12px;min-height:62px;padding:2px 3px;border-radius:12px;cursor:pointer;outline:none;transition:background .18s ease}.app .cover-group-summary:hover,.app .cover-group-summary:focus-visible{background:rgba(80,190,235,.08)}
+      .app .cover-group-heading{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}.app .cover-group-heading strong{font-size:15px;font-weight:650;letter-spacing:.01em}.app .cover-group-summary small{color:rgba(225,237,244,.68);font-size:11px}
+      .app .cover-group-position{display:flex;align-items:flex-end;flex-direction:column;gap:3px}.app .cover-group-position>b{color:#75d8ff;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.app .cover-group-more{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:rgba(99,190,226,.1);color:#9edff8}
+      .app .cover-group-icon{display:grid;place-items:center;flex:0 0 56px;width:56px;height:56px;border:1px solid rgba(88,202,245,.2);border-radius:15px;background:linear-gradient(145deg,rgba(54,189,242,.2),rgba(54,189,242,.07));color:#76d8ff}
+      .app .cover-group-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding-top:2px}
+      .app .cover-group-actions .cover-command{min-height:48px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(120,174,201,.2);border-radius:12px;background:rgba(45,105,137,.2);color:#e4f6ff;font-weight:600;transition:transform .15s ease,background .15s ease,border-color .15s ease}.app .cover-group-actions .cover-command:active{transform:scale(.97)}
+      .app .cover-group-actions .cover-open{background:rgba(38,151,192,.18);border-color:rgba(71,190,232,.28)}.app .cover-group-actions .cover-close{background:rgba(38,151,192,.12)}.app .cover-group-actions .cover-stop{background:rgba(145,157,171,.13);border-color:rgba(178,190,201,.2)}
+      .app .cover-group-footnote{display:flex;align-items:center;justify-content:center;gap:6px;color:rgba(195,220,234,.5);font-size:10px;letter-spacing:.01em}
       .cover-details-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,8,14,.78);backdrop-filter:blur(8px)}
       .cover-details-dialog{width:min(920px,100%);max-height:min(86vh,900px);overflow:auto;padding:18px;border:1px solid rgba(119,176,207,.3);border-radius:18px;background:#0c1926;box-shadow:0 24px 80px rgba(0,0,0,.55)}
       .cover-details-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.cover-details-dialog>header>div{display:flex;flex-direction:column;gap:4px}.cover-details-dialog>header small{color:#8eb4ca}.cover-details-dialog>header strong{font-size:18px}.cover-details-close{display:grid;place-items:center;width:38px;height:38px;border:1px solid rgba(151,184,207,.25);border-radius:10px;background:rgba(48,116,157,.16);color:#eaf7ff;cursor:pointer}
