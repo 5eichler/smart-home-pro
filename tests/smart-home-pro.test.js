@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const sourcePath = path.resolve(__dirname, "..", "smart-home-pro.js");
+const sourcePath = path.resolve(__dirname, "../dist/", "smart-home-pro.js");
 const source = fs.readFileSync(sourcePath, "utf8");
 
 function methodBody(name, nextName) {
