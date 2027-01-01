@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.22";
+const CARD_VERSION = "3.1.23";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2692,6 +2692,7 @@ class SmartHomeProCard extends HTMLElement {
     // The list and ring contain only individually selected devices.
     // No synthetic "Weitere Verbraucher" or "Nicht einzeln erfasst" rows.
     const rows = deviceRows.filter(item => item.kwh > 0);
+    const total = houseTotal;
 
     const periodLabel = period === "day" ? "heute" : period === "month" ? "diesen Monat" : "dieses Jahr";
     const mode = this._energyBreakdownMode;
@@ -2759,7 +2760,7 @@ class SmartHomeProCard extends HTMLElement {
     if (housePowerEntity?.id) breakdownEntityIds.add(housePowerEntity.id);
     const breakdownStatsEntities = [...breakdownEntityIds].map(id => this._entities.find(entity => entity.entity_id === id) || { entity_id: id, stateObj: this._hass?.states?.[id] }).filter(entity => entity.stateObj || this._hass?.states?.[entity.entity_id]);
     const breakdownStatsKey = this._ensureEnergyBreakdownStatistics(this._energyBreakdownPeriod, breakdownStatsEntities);
-    const houseTotalStatsKey = this._ensureEnergyHouseTotalStatistics(this._energyBreakdownPeriod, housePower);
+    const houseTotalStatsKey = this._ensureEnergyHouseTotalStatistics(this._energyBreakdownPeriod, homePower);
     const powerTrendKey = this._ensureDistributionTrendStatistics("day", homePower, "power");
     const energyTrendKey = this._ensureDistributionTrendStatistics(this._energyBreakdownPeriod, homePower, "energy");
     const solarProducing = Number.isFinite(Number(solarPower?.state?.state)) && Number(solarPower.state.state) > 0.01;
