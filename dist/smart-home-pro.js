@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.27";
+const CARD_VERSION = "3.1.28";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2435,7 +2435,7 @@ class SmartHomeProCard extends HTMLElement {
     }
     if (!segments.length) segments.push({ value: null, share: 100, color: "#3e4a59", label: "Keine aktiven Sensoren", valueText: "– W" });
     const mode = this._powerDistributionMode || "percent";
-    const centerX = 190, centerY = 190, radius = 70;
+    const centerX = 190, centerY = 190, radius = 91;
     const circumference = 2 * Math.PI * radius;
     let offset = 0;
     const rings = segments.map(item => {
@@ -2720,9 +2720,9 @@ class SmartHomeProCard extends HTMLElement {
     const periodLabel = period === "day" ? "heute" : period === "month" ? "diesen Monat" : "dieses Jahr";
     const mode = this._energyBreakdownMode;
     const palette = ["#45c8e8", "#8bd17c", "#f4bd55", "#aa91ed", "#ef8e9b", "#5c9de8", "#70c7ae", "#c2a46d", "#a4b5c8", "#d88b45", "#77a8d8", "#b3cf65"];
-    const circumference = 2 * Math.PI * 70;
+    const circumference = 2 * Math.PI * 91;
     let offset = 0;
-    const centerX = 190, centerY = 190, radius = 70;
+    const centerX = 190, centerY = 190, radius = 91;
     const ringItems = [...rows, ...(unaccountedKwh > 0.000001 ? [{ id: "__unaccounted__", label: "Nicht einzeln erfasst", kwh: unaccountedKwh, unaccounted: true }] : [])];
     const rings = ringItems.map((item, index) => {
       const share = ringTotal > 0 ? Math.abs(item.kwh) / ringTotal : 0;
@@ -4032,6 +4032,13 @@ class SmartHomeProCard extends HTMLElement {
       .distribution-legend{grid-area:list;align-content:start;align-self:start;max-height:180px;min-height:0;overflow:auto}
       .distribution-trend-full{grid-area:trend;min-width:0;width:100%}
       .distribution-trend-full .distribution-trend{margin-top:4px}
+      /* Compact upper distribution row: both rings and device lists start at the top. */
+      .distribution-content{grid-template-rows:max-content max-content;align-content:start;align-items:start;row-gap:2px}
+      .power-distribution-orbit,.energy-breakdown-orbit{align-self:start;margin:0 auto}
+      .distribution-legend{align-self:start;align-content:start;max-height:180px;padding-top:0}
+      .distribution-trend-full{align-self:start;margin-top:0}
+      .distribution-trend-full .distribution-trend{margin-top:0;padding-top:8px}
+
 
       .distribution-legend-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;color:#dce8f4;font-size:12px;line-height:1.35}
       .distribution-legend-row i{width:9px;height:9px;border-radius:50%;background:var(--segment-color)}
@@ -4062,7 +4069,7 @@ class SmartHomeProCard extends HTMLElement {
         .energy-comparison-grid{grid-template-columns:1fr}
       }
       @media(max-width:560px){
-        .distribution-content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;grid-template-areas:"ring" "list" "trend";gap:10px}
+        .distribution-content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;grid-template-areas:"ring" "list" "trend";gap:4px}
         .power-distribution-orbit,.energy-breakdown-orbit{max-width:276px}
         .distribution-legend{max-height:180px}
       }
