@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.28";
+const CARD_VERSION = "3.1.29";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2741,14 +2741,16 @@ class SmartHomeProCard extends HTMLElement {
       const tooltip = item.tooltip || `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
       return `<div class="distribution-legend-row" title="${this._esc(tooltip)}"><i style="--segment-color:${color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown)}</strong></div>`;
     });
-    const statusRows = deviceRows.filter(item => item.status).map((item, index) => {
-      const color = "#738196";
-      const tooltip = `${item.label}: ${item.status}`;
-      return `<div class="distribution-legend-row distribution-legend-unavailable" title="${this._esc(tooltip)}"><i style="--segment-color:${color}"></i><span>${this._esc(item.label)}</span><strong>–</strong></div>`;
-    });
-    const unaccountedRow = legendRows.filter((_, index) => legendItems[index]?.unaccounted);
-    const regularLegendRows = legendRows.filter((_, index) => !legendItems[index]?.unaccounted);
-    const legend = [...regularLegendRows, ...statusRows, ...unaccountedRow].join("");
+    // The energy device list shows only actual devices with an available,
+    // non-zero value. Loading/error/zero-value placeholders and the synthetic
+    // unaccounted remainder are deliberately excluded from the device list.
+    const legend = rows.map((item, index) => {
+      const share = ringTotal > 0 ? Math.abs(item.kwh) / ringTotal : 0;
+      const color = palette[index % palette.length];
+      const shown = mode === "percent" ? `${(share * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : `${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
+      const tooltip = `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
+      return `<div class="distribution-legend-row" title="${this._esc(tooltip)}"><i style="--segment-color:${color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown)}</strong></div>`;
+    }).join("");
     const status = !selectedHouseId ? "Bitte unter Einstellungen → Energie eine Leistungsquelle „Hausverbrauch“ auswählen." : houseFailed ? "Haus-Gesamtverbrauch: Statistik nicht verfügbar" : houseLoading || !houseStats ? "Lade Haus-Gesamtverbrauch …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !deviceRows.length ? "Keine Geräte ausgewählt." : failed ? "Gerätestatistiken nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : !rows.length ? `Für ${periodLabel} liegen keine von null abweichenden Einzelverbräuche vor.` : "";
     return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : ""}<div class="distribution-content">${selectedHouseId ? `<div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div>` : ""}<div class="distribution-legend">${legend}</div><div class="distribution-trend-full">${this._distributionTrendMarkup(trendKey, `Energieverlauf · ${periodLabel}`, period)}</div></div></section>`;
   }
@@ -4032,12 +4034,13 @@ class SmartHomeProCard extends HTMLElement {
       .distribution-legend{grid-area:list;align-content:start;align-self:start;max-height:180px;min-height:0;overflow:auto}
       .distribution-trend-full{grid-area:trend;min-width:0;width:100%}
       .distribution-trend-full .distribution-trend{margin-top:4px}
-      /* Compact upper distribution row: both rings and device lists start at the top. */
-      .distribution-content{grid-template-rows:max-content max-content;align-content:start;align-items:start;row-gap:2px}
-      .power-distribution-orbit,.energy-breakdown-orbit{align-self:start;margin:0 auto}
-      .distribution-legend{align-self:start;align-content:start;max-height:180px;padding-top:0}
+      /* Compact distribution widgets: rings sit at the top and the panels use less page height. */
+      .energy-distribution-panel,.energy-breakdown-panel{padding:10px}
+      .distribution-content{grid-template-rows:max-content max-content;align-content:start;align-items:start;column-gap:10px;row-gap:0;margin-top:2px}
+      .power-distribution-orbit,.energy-breakdown-orbit{align-self:start;max-width:220px;width:100%;margin:0 auto}
+      .distribution-legend{align-self:start;align-content:start;max-height:145px;padding-top:0;gap:6px}
       .distribution-trend-full{align-self:start;margin-top:0}
-      .distribution-trend-full .distribution-trend{margin-top:0;padding-top:8px}
+      .distribution-trend-full .distribution-trend{margin-top:0;padding-top:5px}
 
 
       .distribution-legend-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;color:#dce8f4;font-size:12px;line-height:1.35}
