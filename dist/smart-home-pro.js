@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.36";
+const CARD_VERSION = "3.1.37";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1453,76 +1453,37 @@ class SmartHomeProCard extends HTMLElement {
   }
   _coverGroupControl(covers, areaId) {
     const ids = covers.map(entity => entity.entity_id);
-    const positions = covers.map(entity => Number(entity.stateObj?.attributes?.current_position)).filter(value => Number.isFinite(value) && value >= 0 && value <= 100);
+    const positions = covers
+      .map(entity => entity.stateObj?.attributes?.current_position)
+      .filter(value => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100)
+      .map(Number);
     const position = positions.length ? Math.round(positions.reduce((sum, value) => sum + value, 0) / positions.length) : null;
-    const allClosed = covers.every(entity => entity.stateObj?.state === "closed");
-    const allOpen = covers.every(entity => entity.stateObj?.state === "open");
-    const stateLabel = allClosed ? "Alle geschlossen" : allOpen ? "Alle geöffnet" : "Gemischte Position";
-    return `<article class="popup-device cover-group-control">
-      <div class="cover-group-summary" role="button" tabindex="0" data-cover-group-details="${this._esc(areaId)}" aria-label="Einzelne Rollläden im Raum ${this._esc(this._areaName(areaId))} öffnen" title="Für einzelne Rollläden hier klicken">
-        <span class="cover-group-icon">${this._icon(allClosed ? "mdi:blinds" : "mdi:blinds-open",34)}</span>
-        <div class="cover-group-heading"><strong>Raum-Rollläden</strong><small>${covers.length} ${covers.length === 1 ? "Rollladen" : "Rollläden"} · ${stateLabel}</small></div>
-        <div class="cover-group-position">${position !== null ? `<b>${position} %</b><small>Ø Position</small>` : `<small>Gruppensteuerung</small>`}</div>
-        <span class="cover-group-more" aria-hidden="true">${this._icon("mdi:chevron-right",20)}</span>
+    const states = covers.map(entity => entity.stateObj?.state || "unknown");
+    const moving = states.some(state => state === "opening" || state === "closing");
+    const allClosed = states.length > 0 && states.every(state => state === "closed");
+    const allOpen = states.length > 0 && states.every(state => state === "open");
+    const stateLabel = moving ? "Wird bewegt" : allClosed ? "Alle geschlossen" : allOpen ? "Alle geöffnet" : "Teilweise geöffnet";
+    const icon = allClosed ? "mdi:blinds" : "mdi:blinds-open";
+    const safeIds = this._esc(JSON.stringify(ids));
+    return `<article class="popup-device cover-group-control" aria-label="Gemeinsame Rollladensteuerung">
+      <header class="cover-group-header">
+        <span class="cover-group-icon">${this._icon(icon,28)}</span>
+        <div class="cover-group-heading"><strong>Rollläden</strong><small>${covers.length} ${covers.length === 1 ? "Rollladen" : "Rollläden"} · ${stateLabel}</small></div>
+        <div class="cover-group-position">${position !== null ? `<b data-cover-group-position-value>${position} %</b><small>Position</small>` : `<b>—</b><small>Keine Positionsdaten</small>`}</div>
+      </header>
+      ${position !== null ? `<div class="cover-group-slider-wrap">
+        <div class="cover-group-slider-labels"><span>Geschlossen</span><span>Geöffnet</span></div>
+        <input class="cover-group-slider" type="range" min="0" max="100" step="1" value="${position}" aria-label="Alle Rollläden gemeinsam positionieren" data-cover-group-position="${safeIds}">
+      </div>` : `<div class="cover-group-no-position">Die Rollläden unterstützen keine gemeinsame Positionssteuerung.</div>`}
+      <div class="cover-group-actions" aria-label="Alle Rollläden gleichzeitig steuern">
+        <button type="button" class="cover-command cover-open" data-cover-group-action="open_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:arrow-up",20)}<span>Öffnen</span></button>
+        <button type="button" class="cover-command cover-stop" data-cover-group-action="stop_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:stop",18)}<span>Stopp</span></button>
+        <button type="button" class="cover-command cover-close" data-cover-group-action="close_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:arrow-down",20)}<span>Schließen</span></button>
       </div>
-      <div class="cover-group-actions" aria-label="Alle Rollläden steuern">
-        <button type="button" class="cover-command cover-open" data-cover-group-action="open_cover" data-cover-group-entities="${this._esc(JSON.stringify(ids))}">${this._icon("mdi:chevron-up",22)}<span>Öffnen</span></button>
-        <button type="button" class="cover-command cover-stop" data-cover-group-action="stop_cover" data-cover-group-entities="${this._esc(JSON.stringify(ids))}">${this._icon("mdi:stop",19)}<span>Stopp</span></button>
-        <button type="button" class="cover-command cover-close" data-cover-group-action="close_cover" data-cover-group-entities="${this._esc(JSON.stringify(ids))}">${this._icon("mdi:chevron-down",22)}<span>Schließen</span></button>
-      </div>
-      <div class="cover-group-footnote">${this._icon("mdi:gesture-tap",14)} Kopfbereich antippen für Einzelsteuerungen</div>
+      <div class="cover-group-footnote">${this._icon("mdi:home-outline",14)} Steuert alle Rollläden in diesem Raum</div>
     </article>`;
   }
 
-  _openCoverDetailsPopup(areaId) {
-    const covers = this._areaEntities(areaId).filter(entity => (entity.entity_id || "").startsWith("cover.") && !this._isHidden(entity));
-    if (!covers.length) return;
-    this.shadowRoot.querySelector(".cover-details-overlay")?.remove();
-    const overlay = document.createElement("div");
-    overlay.className = "cover-details-overlay";
-    overlay.innerHTML = `<section class="cover-details-dialog" role="dialog" aria-modal="true" aria-label="Einzelne Rollladensteuerungen">
-      <header><div><small>${this._esc(this._areaName(areaId))}</small><strong>Einzelne Rollladensteuerungen</strong></div><button type="button" class="cover-details-close" aria-label="Schließen">${this._icon("mdi:close",21)}</button></header>
-      <div class="popup-device-grid">${covers.map(entity => this._coverControl(entity)).join("")}</div>
-    </section>`;
-    this.shadowRoot.appendChild(overlay);
-    overlay.addEventListener("click", event => { if (event.target === overlay || event.target.closest(".cover-details-close")) overlay.remove(); });
-    overlay.querySelectorAll("[data-cover-position]").forEach(el => el.addEventListener("change", async () => {
-      const entityId = el.dataset.coverPosition, value = Number(el.value);
-      try { await this._callAllowedService("cover", "set_cover_position", { entity_id: entityId, position: value }); }
-      catch (err) { this._logHomeAssistant("error", `Rollladenposition für ${entityId} konnte nicht gesetzt werden`, err); }
-    }));
-    overlay.querySelectorAll("[data-cover-action][data-cover-entity]").forEach(el => el.addEventListener("click", async () => {
-      try { await this._callAllowedService("cover", el.dataset.coverAction, { entity_id: el.dataset.coverEntity }); }
-      catch (err) { this._logHomeAssistant("error", `Rollladenaktion für ${el.dataset.coverEntity} fehlgeschlagen`, err); }
-    }));
-  }
-
-  _coverControl(entity) {
-    const id = entity.entity_id;
-    const state = entity.stateObj || {};
-    const attrs = state.attributes || {};
-    const rawPosition = Number(attrs.current_position);
-    const hasPosition = attrs.current_position !== null && attrs.current_position !== undefined && attrs.current_position !== "" && Number.isFinite(rawPosition) && rawPosition >= 0 && rawPosition <= 100;
-    const position = hasPosition ? Math.round(rawPosition) : null;
-    const isOpen = state.state === "open";
-    const isClosed = state.state === "closed";
-    const icon = isClosed ? "mdi:blinds" : isOpen ? "mdi:blinds-open" : "mdi:blinds-horizontal";
-    const positionText = hasPosition ? `${position} % geöffnet` : "Position nicht verfügbar";
-    const safeId = this._esc(id);
-    return `<article class="popup-device cover-control ${isOpen ? "is-on" : ""} ${isClosed ? "is-closed" : ""}" data-entity="${safeId}">
-      <div class="cover-control-visual"><span class="cover-control-window">${this._icon(icon,42)}</span><span class="cover-control-status">${this._esc(state.state || "—")}</span></div>
-      <div class="cover-control-main">
-        <div class="cover-control-heading"><strong>${this._esc(this._friendly(entity))}</strong><span class="cover-control-percent">${hasPosition ? `${position} %` : "—"}</span></div>
-        <div class="cover-control-position-label">${this._icon("mdi:blinds-horizontal",16)}<span>${this._esc(positionText)}</span></div>
-        ${hasPosition ? `<input class="cover-position-slider" type="range" min="0" max="100" step="1" value="${position}" aria-label="Position ${this._esc(this._friendly(entity))}" data-cover-position="${safeId}">` : `<div class="cover-position-unavailable">Positionssteuerung nicht verfügbar</div>`}
-        <div class="cover-control-actions">
-          <button type="button" class="cover-command" data-cover-action="open_cover" data-cover-entity="${safeId}" aria-label="Rollladen öffnen" title="Öffnen">${this._icon("mdi:chevron-up",23)}<span>Öffnen</span></button>
-          <button type="button" class="cover-command cover-stop" data-cover-action="stop_cover" data-cover-entity="${safeId}" aria-label="Rollladen stoppen" title="Stopp">${this._icon("mdi:stop",19)}<span>Stopp</span></button>
-          <button type="button" class="cover-command" data-cover-action="close_cover" data-cover-entity="${safeId}" aria-label="Rollladen schließen" title="Schließen">${this._icon("mdi:chevron-down",23)}<span>Schließen</span></button>
-        </div>
-      </div>
-    </article>`;
-  }
 
   _popupControl(e) {
     const id = e.entity_id, domain = id.split(".")[0], state = e.stateObj || {}, attrs = state.attributes || {};
@@ -3483,10 +3444,24 @@ class SmartHomeProCard extends HTMLElement {
       try { await this._callAllowedService("cover", el.dataset.coverGroupAction, { entity_id: ids }); }
       catch (err) { this._logHomeAssistant("error", `Gruppensteuerung cover.${el.dataset.coverGroupAction} fehlgeschlagen`, err); }
     }));
-    this.shadowRoot.querySelectorAll("[data-cover-group-details]").forEach(el => {
-      const openDetails = event => { event.stopPropagation(); this._openCoverDetailsPopup(el.dataset.coverGroupDetails); };
-      el.addEventListener("click", openDetails);
-      el.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openDetails(event); } });
+    this.shadowRoot.querySelectorAll("[data-cover-group-position]").forEach(el => {
+      const value = el.closest(".cover-group-control")?.querySelector("[data-cover-group-position-value]");
+      el.addEventListener("input", () => { if (value) value.textContent = `${Math.round(Number(el.value))} %`; });
+      el.addEventListener("change", async () => {
+        let ids = [];
+        try { ids = JSON.parse(el.dataset.coverGroupPosition || "[]"); } catch (_) { return; }
+        const position = Number(el.value);
+        if (!Array.isArray(ids) || !ids.length || !Number.isFinite(position) || position < 0 || position > 100 ||
+            ids.some(id => !this._isValidEntityId(id) || !id.startsWith("cover."))) return;
+        el.disabled = true;
+        try {
+          await Promise.all(ids.map(entity_id => this._callAllowedService("cover", "set_cover_position", { entity_id, position })));
+        } catch (err) {
+          this._logHomeAssistant("error", "Gemeinsame Rollladenposition konnte nicht gesetzt werden", err);
+        } finally {
+          el.disabled = false;
+        }
+      });
     });
     this.shadowRoot.querySelectorAll("[data-cover-position]").forEach(el => el.addEventListener("change", async () => {
       const entityId = el.dataset.coverPosition;
@@ -4804,18 +4779,45 @@ class SmartHomeProCardEditor extends HTMLElement {
     if (!this._config || !this.shadowRoot) return;
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
     this.shadowRoot.innerHTML = `<style>div{display:grid;gap:8px}label{display:grid;gap:4px}
-      .app .cover-group-control{display:flex;flex-direction:column;gap:13px;padding:16px!important;border:1px solid rgba(72,194,247,.24);border-radius:17px;background:linear-gradient(145deg,rgba(18,43,61,.82),rgba(8,21,34,.72));box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 10px 26px rgba(0,0,0,.12)}
-      .app .cover-group-summary{display:flex;align-items:center;gap:12px;min-height:62px;padding:2px 3px;border-radius:12px;cursor:pointer;outline:none;transition:background .18s ease}.app .cover-group-summary:hover,.app .cover-group-summary:focus-visible{background:rgba(80,190,235,.08)}
-      .app .cover-group-heading{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}.app .cover-group-heading strong{font-size:15px;font-weight:650;letter-spacing:.01em}.app .cover-group-summary small{color:rgba(225,237,244,.68);font-size:11px}
-      .app .cover-group-position{display:flex;align-items:flex-end;flex-direction:column;gap:3px}.app .cover-group-position>b{color:#75d8ff;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.app .cover-group-more{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:rgba(99,190,226,.1);color:#9edff8}
-      .app .cover-group-icon{display:grid;place-items:center;flex:0 0 56px;width:56px;height:56px;border:1px solid rgba(88,202,245,.2);border-radius:15px;background:linear-gradient(145deg,rgba(54,189,242,.2),rgba(54,189,242,.07));color:#76d8ff}
-      .app .cover-group-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding-top:2px}
-      .app .cover-group-actions .cover-command{min-height:48px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(120,174,201,.2);border-radius:12px;background:rgba(45,105,137,.2);color:#e4f6ff;font-weight:600;transition:transform .15s ease,background .15s ease,border-color .15s ease}.app .cover-group-actions .cover-command:active{transform:scale(.97)}
-      .app .cover-group-actions .cover-open{background:rgba(38,151,192,.18);border-color:rgba(71,190,232,.28)}.app .cover-group-actions .cover-close{background:rgba(38,151,192,.12)}.app .cover-group-actions .cover-stop{background:rgba(145,157,171,.13);border-color:rgba(178,190,201,.2)}
-      .app .cover-group-footnote{display:flex;align-items:center;justify-content:center;gap:6px;color:rgba(195,220,234,.5);font-size:10px;letter-spacing:.01em}
-      .cover-details-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,8,14,.78);backdrop-filter:blur(8px)}
-      .cover-details-dialog{width:min(920px,100%);max-height:min(86vh,900px);overflow:auto;padding:18px;border:1px solid rgba(119,176,207,.3);border-radius:18px;background:#0c1926;box-shadow:0 24px 80px rgba(0,0,0,.55)}
-      .cover-details-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.cover-details-dialog>header>div{display:flex;flex-direction:column;gap:4px}.cover-details-dialog>header small{color:#8eb4ca}.cover-details-dialog>header strong{font-size:18px}.cover-details-close{display:grid;place-items:center;width:38px;height:38px;border:1px solid rgba(151,184,207,.25);border-radius:10px;background:rgba(48,116,157,.16);color:#eaf7ff;cursor:pointer}
+      /* Gemeinsame Rollladensteuerung – an Home-Assistant-Tile-Controls angelehnt */
+      .app .cover-group-control{
+        display:flex;flex-direction:column;gap:14px;padding:16px!important;
+        border:1px solid var(--divider-color,rgba(127,151,170,.24));border-radius:16px;
+        background:var(--ha-card-background,var(--card-background-color,rgba(24,36,49,.62)))!important;
+        box-shadow:0 2px 8px rgba(0,0,0,.10)!important
+      }
+      .app .cover-group-header{display:flex;align-items:center;gap:12px;min-width:0}
+      .app .cover-group-heading{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+      .app .cover-group-heading strong{font-size:15px;font-weight:600;letter-spacing:0}
+      .app .cover-group-heading small{font-size:12px;color:var(--secondary-text-color,rgba(225,237,244,.68))}
+      .app .cover-group-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:12px;background:var(--state-cover-active-color,rgba(3,169,244,.13));color:var(--state-cover-active-color,#03a9f4)}
+      .app .cover-group-position{display:flex;align-items:flex-end;flex-direction:column;gap:2px}
+      .app .cover-group-position>b{font-size:21px;line-height:1.1;font-weight:650;font-variant-numeric:tabular-nums;color:var(--primary-text-color,#f1f5f8)}
+      .app .cover-group-position>small{font-size:11px;color:var(--secondary-text-color,rgba(225,237,244,.62))}
+      .app .cover-group-slider-wrap{display:flex;flex-direction:column;gap:7px;padding:0 2px}
+      .app .cover-group-slider-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--secondary-text-color,rgba(225,237,244,.62))}
+      .app .cover-group-slider{width:100%;height:8px;margin:3px 0;accent-color:var(--state-cover-active-color,#03a9f4);cursor:pointer;touch-action:pan-y}
+      .app .cover-group-slider:disabled{opacity:.55;cursor:wait}
+      .app .cover-group-no-position{padding:10px 12px;border-radius:10px;background:var(--secondary-background-color,rgba(127,151,170,.10));font-size:12px;color:var(--secondary-text-color,rgba(225,237,244,.68))}
+      .app .cover-group-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:1px}
+      .app .cover-group-actions .cover-command{
+        min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;
+        border:1px solid var(--divider-color,rgba(127,151,170,.24));border-radius:11px;
+        background:var(--secondary-background-color,rgba(127,151,170,.10));
+        color:var(--primary-text-color,#edf4f8);font:inherit;font-size:13px;font-weight:600;
+        cursor:pointer;transition:background .15s ease,transform .15s ease
+      }
+      .app .cover-group-actions .cover-command:hover{background:var(--ha-card-background,rgba(127,151,170,.18))}
+      .app .cover-group-actions .cover-command:active{transform:scale(.97)}
+      .app .cover-group-actions .cover-open{color:var(--state-cover-active-color,#03a9f4)}
+      .app .cover-group-actions .cover-stop{color:var(--primary-text-color,#edf4f8)}
+      .app .cover-group-actions .cover-close{color:var(--primary-text-color,#edf4f8)}
+      .app .cover-group-footnote{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--secondary-text-color,rgba(195,220,234,.55));font-size:10px}
+      @media(max-width:520px){
+        .app .cover-group-control{padding:13px!important;gap:12px}
+        .app .cover-group-actions{gap:6px}
+        .app .cover-group-actions .cover-command{min-height:42px;font-size:12px}
+      }
 </style><div><label>Titel<input id="title" value="${escapeHtml(this._config.title || "Smart Home Pro")}"></label><label>Wetter-Entität (optional)<input id="weather_entity" value="${escapeHtml(this._config.weather_entity || "")}" placeholder="weather.home"></label><label>Benutzername (optional)<input id="user_name" value="${escapeHtml(this._config.user_name || "")}" placeholder="Automatisch aus Home Assistant"></label></div>`;
     this.shadowRoot.querySelectorAll("input").forEach(input => input.addEventListener("change", () => {
       this._config = { ...this._config, [input.id]: input.value };
