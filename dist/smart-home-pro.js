@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.20";
+const CARD_VERSION = "3.1.22";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2447,7 +2447,7 @@ class SmartHomeProCard extends HTMLElement {
       return `<div class="distribution-legend-row" title="${this._esc(tooltip)}"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown)}</strong></div>`;
     }).join("");
     const houseText = Number.isFinite(houseWatts) ? wattsText(houseWatts) : "nicht verfügbar";
-    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Leistungsverteilung</h2><p>Hausverbrauch: ${houseText}</p></div><div class="energy-breakdown-mode" role="group" aria-label="Darstellung der Leistungsverteilung"><button type="button" data-power-distribution-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-power-distribution-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></header><div class="distribution-content"><div class="power-distribution-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Leistungsverteilung">${rings}</svg><div class="power-distribution-total"><strong>${Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W"}</strong><small>Hausverbrauch</small></div></div><div class="distribution-legend">${legend}</div></div>${this._distributionTrendMarkup(trendKey, "Leistungsverlauf · heute nach Stunden", "day", "W", "power")}</section>`;
+    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Leistungsverteilung</h2><p>Hausverbrauch: ${houseText}</p></div><div class="energy-breakdown-mode" role="group" aria-label="Darstellung der Leistungsverteilung"><button type="button" data-power-distribution-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-power-distribution-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></header><div class="distribution-content"><div class="distribution-left-column"><div class="power-distribution-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Leistungsverteilung">${rings}</svg><div class="power-distribution-total"><strong>${Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W"}</strong><small>Hausverbrauch</small></div></div>${this._distributionTrendMarkup(trendKey, "Leistungsverlauf · heute nach Stunden", "day", "W", "power")}</div><div class="distribution-legend">${legend}</div></div></section>`;
   }
 
   _updatePowerDistributionWidget() {
@@ -2463,94 +2463,101 @@ class SmartHomeProCard extends HTMLElement {
   _ensureEnergyBreakdownStatistics(period, entities) {
     if (!this._hass?.callWS) return null;
     const window = this._energyStatisticsWindow(period);
-    // Energy counters are queried exactly like the room tiles: sum only,
-    // same period bucket, same baseline look-back and the shared delta helper.
     const bucket = period === "day" ? "5minute" : "day";
     const lookbackMs = period === "day" ? 2 * 60 * 60 * 1000 : 2 * 24 * 60 * 60 * 1000;
     const queryStart = new Date(window.start.getTime() - lookbackMs);
     const energyIds = [...new Set((entities || [])
       .filter(entity => entity && !this._isHidden(entity) && this._isEnergyEntity(entity))
       .map(entity => entity.entity_id).filter(Boolean))].sort();
-    const homePowerId = this._energyConfig?.home || "";
-    const homePowerEntity = (entities || []).find(entity => entity?.entity_id === homePowerId) ||
-      (homePowerId && this._hass.states?.[homePowerId]
-        ? { entity_id: homePowerId, stateObj: this._hass.states[homePowerId] }
-        : null);
-    const homeUnit = String(homePowerEntity?.stateObj?.attributes?.unit_of_measurement || "").trim().toLowerCase();
-    const requestHomeMean = Boolean(homePowerId && homePowerEntity && (homeUnit === "w" || homeUnit === "kw"));
-    const ids = [...new Set([...energyIds, ...(requestHomeMean ? [homePowerId] : [])])].sort();
-    const key = `energy-consumption:${period}:${window.start.getTime()}:${ids.join(",")}`;
+    const key = `energy-breakdown-devices:${period}:${window.start.getTime()}:${energyIds.join(",")}`;
     const cached = this._energySummaryStatsCache.get(key);
     if (cached?.expiresAt > Date.now()) return key;
     if (this._energySummaryStatsLoading.has(key)) return key;
     if (this._energySummaryStatsErrors.get(key)?.expiresAt > Date.now()) return key;
-    if (!ids.length) {
+    if (!energyIds.length) {
       this._energySummaryStatsCache.set(key, { values: new Map(), expiresAt: Date.now() + 600000 });
       return key;
     }
-    this._logHomeAssistant("warning", '0001 ${period} #### ${energyIds.join(",")} #### ${homePowerId} ${requestHomeMean}');
 
     this._energySummaryStatsLoading.add(key);
-    const query = (statisticIds, types, periodBucket = bucket) => statisticIds.length
-      ? this._hass.callWS({
-          type: "recorder/statistics_during_period",
-          start_time: queryStart.toISOString(),
-          end_time: window.end.toISOString(),
-          statistic_ids: statisticIds,
-          period: periodBucket,
-          types,
-        })
-      : Promise.resolve({});
-
-    Promise.allSettled([
-      // Do not mix mean with sum: this request is intentionally identical to
-      // the room-tile request for the same energy sensor IDs.
-      query(energyIds, ["sum"]),
-      // The configured house power sensor is a separate power integration.
-      query(requestHomeMean ? [homePowerId] : [], ["mean"]),
-    ]).then(([energyResult, homeResult]) => {
-      if (energyResult.status !== "fulfilled") throw energyResult.reason;
+    this._hass.callWS({
+      type: "recorder/statistics_during_period",
+      start_time: queryStart.toISOString(),
+      end_time: window.end.toISOString(),
+      statistic_ids: energyIds,
+      period: bucket,
+      types: ["sum"],
+    }).then(result => {
       const values = new Map();
-      const energyStatsResult = energyResult.value;
       for (const id of energyIds) {
         const entity = (entities || []).find(item => item?.entity_id === id);
         const unit = String(entity?.stateObj?.attributes?.unit_of_measurement || this._hass.states[id]?.attributes?.unit_of_measurement || "").trim().toLowerCase();
-        const stats = energyStatsResult?.[id] || energyStatsResult?.statistics?.[id] || [];
+        const stats = result?.[id] || result?.statistics?.[id] || [];
         const deltaWh = this._cumulativeEnergyConsumptionWh(stats, unit, window);
         this._logHomeAssistant("warning", `Energieverteilung Diagnose ${id}: period=${period}, bucket=${bucket}, unit=${unit || "keine Einheit"}, count=${Array.isArray(stats) ? stats.length : 0}, first=${JSON.stringify(Array.isArray(stats) && stats.length ? stats[0] : null)}, last=${JSON.stringify(Array.isArray(stats) && stats.length ? stats[stats.length - 1] : null)}, deltaWh=${deltaWh === null ? "null" : deltaWh}`);
         if (deltaWh !== null) values.set(id, { positiveWh: deltaWh, negativeWh: 0, hasData: true });
       }
-
-      if (requestHomeMean && homeResult.status === "fulfilled") {
-        const statsResult = homeResult.value;
-        const stats = statsResult?.[homePowerId] || statsResult?.statistics?.[homePowerId] || [];
-        this._logHomeAssistant("warning", `Energieverteilung Hausverbrauch Diagnose ${homePowerId}: period=${period}, bucket=${bucket}, unit=${homeUnit}, count=${Array.isArray(stats) ? stats.length : 0}, first=${JSON.stringify(Array.isArray(stats) && stats.length ? stats[0] : null)}, last=${JSON.stringify(Array.isArray(stats) && stats.length ? stats[stats.length - 1] : null)}`);
-        const powerMultiplier = homeUnit === "kw" ? 1000 : 1;
-        const points = stats.map(stat => {
-          const rawTime = typeof stat.start === "number" ? stat.start : Date.parse(stat.start);
-          const time = Number.isFinite(rawTime) && rawTime < 1e12 ? rawTime * 1000 : rawTime;
-          const mean = Number(stat.mean);
-          return { time, mean };
-        }).filter(point => Number.isFinite(point.time) && Number.isFinite(point.mean))
-          .filter(point => point.time >= window.start.getTime() && point.time <= window.end.getTime())
-          .sort((a, b) => a.time - b.time);
-        let wattHours = 0;
-        for (let index = 0; index < points.length; index++) {
-          const point = points[index];
-          const nextTime = points[index + 1]?.time || window.end.getTime();
-          const durationHours = Math.max(0, Math.min(nextTime, window.end.getTime()) - point.time) / 3600000;
-          wattHours += Math.max(0, point.mean * powerMultiplier) * durationHours;
-        }
-        if (wattHours > 0) values.set(homePowerId, { positiveWh: wattHours, negativeWh: 0, hasData: true });
-      } else if (requestHomeMean && homeResult.status === "rejected") {
-        this._logHomeAssistant("warning", "Hausverbrauchs-Leistungsstatistik konnte nicht geladen werden", homeResult.reason);
-      }
-
       this._energySummaryStatsCache.set(key, { values, expiresAt: Date.now() + 600000 });
       this._energySummaryStatsErrors.delete(key);
     }).catch(err => {
       this._energySummaryStatsErrors.set(key, { error: err, expiresAt: Date.now() + 300000 });
-      this._logHomeAssistant("warning", "Energieverbrauchsstatistiken konnten nicht geladen werden", err);
+      this._logHomeAssistant("warning", "Energieverteilung-Gerätestatistiken konnten nicht geladen werden", err);
+    }).finally(() => {
+      this._energySummaryStatsLoading.delete(key);
+      if (this._page === "energy") this._render();
+    });
+    return key;
+  }
+
+  // Independent source and calculation for the total shown in the center of
+  // the energy ring. It deliberately does not depend on device-list statistics.
+  _ensureEnergyHouseTotalStatistics(period, homePowerEntity) {
+    if (!this._hass?.callWS || !homePowerEntity?.id) return null;
+    const id = homePowerEntity.id;
+    const unit = String(homePowerEntity.state?.attributes?.unit_of_measurement || this._hass.states?.[id]?.attributes?.unit_of_measurement || "").trim().toLowerCase();
+    if (unit !== "w" && unit !== "kw") return null;
+    const window = this._energyStatisticsWindow(period);
+    const bucket = period === "day" ? "5minute" : "day";
+    const lookbackMs = period === "day" ? 2 * 60 * 60 * 1000 : 2 * 24 * 60 * 60 * 1000;
+    const queryStart = new Date(window.start.getTime() - lookbackMs);
+    const key = `energy-house-total:${period}:${window.start.getTime()}:${id}:${bucket}`;
+    const cached = this._energySummaryStatsCache.get(key);
+    if (cached?.expiresAt > Date.now()) return key;
+    if (this._energySummaryStatsLoading.has(key) || this._energySummaryStatsErrors.get(key)?.expiresAt > Date.now()) return key;
+    this._energySummaryStatsLoading.add(key);
+    this._hass.callWS({
+      type: "recorder/statistics_during_period",
+      start_time: queryStart.toISOString(),
+      end_time: window.end.toISOString(),
+      statistic_ids: [id],
+      period: bucket,
+      types: ["mean"],
+    }).then(result => {
+      const stats = result?.[id] || result?.statistics?.[id] || [];
+      this._logHomeAssistant("warning", `Energieverteilung Haus-Gesamtverbrauch ${id}: period=${period}, bucket=${bucket}, unit=${unit}, count=${Array.isArray(stats) ? stats.length : 0}, first=${JSON.stringify(Array.isArray(stats) && stats.length ? stats[0] : null)}, last=${JSON.stringify(Array.isArray(stats) && stats.length ? stats[stats.length - 1] : null)}`);
+      const multiplier = unit === "kw" ? 1000 : 1;
+      const points = (Array.isArray(stats) ? stats : []).map(stat => {
+        const rawTime = typeof stat.start === "number" ? stat.start : Date.parse(stat.start);
+        const time = Number.isFinite(rawTime) && rawTime < 1e12 ? rawTime * 1000 : rawTime;
+        const mean = Number(stat.mean);
+        return { time, mean };
+      }).filter(point => Number.isFinite(point.time) && Number.isFinite(point.mean))
+        .filter(point => point.time >= window.start.getTime() && point.time <= window.end.getTime())
+        .sort((a, b) => a.time - b.time);
+      let wattHours = 0;
+      for (let index = 0; index < points.length; index++) {
+        const point = points[index];
+        const nextTime = points[index + 1]?.time || window.end.getTime();
+        const durationHours = Math.max(0, Math.min(nextTime, window.end.getTime()) - point.time) / 3600000;
+        wattHours += Math.max(0, point.mean * multiplier) * durationHours;
+      }
+      const values = new Map();
+      if (Number.isFinite(wattHours)) values.set(id, { positiveWh: Math.max(0, wattHours), negativeWh: 0, hasData: true });
+      this._energySummaryStatsCache.set(key, { values, expiresAt: Date.now() + 600000 });
+      this._energySummaryStatsErrors.delete(key);
+    }).catch(err => {
+      this._energySummaryStatsErrors.set(key, { error: err, expiresAt: Date.now() + 300000 });
+      this._logHomeAssistant("warning", "Statistik für den Energie-Haus-Gesamtverbrauch konnten nicht geladen werden", err);
     }).finally(() => {
       this._energySummaryStatsLoading.delete(key);
       if (this._page === "energy") this._render();
@@ -2647,7 +2654,7 @@ class SmartHomeProCard extends HTMLElement {
     return `<section class="distribution-trend"><div class="distribution-trend-head"><h3>${this._esc(title)}</h3><strong>${total.toLocaleString("de-DE",{maximumFractionDigits:2})} ${this._esc(valueLabel)}</strong></div><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${this._esc(title)}"><line x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}" class="distribution-trend-axis"/>${bars}<g class="distribution-trend-labels">${labels}</g></svg></section>`;
   }
 
-  _energyBreakdownMarkup(entities, statsKey, selectedGroups = [], trendKey = null) {
+  _energyBreakdownMarkup(entities, statsKey, selectedGroups = [], trendKey = null, houseTotalKey = null) {
     const period = this._energyBreakdownPeriod;
     const stats = statsKey ? this._energySummaryStatsCache.get(statsKey) : null;
     const loading = statsKey && this._energySummaryStatsLoading.has(statsKey);
@@ -2659,11 +2666,15 @@ class SmartHomeProCard extends HTMLElement {
       return Number.isFinite(wh) && wh > 0 ? wh / 1000 : 0;
     };
 
-    // The configured "Hausverbrauch" power source is integrated from its
-    // long-term mean-power statistics into kWh for the selected period.
+    // Read the house total from its own independent statistics cache.
+    const houseStats = houseTotalKey ? this._energySummaryStatsCache.get(houseTotalKey) : null;
+    const houseLoading = houseTotalKey && this._energySummaryStatsLoading.has(houseTotalKey);
+    const houseFailed = houseTotalKey && this._energySummaryStatsErrors.has(houseTotalKey);
     const housePower = this._energyPowerEntity(null, "home");
     const selectedHouseId = housePower?.id || "";
-    const houseTotal = selectedHouseId ? readKwh(selectedHouseId) : 0;
+    const houseReading = selectedHouseId ? houseStats?.values.get(selectedHouseId) : null;
+    const houseWh = houseReading ? houseReading.positiveWh + houseReading.negativeWh : 0;
+    const houseTotal = Number.isFinite(houseWh) && houseWh > 0 ? houseWh / 1000 : 0;
 
     // Keep the shared selected-device list as the source of truth. Devices
     // remain visible even when they have no energy sensor or no positive
@@ -2678,36 +2689,10 @@ class SmartHomeProCard extends HTMLElement {
         const status = !energyEntities.length ? "Kein Energiesensor vorhanden" : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Statistik wird geladen" : kwh <= 0 ? "Kein positiver Verbrauchswert im gewählten Zeitraum" : "";
         return { id: group.deviceId, label, kwh, status, hasEnergySensor: energyEntities.length > 0 };
       });
-    const selectedRows = deviceRows.filter(item => item.kwh > 0);
-    const individuallyVisible = selectedRows.filter(item =>
-      houseTotal > 0 && (item.kwh / houseTotal) * 100 > 1
-    );
-    const smallConsumers = selectedRows.filter(item =>
-      houseTotal > 0 && (item.kwh / houseTotal) * 100 <= 1
-    );
-    const selectedSensorTotal = selectedRows.reduce((sum, item) => sum + item.kwh, 0);
-    const smallConsumersTotal = smallConsumers.reduce((sum, item) => sum + item.kwh, 0);
-    const notIndividuallyMeasured = Math.max(0, houseTotal - selectedSensorTotal);
+    // The list and ring contain only individually selected devices.
+    // No synthetic "Weitere Verbraucher" or "Nicht einzeln erfasst" rows.
+    const rows = deviceRows.filter(item => item.kwh > 0);
 
-    const rows = individuallyVisible.slice();
-    if (smallConsumersTotal > 0.0001) {
-      rows.push({
-        id: "__other_consumers__",
-        label: "Weitere Verbraucher",
-        kwh: smallConsumersTotal,
-        tooltip: smallConsumers.map(item => `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`).join("\n")
-      });
-    }
-    if (notIndividuallyMeasured > 0.0001) {
-      rows.push({
-        id: "__not_individually_measured__",
-        label: "Nicht einzeln erfasst",
-        kwh: notIndividuallyMeasured,
-        tooltip: `Hausverbrauch (${houseTotal.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh) minus ausgewählte sichtbare Energiesensoren (${selectedSensorTotal.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh).`
-      });
-    }
-
-    const total = houseTotal;
     const periodLabel = period === "day" ? "heute" : period === "month" ? "diesen Monat" : "dieses Jahr";
     const mode = this._energyBreakdownMode;
     const palette = ["#45c8e8", "#8bd17c", "#f4bd55", "#aa91ed", "#ef8e9b", "#5c9de8", "#70c7ae", "#c2a46d", "#a4b5c8", "#d88b45", "#77a8d8", "#b3cf65"];
@@ -2717,7 +2702,7 @@ class SmartHomeProCard extends HTMLElement {
     const rings = rows.map((item, index) => {
       const share = total > 0 ? item.kwh / total : 0;
       const length = circumference * share;
-      const color = item.id === "__not_individually_measured__" ? "#596575" : palette[index % palette.length];
+      const color = palette[index % palette.length];
       const title = item.tooltip || `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
       const ring = `<circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="${color}" stroke-width="19" stroke-dasharray="${length.toFixed(3)} ${(circumference - length).toFixed(3)}" stroke-dashoffset="${(-offset).toFixed(3)}" transform="rotate(-90 ${centerX} ${centerY})"><title>${this._esc(title)}</title></circle>`;
       offset += length;
@@ -2725,7 +2710,7 @@ class SmartHomeProCard extends HTMLElement {
     }).join("");
     const legendRows = rows.map((item, index) => {
       const share = total > 0 ? item.kwh / total : 0;
-      const color = item.id === "__not_individually_measured__" ? "#596575" : palette[index % palette.length];
+      const color = palette[index % palette.length];
       const shown = mode === "percent" ? `${(share * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : `${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
       const tooltip = item.tooltip || `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
       return `<div class="distribution-legend-row" title="${this._esc(tooltip)}"><i style="--segment-color:${color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown)}</strong></div>`;
@@ -2736,8 +2721,8 @@ class SmartHomeProCard extends HTMLElement {
       return `<div class="distribution-legend-row distribution-legend-unavailable" title="${this._esc(tooltip)}"><i style="--segment-color:${color}"></i><span>${this._esc(item.label)}</span><strong>–</strong></div>`;
     });
     const legend = [...legendRows, ...statusRows].join("");
-    const status = !deviceRows.length ? "Keine Geräte ausgewählt." : !selectedHouseId ? "Bitte unter Einstellungen → Energie eine Leistungsquelle „Hausverbrauch“ auswählen." : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !rows.length ? `Für ${periodLabel} liegen keine Verbrauchswerte vor.` : "";
-    return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : ""}${deviceRows.length ? `<div class="distribution-content"><div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div><div class="distribution-legend">${legend}</div></div>` : ""}${this._distributionTrendMarkup(trendKey, `Energieverlauf · ${periodLabel}`, period)}</section>`;
+    const status = !selectedHouseId ? "Bitte unter Einstellungen → Energie eine Leistungsquelle „Hausverbrauch“ auswählen." : houseFailed ? "Haus-Gesamtverbrauch: Statistik nicht verfügbar" : houseLoading || !houseStats ? "Lade Haus-Gesamtverbrauch …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !deviceRows.length ? "Keine Geräte ausgewählt." : failed ? "Gerätestatistiken nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : !rows.length ? `Für ${periodLabel} liegen keine positiven Einzelverbräuche vor.` : "";
+    return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : ""}<div class="distribution-content"><div class="distribution-left-column">${selectedHouseId ? `<div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div>` : ""}${this._distributionTrendMarkup(trendKey, `Energieverlauf · ${periodLabel}`, period)}</div><div class="distribution-legend">${legend}</div></div></section>`;
   }
 
   _energyView() {
@@ -2774,6 +2759,7 @@ class SmartHomeProCard extends HTMLElement {
     if (housePowerEntity?.id) breakdownEntityIds.add(housePowerEntity.id);
     const breakdownStatsEntities = [...breakdownEntityIds].map(id => this._entities.find(entity => entity.entity_id === id) || { entity_id: id, stateObj: this._hass?.states?.[id] }).filter(entity => entity.stateObj || this._hass?.states?.[entity.entity_id]);
     const breakdownStatsKey = this._ensureEnergyBreakdownStatistics(this._energyBreakdownPeriod, breakdownStatsEntities);
+    const houseTotalStatsKey = this._ensureEnergyHouseTotalStatistics(this._energyBreakdownPeriod, housePower);
     const powerTrendKey = this._ensureDistributionTrendStatistics("day", homePower, "power");
     const energyTrendKey = this._ensureDistributionTrendStatistics(this._energyBreakdownPeriod, homePower, "energy");
     const solarProducing = Number.isFinite(Number(solarPower?.state?.state)) && Number(solarPower.state.state) > 0.01;
@@ -2800,7 +2786,7 @@ class SmartHomeProCard extends HTMLElement {
         </div>
       </div>
       <div class="energy-comparison-grid">${this._powerDistributionMarkup(homePower, powerTrendKey)}
-      ${this._energyBreakdownMarkup(energyConsumptionSensors, breakdownStatsKey, sharedDeviceGroups.filter(group => selectedDeviceIds.has(group.deviceId)), energyTrendKey)}</div>
+      ${this._energyBreakdownMarkup(energyConsumptionSensors, breakdownStatsKey, sharedDeviceGroups.filter(group => selectedDeviceIds.has(group.deviceId)), energyTrendKey, houseTotalStatsKey)}</div>
       <section class="energy-summary"><header class="energy-summary-head"><h2>Weitere Informationen</h2>${this._choiceControl("energy-summary-period","Zeitraum",this._energySummaryPeriod,summaryPeriodOptions)}</header><div class="energy-summary-grid">
         ${this._summaryTile("solar","Solarerzeugung",summaryEntities,"mdi:solar-power")}
         ${this._summaryTile("grid","Netzbezug",summaryEntities,"mdi:transmission-tower-import")}
@@ -4006,7 +3992,9 @@ class SmartHomeProCard extends HTMLElement {
       .energy-comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
       .energy-comparison-grid>.energy-distribution-panel,.energy-comparison-grid>.energy-breakdown-panel{min-width:0;margin:0;height:100%;box-sizing:border-box}
       @media(max-width:760px){.energy-comparison-grid{grid-template-columns:1fr}}
-      .distribution-content{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,0.85fr);align-items:start;gap:14px;min-width:0;margin-top:8px}
+      .distribution-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:14px;min-width:0;margin-top:8px}
+      .distribution-left-column{display:grid;grid-template-rows:auto auto;align-content:start;gap:0;min-width:0}
+      .distribution-left-column>.distribution-trend{margin-top:12px}
       .distribution-legend{display:grid;align-content:center;gap:9px;min-width:0;max-height:300px;overflow:auto;padding:4px 3px 4px 0}
       .distribution-legend-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;color:#dce8f4;font-size:12px;line-height:1.35}
       .distribution-legend-row i{width:9px;height:9px;border-radius:50%;background:var(--segment-color)}
@@ -4038,6 +4026,7 @@ class SmartHomeProCard extends HTMLElement {
       }
       @media(max-width:560px){
         .distribution-content{grid-template-columns:minmax(0,1fr);gap:10px}
+        .distribution-left-column{gap:0}
         .power-distribution-orbit,.energy-breakdown-orbit{max-width:340px}
         .distribution-legend{max-height:220px}
       }

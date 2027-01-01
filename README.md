@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.20**
+**Version 3.1.22**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -333,33 +333,31 @@ die Summe der erfassten Sensorleistung. Unter Ring und Geräteliste zeigt ein Di
 
 ### Energieverteilung
 
-Ein Ringdiagramm zeigt links die Verbrauchswerte der ausgewählten Geräte für
-**Tag** (heute), **Monat** (laufender Monat) oder **Jahr** (laufendes Jahr).
-Rechts daneben steht eine scrollbare Liste mit denselben ausgewählten Geräten
-wie in der **Leistungsverteilung**. Geräte bleiben auch dann in der Liste,
-wenn kein Energiesensor oder für den gewählten Zeitraum kein positiver
-Verbrauchswert vorhanden ist. Mehrere Energiesensoren desselben Geräts werden
-zu einem Gerätewert addiert. Als Gesamtwert und Bezugsgröße dient der aus dem
-unter **Einstellungen → Energie → Leistungsquellen → Hausverbrauch**
-ausgewählten Leistungssensor anhand der Langzeitstatistiken integrierte
-Hausverbrauch. In der Kreismitte steht dieser Haus-Gesamtverbrauch in kWh. Unter dem Ring und der Geräteliste zeigt das Verlaufsdiagramm den integrierten Gesamtverbrauch: bei Tag stündlich, bei Monat nach Tagen und bei Jahr nach Monaten.
+Ein Ringdiagramm zeigt links die Verbrauchswerte der einzeln ausgewählten
+Geräte für **Tag** (heute), **Monat** (laufender Monat) oder **Jahr**
+(laufendes Jahr). Rechts daneben steht eine scrollbare Liste mit denselben
+ausgewählten Geräten wie in der **Leistungsverteilung**. Geräte bleiben
+auch dann in der Liste, wenn kein Energiesensor oder für den gewählten
+Zeitraum kein positiver Verbrauchswert vorhanden ist. Mehrere
+Energiesensoren desselben Geräts werden zu einem Gerätewert addiert.
 
-Einzelne Geräte werden separat am Kreis beschriftet, wenn ihr Verbrauch
-**mehr als 1 %** des Haus-Gesamtverbrauchs beträgt. Es gibt zwei getrennte
-Sammelanteile:
+Die Berechnung des **Haus-Gesamtverbrauchs in der Kreismitte** ist vollständig
+von der Berechnung der Geräteliste getrennt. Sie verwendet ausschließlich
+den unter **Einstellungen → Energie → Leistungsquellen → Hausverbrauch**
+ausgewählten Leistungssensor und integriert dessen `mean`-Langzeitstatistiken
+für den gewählten Zeitraum in kWh. Die Statistikabfrage und Auswertung des
+Haus-Gesamtverbrauchs erfolgen in eigenen Funktionen und einem eigenen Cache.
+Fehler oder fehlende Statistikdaten einzelner Geräte beeinflussen daher
+nicht die Berechnung des Werts in der Kreismitte.
 
-- **Weitere Verbraucher:** Summe aller ausgewählten und sichtbaren Geräte,
-  deren jeweiliger Verbrauch höchstens **1 %** des Haus-Gesamtverbrauchs
-  beträgt. Beim Überfahren des Kreisabschnitts mit der Maus werden die
-  enthaltenen Geräte einschließlich ihrer Verbrauchswerte aufgelistet.
-- **Nicht einzeln erfasst:** Haus-Gesamtverbrauch abzüglich der Summe
-  **aller** ausgewählten und sichtbaren Energiesensoren – also auch der
-  kleinen Verbraucher aus **Weitere Verbraucher**. Der Mouse-over erläutert
-  die Berechnung.
+Die Geräteliste enthält ausschließlich einzeln ausgewählte Geräte. Die
+Sammelzeilen **Weitere Verbraucher** und **Nicht einzeln erfasst** werden
+nicht mehr angezeigt. **%** und **Wert** wechseln die Darstellung der
+einzelnen Geräte; Zeitraum und Darstellungsmodus werden gespeichert.
 
-Damit wird der nicht einzeln erfasste Anteil nicht mehr mit den kleinen
-Verbrauchern vermischt. **%** und **Wert** wechseln die Beschriftung;
-Zeitraum und Darstellung werden gespeichert.
+Unter dem Ring auf der linken Seite zeigt das Verlaufsdiagramm den integrierten
+Haus-Gesamtverbrauch: bei **Tag** stündlich, bei **Monat** nach Tagen und bei
+**Jahr** nach Monaten.
 
 ### Weitere Informationen
 
@@ -534,13 +532,19 @@ Auswertung anderer Sensoren.
 ## Versions- und Funktionshinweise
 
 ### Version 3.x.x
-- Die Ringdiagramme in Leistungsverteilung und Energieverteilung sind oben bündig ausgerichtet; die Legenden bleiben daneben.
-- Unter der Leistungsverteilung erscheint ein Stundenverlauf der Haus-Gesamtleistung für den aktuellen Tag. Die Anzeige basiert auf den Home-Assistant-`mean`-Langzeitstatistiken des ausgewählten Hausverbrauchs-Leistungssensors.
-- Unter der Energieverteilung erscheint der Verlauf des integrierten Haus-Gesamtverbrauchs. Für Tag werden Stunden, für Monat Tage und für Jahr Monate dargestellt. Die Werte werden aus den `mean`-Statistiken des Hausverbrauchs-Leistungssensors zeitanteilig in kWh integriert.
-- Fehlende oder noch ladende Verlaufsstatistiken werden im jeweiligen Widget kenntlich gemacht; sie verhindern nicht die Darstellung der Ringdiagramme.
-- Leistungssensoren werden nur bei exakt `W` oder `kW` (oder Geräteklasse `power`) erkannt. Sensoren mit Einheiten wie `W/m²` werden aus der automatischen Leistungssensorgruppe ausgeschlossen. Ungültige Einheiten brechen die Statistikverarbeitung anderer Sensoren nicht mehr ab.
-- Statistikdiagnosen für Energie- und Hausverbrauchssensoren werden als WARNING in das Home-Assistant-Systemprotokoll geschrieben. Pro Sensor werden Anzahl, erster und letzter Statistikpunkt sowie der berechnete Verbrauch protokolliert.
-- Das Ringdiagramm der Leistungsverteilung bleibt auch dann sichtbar, wenn aktuell keine ausgewählten Einzelgeräte positive Leistung melden. Der Hausverbrauch in der Kreismitte wird unabhängig davon angezeigt, sofern der konfigurierte Hausverbrauchssensor einen gültigen Wert liefert.
+
+- Layout der Widgets **Leistungsverteilung** und **Energieverteilung** angepasst: Ringdiagramm oben links, Verlaufsdiagramm direkt darunter und Verbraucherliste rechts daneben über die gemeinsame Höhe.
+- Die Verlaufsdiagramme bleiben unter dem Ring in der linken Spalte; die Legende wird nicht mehr oberhalb des Verlaufs über die gesamte Widgetbreite angeordnet.
+- Auf schmalen Displays werden Ring, Verlauf und Liste responsiv untereinander dargestellt.
+Berechnung und Darstellung des Haus-Gesamtverbrauchs in der Mitte des Energierings sind vollständig in eigene Funktionen ausgelagert. Die Statistikabfrage, Auswertung und Cache-Verwaltung sind unabhängig von der Statistikberechnung der einzelnen Geräte in der Verbraucherliste.
+Die Verbraucherliste und die Ringsegmente zeigen nur noch einzeln ausgewählte Geräte. Die Sammelpositionen **Weitere Verbraucher** und **Nicht einzeln erfasst** wurden entfernt.
+Die Ringdiagramme in Leistungsverteilung und Energieverteilung sind oben bündig ausgerichtet; die Legenden bleiben daneben.
+Unter der Leistungsverteilung erscheint ein Stundenverlauf der Haus-Gesamtleistung für den aktuellen Tag. Die Anzeige basiert auf den Home-Assistant-`mean`-Langzeitstatistiken des ausgewählten Hausverbrauchs-Leistungssensors.
+Unter der Energieverteilung erscheint der Verlauf des integrierten Haus-Gesamtverbrauchs. Für Tag werden Stunden, für Monat Tage und für Jahr Monate dargestellt. Die Werte werden aus den `mean`-Statistiken des Hausverbrauchs-Leistungssensors zeitanteilig in kWh integriert.
+Fehlende oder noch ladende Verlaufsstatistiken werden im jeweiligen Widget kenntlich gemacht; sie verhindern nicht die Darstellung der Ringdiagramme.
+Leistungssensoren werden nur bei exakt `W` oder `kW` (oder Geräteklasse `power`) erkannt. Sensoren mit Einheiten wie `W/m²` werden aus der automatischen Leistungssensorgruppe ausgeschlossen. Ungültige Einheiten brechen die Statistikverarbeitung anderer Sensoren nicht mehr ab.
+Statistikdiagnosen für Energie- und Hausverbrauchssensoren werden als WARNING in das Home-Assistant-Systemprotokoll geschrieben. Pro Sensor werden Anzahl, erster und letzter Statistikpunkt sowie der berechnete Verbrauch protokolliert.
+Das Ringdiagramm der Leistungsverteilung bleibt auch dann sichtbar, wenn aktuell keine ausgewählten Einzelgeräte positive Leistung melden. Der Hausverbrauch in der Kreismitte wird unabhängig davon angezeigt, sofern der konfigurierte Hausverbrauchssensor einen gültigen Wert liefert.
 - Die Ringdiagramme in den Widgets „Leistungsverteilung“ und „Energieverteilung“ werden größer dargestellt. Dafür wurde ihnen innerhalb der Widget-Inhalte mehr Breite zugewiesen und die maximale Kreisgröße erhöht. Auf kleinen Displays bleibt die Darstellung responsiv; auch dort wurde die maximale Größe leicht angehoben.
 - Energiesensoren in der Energieverteilung werden separat und ausschließlich mit `sum`-Statistiken abgefragt – identisch zur Statistikabfrage der Raumkacheln.
 - Die `mean`-Abfrage für den konfigurierten Hausverbrauchs-Leistungssensor erfolgt separat, damit sie die Energiesensor-Abfrage nicht beeinflusst.
