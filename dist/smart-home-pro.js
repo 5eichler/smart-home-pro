@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.32";
+const CARD_VERSION = "3.1.33";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -4713,10 +4713,10 @@ class SmartHomeProCard extends HTMLElement {
       }
       .energy-breakdown-orbit{position:relative;width:100%;max-width:460px;aspect-ratio:1;margin:0 auto}
       .energy-breakdown-orbit svg{display:block;width:100%;height:100%;overflow:visible}
-      /* 3.1.31: Beide Verteilungsringe erhalten eine feste maximale Fläche von 300 px. */
-      .distribution-content .power-distribution-orbit,.distribution-content .energy-breakdown-orbit{width:100%;max-width:300px!important;justify-self:center!important;transform:translateY(-50px)!important}
+      /* 3.1.33: Verteilungsringe 300 px; Position und Diagrammabstand weiter verdichtet. */
+      .distribution-content .power-distribution-orbit,.distribution-content .energy-breakdown-orbit{width:100%;max-width:300px!important;justify-self:center!important;transform:translateY(-60px)!important}
       @media(max-width:520px){.distribution-content .power-distribution-orbit,.distribution-content .energy-breakdown-orbit{max-width:300px!important}}
-      .distribution-content .distribution-trend-full{margin-top:-50px!important}
+      .distribution-content .distribution-trend-full{margin-top:-80px!important}
       .energy-breakdown-panel .energy-breakdown-total{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;text-align:center}
       .energy-breakdown-panel .energy-breakdown-total strong{font-size:20px;line-height:1.15;color:#f1f7ff;font-variant-numeric:tabular-nums}
       .energy-breakdown-panel .energy-breakdown-total small{font-size:10px;color:#b8cbe0}
