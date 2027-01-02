@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.43";
+const CARD_VERSION = "3.1.44";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -4862,36 +4862,39 @@ class SmartHomeProCardEditor extends HTMLElement {
         .app .cover-group-actions .cover-command{min-height:42px;font-size:12px}
       }
 
-      /* v3.1.43: Rollladenwidget verbindlich in drei Zeilen aufteilen. */
-      .app .cover-group-control{
-        display:grid!important;
-        grid-template-columns:minmax(0,1fr)!important;
-        grid-template-rows:auto auto auto!important;
+      /* v3.1.44: Robuste vertikale Anordnung – Flex-Spalte statt Grid-Zeilen. */
+      .app article.popup-device.cover-group-control{
+        display:flex!important;
+        flex-direction:column!important;
+        flex-wrap:nowrap!important;
         align-items:stretch!important;
-        justify-items:stretch!important;
+        justify-content:flex-start!important;
         gap:14px!important;
         width:100%!important;
         min-width:0!important;
         box-sizing:border-box!important;
       }
-      .app .cover-group-control>.cover-group-header{
-        grid-column:1!important;grid-row:1!important;
+      .app article.popup-device.cover-group-control>.cover-group-header{
+        order:1!important;
         display:grid!important;
+        flex:0 0 auto!important;
         grid-template-columns:48px 1px minmax(0,1fr) auto!important;
         align-items:center!important;
         width:100%!important;min-width:0!important;
         margin:0!important;
       }
-      .app .cover-group-control>.cover-group-slider-wrap,
-      .app .cover-group-control>.cover-group-no-position{
-        grid-column:1!important;grid-row:2!important;
+      .app article.popup-device.cover-group-control>.cover-group-slider-wrap,
+      .app article.popup-device.cover-group-control>.cover-group-no-position{
+        order:2!important;
         display:flex!important;flex-direction:column!important;
+        flex:0 0 auto!important;
         width:100%!important;min-width:0!important;
         box-sizing:border-box!important;margin:0!important;
       }
-      .app .cover-group-control>.cover-group-actions{
-        grid-column:1!important;grid-row:3!important;
+      .app article.popup-device.cover-group-control>.cover-group-actions{
+        order:3!important;
         display:grid!important;
+        flex:0 0 auto!important;
         grid-template-columns:repeat(3,minmax(0,1fr))!important;
         width:100%!important;min-width:0!important;
         margin:0!important;
