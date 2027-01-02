@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.41";
+const CARD_VERSION = "3.1.43";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -2454,7 +2454,6 @@ class SmartHomeProCard extends HTMLElement {
     const legend = segments.map(item => `<div class="distribution-legend-row" title="${this._esc(`${item.label}: ${item.valueText} · ${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`)}"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown(item))}</strong></div>`).join("");
     const detailRows = [
       ...raw.map((item, index) => ({ ...item, color: palette[index % palette.length] })),
-      ...(other.length ? [{ label: "Weitere Geräte", valueText: wattsText(other.reduce((sum, item) => sum + item.value, 0)), share: other.reduce((sum, item) => sum + item.share, 0), color: "#8795a7" }] : []),
       { label: "Nicht einzeln erfasst", valueText: missing === null ? "– W" : wattsText(missing), share: remainder, color: "#3e4a59" }
     ];
     const popupRows = detailRows.map(item => `<div class="distribution-detail-row"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(item.valueText)}</strong><b>${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</b></div>`).join("");
@@ -2722,7 +2721,6 @@ class SmartHomeProCard extends HTMLElement {
     const legend = displayItems.map(item => `<div class="distribution-legend-row" title="${this._esc(`${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh · ${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`)}"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown(item))}</strong></div>`).join("");
     const detailRows = [
       ...rows.map((item, index) => ({ label: item.label, valueText: `${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`, share: ringTotal > 0 ? Math.abs(item.kwh) / ringTotal * 100 : 0, color: palette[index % palette.length] })),
-      ...(other.length ? [{ label: "Weitere Geräte", valueText: `${other.reduce((sum, item) => sum + item.kwh, 0).toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`, share: ringTotal > 0 ? other.reduce((sum, item) => sum + Math.abs(item.kwh), 0) / ringTotal * 100 : 0, color: "#8795a7" }] : []),
       { label: "Nicht einzeln erfasst", valueText: `${unaccountedKwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`, share: ringTotal > 0 ? unaccountedKwh / ringTotal * 100 : 0, color: "#3e4a59" }
     ];
     const popupRows = detailRows.map(item => `<div class="distribution-detail-row"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(item.valueText)}</strong><b>${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</b></div>`).join("");
@@ -4862,6 +4860,52 @@ class SmartHomeProCardEditor extends HTMLElement {
         .app .cover-group-control{padding:13px!important;gap:12px}
         .app .cover-group-actions{gap:6px}
         .app .cover-group-actions .cover-command{min-height:42px;font-size:12px}
+      }
+
+      /* v3.1.43: Rollladenwidget verbindlich in drei Zeilen aufteilen. */
+      .app .cover-group-control{
+        display:grid!important;
+        grid-template-columns:minmax(0,1fr)!important;
+        grid-template-rows:auto auto auto!important;
+        align-items:stretch!important;
+        justify-items:stretch!important;
+        gap:14px!important;
+        width:100%!important;
+        min-width:0!important;
+        box-sizing:border-box!important;
+      }
+      .app .cover-group-control>.cover-group-header{
+        grid-column:1!important;grid-row:1!important;
+        display:grid!important;
+        grid-template-columns:48px 1px minmax(0,1fr) auto!important;
+        align-items:center!important;
+        width:100%!important;min-width:0!important;
+        margin:0!important;
+      }
+      .app .cover-group-control>.cover-group-slider-wrap,
+      .app .cover-group-control>.cover-group-no-position{
+        grid-column:1!important;grid-row:2!important;
+        display:flex!important;flex-direction:column!important;
+        width:100%!important;min-width:0!important;
+        box-sizing:border-box!important;margin:0!important;
+      }
+      .app .cover-group-control>.cover-group-actions{
+        grid-column:1!important;grid-row:3!important;
+        display:grid!important;
+        grid-template-columns:repeat(3,minmax(0,1fr))!important;
+        width:100%!important;min-width:0!important;
+        margin:0!important;
+      }
+      .app .cover-group-control .cover-group-slider-labels{
+        display:flex!important;justify-content:space-between!important;width:100%!important;
+      }
+      .app .cover-group-control .cover-group-slider{
+        display:block!important;width:100%!important;max-width:none!important;
+      }
+      @media(max-width:520px){
+        .app .cover-group-control>.cover-group-header{
+          grid-template-columns:42px 1px minmax(0,1fr) auto!important;gap:9px!important;
+        }
       }
 </style><div><label>Titel<input id="title" value="${escapeHtml(this._config.title || "Smart Home Pro")}"></label><label>Wetter-Entität (optional)<input id="weather_entity" value="${escapeHtml(this._config.weather_entity || "")}" placeholder="weather.home"></label><label>Benutzername (optional)<input id="user_name" value="${escapeHtml(this._config.user_name || "")}" placeholder="Automatisch aus Home Assistant"></label></div>`;
     this.shadowRoot.querySelectorAll("input").forEach(input => input.addEventListener("change", () => {
