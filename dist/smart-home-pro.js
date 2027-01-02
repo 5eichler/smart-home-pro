@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.46";
+const CARD_VERSION = "3.2.0";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1113,12 +1113,37 @@ class SmartHomeProCard extends HTMLElement {
     return Object.values(this._hass.states).find(s => WEATHER_DOMAINS.includes(s.entity_id.split(".")[0]));
   }
 
+  _weatherConditionText(condition) {
+    const key = String(condition || "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+    const conditions = {
+      "clear-night": "Klare Nacht",
+      cloudy: "Bewölkt",
+      exceptional: "Außergewöhnliches Wetter",
+      fog: "Nebel",
+      hail: "Hagel",
+      lightning: "Gewitter",
+      "lightning-rainy": "Gewitter mit Regen",
+      partlycloudy: "Teilweise bewölkt",
+      "partly-cloudy": "Teilweise bewölkt",
+      pouring: "Starkregen",
+      rainy: "Regen",
+      snowy: "Schneefall",
+      "snowy-rainy": "Schneeregen",
+      sunny: "Sonnig",
+      windy: "Windig",
+      "windy-variant": "Stark windig",
+      unavailable: "Nicht verfügbar",
+      unknown: "Unbekannt",
+    };
+    return conditions[key] || String(condition || "");
+  }
+
   _weatherText() {
     const w = this._weatherEntity();
     if (!w) return "Wetter nicht konfiguriert";
     const temp = w.attributes.temperature;
     const unit = w.attributes.temperature_unit || "°";
-    return `${w.state}${temp !== undefined ? ` · ${temp}${unit}` : ""}`;
+    return `${this._weatherConditionText(w.state)}${temp !== undefined ? ` · ${temp}${unit}` : ""}`;
   }
 
   _getShadowNodePath(node) {
@@ -3113,7 +3138,7 @@ class SmartHomeProCard extends HTMLElement {
       severity: ninaState?.attributes?.warning_level,
     }];
     const ninaWarning=this._hasNinaWarning()?`<div class="nina-warning-list">${ninaDetails.map(warning=>`<div class="nina-warning" ${warning.entity_id?`data-entity="${this._esc(warning.entity_id)}"`:""}>${this._icon("mdi:alert",24)} <div><strong>${this._esc(warning.headline||"Amtliche Warnmeldung (NINA)")}</strong>${warning.severity?`<small>Warnstufe: ${this._esc(warning.severity)}</small>`:""}${warning.affected_areas?`<small class="nina-warning-areas"><b>Betroffene Regionen:</b> ${this._esc(warning.affected_areas)}</small>`:""}</div></div>`).join("")}</div>`:"";
-    const body=this._headerPopup==="weather" ? `${ninaWarning}<h3>Wettervorhersage</h3><div class="weather-current" ${weatherEntityId?`data-entity="${this._esc(weatherEntityId)}"`:""}><strong>${this._esc(this._weatherText())}</strong><span>${this._esc(w?.attributes?.condition||"")}</span></div>${weatherExtra}${weatherBody}` : this._headerPopup==="clock" ? `<h3>Uhrzeit</h3><strong class="header-popup-time" ${clockEntityId?`data-entity="${this._esc(clockEntityId)}"`:""}>${now.toLocaleTimeString("de-DE")}</strong><p ${clockEntityId?`data-entity="${this._esc(clockEntityId)}"`:""}>${now.toLocaleDateString("de-DE",{weekday:"long",day:"2-digit",month:"long",year:"numeric"})}</p>` : `<h3>Kalender</h3><p class="calendar-range" ${calendarEntityId?`data-entity="${this._esc(calendarEntityId)}"`:""}>Termine der nächsten 14 Tage</p>${events||`<p ${calendarEntityId?`data-entity="${this._esc(calendarEntityId)}"`:""}>${calendars.length?"Keine Termine gefunden.":"Keine Kalender-Entität in Home Assistant gefunden. Füge zuerst eine Kalenderintegration hinzu."}</p>`}`;
+    const body=this._headerPopup==="weather" ? `${ninaWarning}<h3>Wettervorhersage</h3><div class="weather-current" ${weatherEntityId?`data-entity="${this._esc(weatherEntityId)}"`:""}><strong>${this._esc(this._weatherText())}</strong><span>${this._esc(this._weatherConditionText(weatherAttrs.condition || w?.state))}</span></div>${weatherExtra}${weatherBody}` : this._headerPopup==="clock" ? `<h3>Uhrzeit</h3><strong class="header-popup-time" ${clockEntityId?`data-entity="${this._esc(clockEntityId)}"`:""}>${now.toLocaleTimeString("de-DE")}</strong><p ${clockEntityId?`data-entity="${this._esc(clockEntityId)}"`:""}>${now.toLocaleDateString("de-DE",{weekday:"long",day:"2-digit",month:"long",year:"numeric"})}</p>` : `<h3>Kalender</h3><p class="calendar-range" ${calendarEntityId?`data-entity="${this._esc(calendarEntityId)}"`:""}>Termine der nächsten 14 Tage</p>${events||`<p ${calendarEntityId?`data-entity="${this._esc(calendarEntityId)}"`:""}>${calendars.length?"Keine Termine gefunden.":"Keine Kalender-Entität in Home Assistant gefunden. Füge zuerst eine Kalenderintegration hinzu."}</p>`}`;
     return `<div class="header-popup-backdrop"><section class="header-popup">${body}<button class="modal-close" data-close-header>${this._icon("mdi:close",20)}</button></section></div>`;
   }
   _vehicleDevices() {

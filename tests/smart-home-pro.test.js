@@ -119,6 +119,19 @@ test("Hintergrund-URLs erlauben nur sichere Quellen", () => {
   assert.match(card._backgroundStyle("--room-widget-background", "data:image/jpeg;base64,ZmFrZQ=="), /data:image\/jpeg;base64/);
 });
 
+test("Wetterbedingungen werden für Kopfzeile und Popup ins Deutsche übersetzt", () => {
+  const card = makeCard();
+  card._weatherEntity = () => ({
+    state: "partlycloudy",
+    attributes: { temperature: 18, temperature_unit: "°C" },
+  });
+
+  assert.equal(card._weatherText(), "Teilweise bewölkt · 18°C");
+  assert.equal(card._weatherConditionText("lightning_rainy"), "Gewitter mit Regen");
+  assert.equal(card._weatherConditionText("unavailable"), "Nicht verfügbar");
+  assert.equal(card._weatherConditionText("custom-condition"), "custom-condition");
+});
+
 test("Raum-, Übersichts- und Zusammenfassungskacheln verwenden keine Kachel-Hintergrundbilder", () => {
   assert.doesNotMatch(source, /_tileBackgroundStyle|_backgroundForegroundImageMarkup|data-background-media-open/);
   const removedDefaults = [
