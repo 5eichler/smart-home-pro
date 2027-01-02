@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.39";
+const CARD_VERSION = "3.1.41";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1458,31 +1458,25 @@ class SmartHomeProCard extends HTMLElement {
       .filter(value => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100)
       .map(Number);
     const position = positions.length ? Math.round(positions.reduce((sum, value) => sum + value, 0) / positions.length) : null;
-    const states = covers.map(entity => entity.stateObj?.state || "unknown");
-    const moving = states.some(state => state === "opening" || state === "closing");
-    const allClosed = states.length > 0 && states.every(state => state === "closed");
-    const allOpen = states.length > 0 && states.every(state => state === "open");
-    const stateLabel = moving ? "Wird bewegt" : allClosed ? "Alle geschlossen" : allOpen ? "Alle geöffnet" : "Teilweise geöffnet";
-    const icon = allClosed ? "mdi:blinds" : "mdi:blinds-open";
     const safeIds = this._esc(JSON.stringify(ids));
     return `<article class="popup-device cover-group-control" aria-label="Gemeinsame Rollladensteuerung">
       <header class="cover-group-header">
-        <span class="cover-group-icon">${this._icon(icon,42)}</span>
-        <div class="cover-group-heading"><strong>Rollläden</strong><small>${covers.length} ${covers.length === 1 ? "Rollladen" : "Rollläden"} · ${stateLabel}</small></div>
+        <span class="cover-group-icon">${this._icon("mdi:blinds",36)}</span>
+        <span class="cover-group-divider" aria-hidden="true"></span>
+        <strong class="cover-group-title">Rollläden (${covers.length})</strong>
         <div class="cover-group-position">${position !== null ? `<b data-cover-group-position-value>${position} %</b>` : `<b>—</b>`}</div>
       </header>
       ${position !== null ? `<div class="cover-group-slider-wrap">
-        <div class="cover-group-slider-labels"><span>Geschlossen</span><span>Geöffnet</span></div>
+        <div class="cover-group-slider-labels"><span>geschlossen</span><span>offen</span></div>
         <input class="cover-group-slider" type="range" min="0" max="100" step="1" value="${position}" aria-label="Alle Rollläden gemeinsam positionieren" data-cover-group-position="${safeIds}" style="--cover-position:${position}%">
-      </div>` : `<div class="cover-group-no-position">Die Rollläden unterstützen keine gemeinsame Positionssteuerung.</div>`}
+      </div>` : `<div class="cover-group-no-position">Keine gemeinsame Positionssteuerung verfügbar.</div>`}
       <div class="cover-group-actions" aria-label="Alle Rollläden gleichzeitig steuern">
-        <button type="button" class="cover-command cover-open" aria-label="Alle Rollläden öffnen" title="Öffnen" data-cover-group-action="open_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:arrow-up",34)}</button>
-        <button type="button" class="cover-command cover-stop" aria-label="Alle Rollläden stoppen" title="Stopp" data-cover-group-action="stop_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:stop",30)}</button>
-        <button type="button" class="cover-command cover-close" aria-label="Alle Rollläden schließen" title="Schließen" data-cover-group-action="close_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:arrow-down",34)}</button>
+        <button type="button" class="cover-command cover-open" aria-label="Alle Rollläden öffnen" title="Öffnen" data-cover-group-action="open_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:arrow-up",30)}</button>
+        <button type="button" class="cover-command cover-stop" aria-label="Alle Rollläden stoppen" title="Stopp" data-cover-group-action="stop_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:stop",26)}</button>
+        <button type="button" class="cover-command cover-close" aria-label="Alle Rollläden schließen" title="Schließen" data-cover-group-action="close_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:arrow-down",30)}</button>
       </div>
     </article>`;
   }
-
 
   _popupControl(e) {
     const id = e.entity_id, domain = id.split(".")[0], state = e.stateObj || {}, attrs = state.attributes || {};
@@ -2464,8 +2458,7 @@ class SmartHomeProCard extends HTMLElement {
       { label: "Nicht einzeln erfasst", valueText: missing === null ? "– W" : wattsText(missing), share: remainder, color: "#3e4a59" }
     ];
     const popupRows = detailRows.map(item => `<div class="distribution-detail-row"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(item.valueText)}</strong><b>${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</b></div>`).join("");
-    const houseText = Number.isFinite(houseWatts) ? wattsText(houseWatts) : "nicht verfügbar";
-    return `<section class="energy-distribution-panel distribution-clickable" data-distribution-widget="power" tabindex="0" role="button" aria-label="Leistungsverteilung – vollständige Geräteliste öffnen"><header class="energy-distribution-head"><div><h2>Leistungsverteilung</h2><p>Hausverbrauch: ${houseText}</p></div><div class="energy-breakdown-mode" role="group" aria-label="Darstellung der Leistungsverteilung"><button type="button" data-power-distribution-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-power-distribution-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></header><div class="distribution-content"><div class="power-distribution-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Leistungsverteilung">${rings}</svg><div class="power-distribution-total"><strong>${Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W"}</strong><small>Hausverbrauch</small></div></div><div class="distribution-legend">${legend}</div><div class="distribution-trend-full">${this._distributionTrendMarkup(trendKey, "Leistungsverlauf · heute nach Stunden", "day", "W", "power")}</div></div><div class="distribution-details-backdrop" data-distribution-details hidden><section class="distribution-details-dialog" role="dialog" aria-modal="true" aria-label="Alle Geräte der Leistungsverteilung"><header><div><h3>Alle Geräte</h3><p>Leistung und Anteil am Hausverbrauch</p></div><button type="button" data-distribution-close aria-label="Schließen">${this._icon("mdi:close",20)}</button></header><div class="distribution-detail-list">${popupRows || `<p class="distribution-details-empty">Keine Messwerte verfügbar.</p>`}</div></section></div></section>`;
+    return `<section class="energy-distribution-panel distribution-clickable" data-distribution-widget="power" tabindex="0" role="button" aria-label="Leistungsverteilung – vollständige Geräteliste öffnen"><header class="energy-distribution-head"><div><h2>Leistungsverteilung</h2></div><div class="energy-breakdown-mode" role="group" aria-label="Darstellung der Leistungsverteilung"><button type="button" data-power-distribution-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-power-distribution-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></header><div class="distribution-content"><div class="power-distribution-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Leistungsverteilung">${rings}</svg><div class="power-distribution-total"><strong>${Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W"}</strong><small>Hausverbrauch</small></div></div><div class="distribution-legend">${legend}</div><div class="distribution-trend-full">${this._distributionTrendMarkup(trendKey, "Leistungsverlauf · heute nach Stunden", "day", "W", "power")}</div></div><div class="distribution-details-backdrop" data-distribution-details hidden><section class="distribution-details-dialog" role="dialog" aria-modal="true" aria-label="Alle Geräte der Leistungsverteilung"><header><div><h3>Alle Geräte</h3><p>Leistung und Anteil am Hausverbrauch</p></div><button type="button" data-distribution-close aria-label="Schließen">${this._icon("mdi:close",20)}</button></header><div class="distribution-detail-list">${popupRows || `<p class="distribution-details-empty">Keine Messwerte verfügbar.</p>`}</div></section></div></section>`;
   }
 
   _updatePowerDistributionWidget() {
@@ -2734,7 +2727,7 @@ class SmartHomeProCard extends HTMLElement {
     ];
     const popupRows = detailRows.map(item => `<div class="distribution-detail-row"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(item.valueText)}</strong><b>${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</b></div>`).join("");
     const status = !selectedHouseId ? "Bitte unter Einstellungen → Energie eine Leistungsquelle „Hausverbrauch“ auswählen." : houseFailed ? "Haus-Gesamtverbrauch: Statistik nicht verfügbar" : houseLoading || !houseStats ? "Lade Haus-Gesamtverbrauch …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !deviceRows.length ? "Keine Geräte ausgewählt." : failed ? "Gerätestatistiken nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : !rows.length ? `Für ${periodLabel} liegen keine von null abweichenden Einzelverbräuche vor.` : "";
-    return `<section class="energy-breakdown-panel distribution-clickable" data-distribution-widget="energy" tabindex="0" role="button" aria-label="Energieverteilung – vollständige Geräteliste öffnen"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : ""}<div class="distribution-content">${selectedHouseId ? `<div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div>` : ""}<div class="distribution-legend">${legend}</div><div class="distribution-trend-full">${this._distributionTrendMarkup(trendKey, `Energieverlauf · ${periodLabel}`, period)}</div></div><div class="distribution-details-backdrop" data-distribution-details hidden><section class="distribution-details-dialog" role="dialog" aria-modal="true" aria-label="Alle Geräte der Energieverteilung"><header><div><h3>Alle Geräte</h3><p>Verbrauch und Anteil am Hausverbrauch · ${periodLabel}</p></div><button type="button" data-distribution-close aria-label="Schließen">${this._icon("mdi:close",20)}</button></header><div class="distribution-detail-list">${popupRows || `<p class="distribution-details-empty">Keine Messwerte verfügbar.</p>`}</div></section></div></section>`;
+    return `<section class="energy-breakdown-panel distribution-clickable" data-distribution-widget="energy" tabindex="0" role="button" aria-label="Energieverteilung – vollständige Geräteliste öffnen"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : ""}<div class="distribution-content">${selectedHouseId ? `<div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div>` : ""}<div class="distribution-legend">${legend}</div><div class="distribution-trend-full">${this._distributionTrendMarkup(trendKey, `Energieverlauf · ${periodLabel}`, period)}</div></div><div class="distribution-details-backdrop" data-distribution-details hidden><section class="distribution-details-dialog" role="dialog" aria-modal="true" aria-label="Alle Geräte der Energieverteilung"><header><div><h3>Alle Geräte</h3><p>Verbrauch und Anteil am Hausverbrauch · ${periodLabel}</p></div><button type="button" data-distribution-close aria-label="Schließen">${this._icon("mdi:close",20)}</button></header><div class="distribution-detail-list">${popupRows || `<p class="distribution-details-empty">Keine Messwerte verfügbar.</p>`}</div></section></div></section>`;
   }
 
   _energyView() {
@@ -4476,62 +4469,66 @@ class SmartHomeProCard extends HTMLElement {
       .app .cover-command ha-icon{--mdc-icon-size:21px}
       @media(max-width:520px){.app .cover-control{grid-template-columns:58px minmax(0,1fr);gap:9px;padding:10px!important}.app .cover-control-visual{height:92px}.app .cover-control-heading strong{font-size:13px}.app .cover-command{min-height:44px;font-size:9px}}
       @media(max-width:760px){.app .room-climate-cover-row{grid-template-columns:1fr}}
-      /* Rollladen-Gruppensteuerung – visuelles Layout nach freigegebenem Mockup */
+      /* Gemeinsame Rollladensteuerung – dreizeilig, im Stil der Raumkacheln */
       .app .cover-group-control{
-        display:flex;flex-direction:column;gap:0;padding:24px!important;min-width:0;
-        border:1px solid rgba(151,166,190,.34);border-radius:26px;
-        background:linear-gradient(145deg,rgba(43,53,72,.96),rgba(22,29,43,.98))!important;
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 12px 30px rgba(0,0,0,.24)!important;
+        display:flex;flex-direction:column;gap:0;min-width:0;padding:16px!important;
+        border:1px solid var(--divider-color,rgba(151,184,207,.22))!important;
+        border-radius:18px!important;
+        background:var(--card-background-color,rgba(35,48,65,.72))!important;
+        box-shadow:var(--ha-card-box-shadow,0 4px 14px rgba(0,0,0,.12))!important;
       }
-      .app .cover-group-header{display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;gap:22px;min-width:0;margin-bottom:28px}
+      .app .cover-group-header{
+        display:grid;grid-template-columns:48px 1px minmax(0,1fr) auto;align-items:center;
+        gap:13px;min-width:0;margin:0 0 15px
+      }
       .app .cover-group-icon{
-        display:grid;place-items:center;width:88px;height:88px;flex:0 0 88px;border-radius:25px;
-        color:#16c9f5;background:linear-gradient(145deg,rgba(21,179,235,.16),rgba(28,85,139,.22));
-        border:1px solid rgba(63,178,231,.12)
+        display:grid;place-items:center;width:48px;height:48px;border-radius:13px;
+        color:var(--accent-color,#03a9f4);background:rgba(3,169,244,.12);border:0
       }
-      .app .cover-group-icon ha-icon{--mdc-icon-size:48px;color:#16c9f5}
-      .app .cover-group-heading{display:flex;flex-direction:column;gap:7px;min-width:0;padding-left:24px;border-left:2px solid rgba(169,184,207,.24)}
-      .app .cover-group-heading strong{font-size:clamp(20px,2.1vw,30px);line-height:1.15;font-weight:600;letter-spacing:-.02em;color:var(--primary-text-color,#f3f5fa)}
-      .app .cover-group-heading small{font-size:clamp(13px,1.35vw,19px);line-height:1.25;color:rgba(222,228,240,.78)}
-      .app .cover-group-position{display:flex;align-items:center;justify-content:flex-end;min-width:100px}
-      .app .cover-group-position>b{font-size:clamp(30px,3.2vw,52px);line-height:1;font-weight:650;font-variant-numeric:tabular-nums;color:#16d2ec}
-      .app .cover-group-slider-wrap{display:flex;flex-direction:column;gap:10px;padding:0 2px;margin-bottom:24px}
-      .app .cover-group-slider-labels{display:flex;justify-content:space-between;font-size:clamp(12px,1.2vw,17px);color:rgba(224,229,240,.82)}
+      .app .cover-group-icon ha-icon{--mdc-icon-size:29px;color:inherit}
+      .app .cover-group-divider{width:1px;height:38px;background:var(--divider-color,rgba(169,184,207,.3))}
+      .app .cover-group-title{
+        min-width:0;overflow-wrap:anywhere;font-size:clamp(16px,1.5vw,21px);
+        line-height:1.2;font-weight:600;color:var(--primary-text-color,#f3f5fa)
+      }
+      .app .cover-group-position{display:flex;align-items:center;justify-content:flex-end;min-width:58px}
+      .app .cover-group-position>b{font-size:clamp(21px,2vw,29px);line-height:1;font-weight:650;font-variant-numeric:tabular-nums;color:var(--accent-color,#03a9f4);white-space:nowrap}
+      .app .cover-group-slider-wrap{display:flex;flex-direction:column;gap:6px;width:100%;padding:0;margin:0 0 14px}
+      .app .cover-group-slider-labels{display:flex;justify-content:space-between;font-size:11px;line-height:1.2;text-transform:lowercase;color:var(--secondary-text-color,rgba(224,229,240,.72))}
       .app .cover-group-slider{
-        appearance:none;-webkit-appearance:none;width:100%;height:14px;margin:0;padding:0;border:0;border-radius:999px;
-        background:linear-gradient(to right,#16d8e8 0%,#16d8e8 var(--cover-position,50%),rgba(112,126,151,.42) var(--cover-position,50%),rgba(112,126,151,.42) 100%);
-        accent-color:#16d8e8;cursor:pointer;touch-action:pan-y
+        appearance:none;-webkit-appearance:none;display:block;width:100%;height:8px;margin:5px 0 7px;padding:0;
+        border:0;border-radius:999px;
+        background:linear-gradient(to right,var(--accent-color,#03a9f4) 0%,var(--accent-color,#03a9f4) var(--cover-position,50%),var(--slider-track-color,rgba(112,126,151,.32)) var(--cover-position,50%),var(--slider-track-color,rgba(112,126,151,.32)) 100%);
+        cursor:pointer;touch-action:pan-y
       }
       .app .cover-group-slider::-webkit-slider-thumb{
-        appearance:none;-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
-        background:#f4f7fb;border:5px solid #20c9f1;box-shadow:0 1px 7px rgba(0,0,0,.3)
+        appearance:none;-webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+        background:var(--primary-background-color,#f4f7fb);border:3px solid var(--accent-color,#03a9f4);
+        box-shadow:0 1px 5px rgba(0,0,0,.24)
       }
-      .app .cover-group-slider::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#f4f7fb;border:5px solid #20c9f1;box-shadow:0 1px 7px rgba(0,0,0,.3)}
+      .app .cover-group-slider::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--primary-background-color,#f4f7fb);border:3px solid var(--accent-color,#03a9f4)}
       .app .cover-group-slider:disabled{opacity:.55;cursor:wait}
-      .app .cover-group-no-position{padding:12px 14px;margin:0 0 20px;border-radius:12px;background:rgba(127,151,170,.10);font-size:13px;color:rgba(225,237,244,.68)}
-      .app .cover-group-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0}
+      .app .cover-group-no-position{padding:9px 11px;margin:0 0 13px;border-radius:10px;background:var(--secondary-background-color,rgba(127,151,170,.10));font-size:12px;color:var(--secondary-text-color,rgba(225,237,244,.68))}
+      .app .cover-group-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;padding:0}
       .app .cover-group-actions .cover-command{
-        min-height:82px;display:flex;align-items:center;justify-content:center;gap:0;padding:12px;
-        border:1px solid rgba(151,166,190,.28);border-radius:20px;
-        background:linear-gradient(145deg,rgba(65,75,96,.45),rgba(34,42,59,.72));
+        min-width:0;min-height:54px;display:flex;align-items:center;justify-content:center;padding:8px;
+        border:1px solid var(--divider-color,rgba(151,184,207,.22));border-radius:13px;
+        background:var(--secondary-background-color,rgba(72,96,116,.22));
         color:var(--primary-text-color,#f4f6fb);cursor:pointer;
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.06);transition:background .15s ease,transform .15s ease,border-color .15s ease
+        box-shadow:none;transition:background .15s ease,transform .15s ease,border-color .15s ease
       }
-      .app .cover-group-actions .cover-command:hover{background:rgba(90,110,139,.42);border-color:rgba(174,194,221,.4)}
+      .app .cover-group-actions .cover-command:hover{background:var(--ha-card-background,var(--secondary-background-color,rgba(90,110,139,.32)));border-color:var(--accent-color,#03a9f4)}
       .app .cover-group-actions .cover-command:active{transform:scale(.97)}
-      .app .cover-group-actions .cover-command ha-icon{--mdc-icon-size:38px;color:#f2f4f8}
-      .app .cover-group-actions .cover-open ha-icon{color:#f2f4f8}
-      .app .cover-group-actions .cover-stop ha-icon{--mdc-icon-size:32px}
+      .app .cover-group-actions .cover-command ha-icon{--mdc-icon-size:27px;color:var(--primary-text-color,#f2f4f8)}
+      .app .cover-group-actions .cover-stop ha-icon{--mdc-icon-size:23px}
       @media(max-width:600px){
-        .app .cover-group-control{padding:17px!important;border-radius:20px}
-        .app .cover-group-header{grid-template-columns:62px minmax(0,1fr) auto;gap:12px;margin-bottom:22px}
-        .app .cover-group-icon{width:62px;height:62px;flex-basis:62px;border-radius:18px}
-        .app .cover-group-icon ha-icon{--mdc-icon-size:36px}
-        .app .cover-group-heading{padding-left:13px;gap:5px}
-        .app .cover-group-position{min-width:68px}
-        .app .cover-group-actions{gap:9px}
-        .app .cover-group-actions .cover-command{min-height:62px;border-radius:15px}
-        .app .cover-group-actions .cover-command ha-icon{--mdc-icon-size:30px}
+        .app .cover-group-control{padding:13px!important;border-radius:15px!important}
+        .app .cover-group-header{grid-template-columns:42px 1px minmax(0,1fr) auto;gap:9px;margin-bottom:13px}
+        .app .cover-group-icon{width:42px;height:42px;border-radius:11px}
+        .app .cover-group-icon ha-icon{--mdc-icon-size:25px}
+        .app .cover-group-position{min-width:48px}
+        .app .cover-group-actions{gap:6px}
+        .app .cover-group-actions .cover-command{min-height:48px;border-radius:11px}
       }
       .top-info .internet-speed-indicator{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#8ce8f2;font-size:13px;font-weight:700;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
       .top-info .internet-speed-indicator ha-icon{color:#35d7ed;--mdc-icon-size:20px}
