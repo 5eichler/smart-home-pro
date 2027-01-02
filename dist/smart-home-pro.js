@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.45";
+const CARD_VERSION = "3.1.46";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -649,7 +649,9 @@ class SmartHomeProCard extends HTMLElement {
     }
 
     if (this._activeOverviewPopup === "open-contact") {
-      this._render();
+      const changedContacts = this._changedEntities(previousStates, hass.states, this._contactEntities)
+        .filter(entity => this._isContactEntity(entity));
+      if (changedContacts.length) this._render();
       return;
     }
 
@@ -671,12 +673,33 @@ class SmartHomeProCard extends HTMLElement {
       return;
     }
     if (this._page === "home" && this._selected === "overview") {
-      this._updateOverviewActivityIcons();
+      const changedEntities = this._changedEntities(previousStates, hass.states);
+      if (!changedEntities.length) return;
+      if (changedEntities.some(entity => !hass.states?.[entity.entity_id])) {
+        this._render();
+        return;
+      }
+      const changedAreaIds = new Set(changedEntities.map(entity => this._entityAreaId(entity)).filter(Boolean));
+      this._updateOverviewActivityIcons(changedEntities, changedAreaIds);
       return;
     }
     if (this._page === "vehicles") return;
 
+    if (this._page === "home") {
+      const roomEntities = this._entitiesByArea.get(this._selected) || [];
+      if (!this._changedEntities(previousStates, hass.states, roomEntities).length) return;
+    }
+
     this._scheduleStateRender();
+  }
+
+  _changedEntities(previousStates, currentStates, entities = this._entities) {
+    return (entities || []).filter(entity => {
+      if (entity.disabled_by || this._isHidden(entity)) return false;
+      const previous = previousStates?.[entity.entity_id];
+      const current = currentStates?.[entity.entity_id];
+      return previous !== current && (previous || current);
+    });
   }
 
   _scheduleStateRender() {
@@ -883,7 +906,7 @@ class SmartHomeProCard extends HTMLElement {
   }
 
   _entityAreaId(entity) {
-    const device = entity.device_id ? this._devices.find(d => d.id === entity.device_id) : null;
+    const device = entity.device_id ? (this._deviceById?.get(entity.device_id) || this._devices.find(d => d.id === entity.device_id)) : null;
     return entity.area_id || device?.area_id || null;
   }
 
@@ -1240,8 +1263,7 @@ class SmartHomeProCard extends HTMLElement {
       `;
     }
 
-    this.shadowRoot.innerHTML = `
-      <style>${this._styles(assetDirectoryUrl)}</style>
+    const appMarkup = `
       <div class="app ${this._settings.compact ? "compact" : ""} ${this._settings.sidebarCollapsed ? "sidebar-collapsed" : ""}">
         <header class="topbar">
           <div class="brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 22.5 24 7l19 15.5v19H5z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/><path d="M19 41V27h10v14M26 13l-7 12h6l-3 9 10-14h-7z" fill="currentColor" stroke="none"/></svg></span><button class="dashboard-refresh ${this._dashboardRefreshRunning ? "is-loading" : ""}" type="button" data-dashboard-refresh title="${this._dashboardRefreshRunning ? "Daten werden neu geladen" : "Alle Geräte und Entitäten neu laden"}" aria-label="Alle Geräte und Entitäten neu laden" ${this._dashboardRefreshRunning ? "disabled" : ""}>${this._icon("mdi:refresh",19)}</button><button type="button" class="power-group-button ${this._powerButtonIsOn() ? "is-on" : ""}" data-power-group-toggle aria-label="${this._powerButtonIsOn() ? "Konfigurierte Geräte ausschalten" : "Konfigurierte Geräte einschalten"}" aria-pressed="${this._powerButtonIsOn()}" title="${this._powerButtonEntities().length ? (this._powerButtonIsOn() ? "Konfigurierte Geräte ausschalten" : "Konfigurierte Geräte einschalten") : "Geräte in den Einstellungen auswählen"}">${this._icon("mdi:power",19)}</button><button type="button" class="open-contact-alert ${openContacts.length ? "is-danger" : "is-safe"}" data-open-contact-alert aria-label="${openContacts.length ? `${openContacts.length} offene Türen oder Fenster anzeigen` : "Keine offenen Türen oder Fenster"}" title="${openContacts.length ? `${openContacts.length} offene Türen oder Fenster` : "Keine offenen Türen oder Fenster"}"><span>${this._icon("mdi:alert-circle-outline",19)}</span><b data-open-contact-count ${openContacts.length ? "" : "hidden"}>${openContacts.length}</b></button></div>
@@ -1272,6 +1294,15 @@ class SmartHomeProCard extends HTMLElement {
         <footer class="version-footer">Smart Home Pro · Version ${CARD_VERSION}</footer>
       </div>
     `;
+    const existingApp = this.shadowRoot.querySelector(".app");
+    if (existingApp) existingApp.outerHTML = appMarkup;
+    else this.shadowRoot.innerHTML = appMarkup;
+    if (!this.shadowRoot.querySelector("style[data-smart-home-pro-styles]")) {
+      const style = document.createElement("style");
+      style.dataset.smartHomeProStyles = "";
+      style.textContent = this._styles(assetDirectoryUrl);
+      this.shadowRoot.prepend(style);
+    }
     this._makeSettingsCardsCollapsible();
     this._bind();
     this._syncEnergyFlowWires();
@@ -2053,12 +2084,13 @@ class SmartHomeProCard extends HTMLElement {
     return this._roomDailyEnergyStatsLoading.has(this._roomDailyEnergyStatisticsKey) ? "Lade …" : "Keine Statistik";
   }
 
-  _updateRoomDailyConsumptionValues() {
+  _updateRoomDailyConsumptionValues(areaIds = null) {
     if (!this.shadowRoot) return;
-    this._prepareRoomDailyStatistics();
     this.shadowRoot.querySelectorAll(".area-card[data-area-card]").forEach(card => {
       const areaId = card.dataset.areaCard;
-      const text = this._roomDailyConsumptionText(this._areaEntities(areaId));
+      if (areaIds && !areaIds.has(areaId)) return;
+      const entities = this._areaEntities(areaId);
+      const text = this._roomDailyConsumptionText(entities);
       const match = String(text).replace(/\./g, "").replace(",", ".").match(/-?\d+(?:\.\d+)?/);
       const value = match ? Number(match[0]) : 0;
       let badge = card.querySelector("[data-room-daily-badge]");
@@ -2071,7 +2103,7 @@ class SmartHomeProCard extends HTMLElement {
         }
         const valueNode = badge.querySelector("[data-room-daily-consumption]");
         if (valueNode) { valueNode.dataset.roomDailyConsumption = areaId; valueNode.textContent = text; }
-        badge.dataset.roomBadgeEntity = this._roomDailyRepresentativeEntity(this._areaEntities(areaId));
+        badge.dataset.roomBadgeEntity = this._roomDailyRepresentativeEntity(entities);
         badge.setAttribute("role", "button");
         badge.setAttribute("tabindex", "0");
         badge.title = "Verbrauchsdetails öffnen";
@@ -2079,6 +2111,7 @@ class SmartHomeProCard extends HTMLElement {
     });
     this.shadowRoot.querySelectorAll("[data-room-performance-energy]").forEach(tile => {
       const areaId = tile.dataset.roomPerformanceEnergy;
+      if (areaIds && !areaIds.has(areaId)) return;
       const entities = this._areaEntities(areaId);
       const powerW = entities.filter(entity => this._isPowerEntity(entity)).reduce((total, entity) => {
         const value = Number(entity.stateObj?.state);
@@ -3519,9 +3552,11 @@ class SmartHomeProCard extends HTMLElement {
     if (date) date.textContent = now.toLocaleDateString("de-DE", { weekday:"short", day:"2-digit", month:"short" });
   }
 
-  _updateOverviewActivityIcons() {
+  _updateOverviewActivityIcons(changedEntities, changedAreaIds) {
     if (!this.shadowRoot) return;
+    const changedEntityIds = new Set(changedEntities.map(entity => entity.entity_id));
     this.shadowRoot.querySelectorAll(".contact-device[data-entity]").forEach(card => {
+      if (!changedEntityIds.has(card.dataset.entity)) return;
       const stateObj = this._hass?.states?.[card.dataset.entity];
       if (!stateObj) return;
       const entity = { entity_id: card.dataset.entity, stateObj };
@@ -3531,10 +3566,6 @@ class SmartHomeProCard extends HTMLElement {
       if (icon) icon.setAttribute("icon", this._contactIcon(entity, opened));
       card.setAttribute("aria-label", this._friendly(entity));
     });
-    const entities = this._allAssignedEntities();
-    const activeLights = entities.filter(entity => this._categoryFor(entity) === "light" && entity.stateObj?.state === "on").length;
-    const activeSwitches = entities.filter(entity => this._categoryFor(entity) === "switch" && entity.stateObj?.state === "on").length;
-    const climateActive = entities.some(entity => entity.entity_id.startsWith("climate.") && String(entity.stateObj?.state || "").toLowerCase() !== "off");
     const updateTile = (kind, isActive, iconName, activeCount) => {
       const tile = this.shadowRoot.querySelector(`.mini-${kind}`);
       if (!tile) return;
@@ -3546,17 +3577,63 @@ class SmartHomeProCard extends HTMLElement {
         if (count) count.textContent = String(activeCount);
       }
     };
-    updateTile("light", activeLights > 0, activeLights > 0 ? "mdi:lightbulb-on" : "mdi:lightbulb", activeLights);
-    updateTile("switch", activeSwitches > 0, "mdi:power", activeSwitches);
-    updateTile("climate", climateActive, "mdi:thermostat", null);
+    const updateGlobalCounters = changedEntities.some(entity => {
+      const category = this._categoryFor(entity);
+      return category === "light" || category === "switch" || entity.entity_id.startsWith("climate.");
+    });
+    if (updateGlobalCounters) {
+      let activeLights = 0;
+      let activeSwitches = 0;
+      let climateActive = false;
+      for (const entity of this._allAssignedEntities()) {
+        const category = this._categoryFor(entity);
+        if (category === "light" && entity.stateObj?.state === "on") activeLights++;
+        if (category === "switch" && entity.stateObj?.state === "on") activeSwitches++;
+        if (entity.entity_id.startsWith("climate.") && String(entity.stateObj?.state || "").toLowerCase() !== "off") climateActive = true;
+      }
+      updateTile("light", activeLights > 0, activeLights > 0 ? "mdi:lightbulb-on" : "mdi:lightbulb", activeLights);
+      updateTile("switch", activeSwitches > 0, "mdi:power", activeSwitches);
+      updateTile("climate", climateActive, "mdi:thermostat", null);
+    }
+
     this.shadowRoot.querySelectorAll(".area-card[data-area-card]").forEach(card => {
-      const roomEntities = this._areaEntities(card.dataset.areaCard);
+      const areaId = card.dataset.areaCard;
+      if (!changedAreaIds.has(areaId)) return;
+      const roomEntities = this._areaEntities(areaId);
       const categoryValues = {
-        light: { present: roomEntities.some(entity => this._categoryFor(entity) === "light"), active: roomEntities.some(entity => this._categoryFor(entity) === "light" && entity.stateObj?.state === "on"), icon: roomEntities.some(entity => this._categoryFor(entity) === "light" && entity.stateObj?.state === "on") ? "mdi:lightbulb-on" : "mdi:lightbulb" },
-        switch: { present: roomEntities.some(entity => this._categoryFor(entity) === "switch"), active: roomEntities.some(entity => this._categoryFor(entity) === "switch" && entity.stateObj?.state === "on"), icon: "mdi:power" },
-        cover: { present: roomEntities.some(entity => entity.entity_id.startsWith("cover.")), active: roomEntities.some(entity => entity.entity_id.startsWith("cover.") && String(entity.stateObj?.state || "").toLowerCase() === "closed"), icon: roomEntities.some(entity => entity.entity_id.startsWith("cover.") && String(entity.stateObj?.state || "").toLowerCase() === "closed") ? "mdi:blinds" : "mdi:blinds-open" },
-        camera: { present: roomEntities.some(entity => entity.entity_id.startsWith("camera.")), active: roomEntities.some(entity => entity.entity_id.startsWith("camera.") && (["on", "streaming", "recording"].includes(String(entity.stateObj?.state || "").toLowerCase()) || entity.stateObj?.attributes?.is_streaming === true)), icon: "mdi:camera" },
+        light: { present: false, active: false, icon: "mdi:lightbulb" },
+        switch: { present: false, active: false, icon: "mdi:power" },
+        cover: { present: false, active: false, icon: "mdi:blinds-open" },
+        camera: { present: false, active: false, icon: "mdi:camera" },
       };
+      let currentPower = 0;
+      let powerEntityId = "";
+      for (const entity of roomEntities) {
+        const category = this._categoryFor(entity);
+        if (category === "light") {
+          categoryValues.light.present = true;
+          categoryValues.light.active ||= entity.stateObj?.state === "on";
+        }
+        if (category === "switch") {
+          categoryValues.switch.present = true;
+          categoryValues.switch.active ||= entity.stateObj?.state === "on";
+        }
+        if (entity.entity_id.startsWith("cover.")) {
+          categoryValues.cover.present = true;
+          categoryValues.cover.active ||= String(entity.stateObj?.state || "").toLowerCase() === "closed";
+        }
+        if (entity.entity_id.startsWith("camera.")) {
+          categoryValues.camera.present = true;
+          categoryValues.camera.active ||= ["on", "streaming", "recording"].includes(String(entity.stateObj?.state || "").toLowerCase()) || entity.stateObj?.attributes?.is_streaming === true;
+        }
+        if (this._isPowerEntity(entity)) {
+          const raw = Number(entity.stateObj?.state) || 0;
+          currentPower += (entity.stateObj?.attributes?.unit_of_measurement || "").toLowerCase() === "kw" ? raw * 1000 : raw;
+          if (!powerEntityId) powerEntityId = entity.entity_id;
+        }
+      }
+      categoryValues.light.icon = categoryValues.light.active ? "mdi:lightbulb-on" : "mdi:lightbulb";
+      categoryValues.cover.icon = categoryValues.cover.active ? "mdi:blinds" : "mdi:blinds-open";
       for (const [kind, value] of Object.entries(categoryValues)) {
         const container = card.querySelector(".area-device-icons");
         let indicator = card.querySelector(`[data-room-status-icon="${kind}"]`);
@@ -3576,10 +3653,6 @@ class SmartHomeProCard extends HTMLElement {
         if (icon) icon.setAttribute("icon", value.icon);
       }
 
-      const currentPower = roomEntities.filter(entity => this._isPowerEntity(entity)).reduce((sum, entity) => {
-        const raw = Number(entity.stateObj?.state) || 0;
-        return sum + ((entity.stateObj?.attributes?.unit_of_measurement || "").toLowerCase() === "kw" ? raw * 1000 : raw);
-      }, 0);
       let powerBadge = card.querySelector("[data-room-power]");
       if (currentPower > 0) {
         if (!powerBadge) {
@@ -3591,7 +3664,7 @@ class SmartHomeProCard extends HTMLElement {
           powerBadge.innerHTML = '<ha-icon icon="mdi:flash"></ha-icon> <span></span>';
           card.querySelector(".area-energy")?.prepend(powerBadge);
         }
-        powerBadge.dataset.roomBadgeEntity = roomEntities.find(entity => this._isPowerEntity(entity))?.entity_id || "";
+        powerBadge.dataset.roomBadgeEntity = powerEntityId;
         powerBadge.title = "Leistungsdetails öffnen";
         const powerValue = powerBadge.querySelector("span");
         if (powerValue) powerValue.textContent = `${currentPower.toLocaleString("de-DE", { maximumFractionDigits: 0 })} W`;
@@ -3637,7 +3710,7 @@ class SmartHomeProCard extends HTMLElement {
         }
       }
     });
-    this._updateRoomDailyConsumptionValues();
+    this._updateRoomDailyConsumptionValues(changedAreaIds);
   }
 
   _styles(assetDirectoryUrl) {
@@ -4575,8 +4648,8 @@ class SmartHomeProCard extends HTMLElement {
       .app .area-card .area-energy{position:absolute!important;right:0;bottom:0;left:0;min-height:24px!important;justify-content:flex-start!important}
       .app .vehicle-card{background-image:none!important}
       .app .vehicle-card:before,.app .vehicle-card:after,.app .vehicle-card-shade{display:none!important;content:none!important;background-image:none!important}
-      .app .main[data-overview-view],.app .main[data-room-view],.app .main[data-energy-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;background-attachment:fixed!important;transform:translateZ(0);backface-visibility:hidden}
-      .app .main[data-vehicles-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.34),rgba(5,9,14,.56)),url('${assetDirectoryUrl}vehicle-page-night.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;background-attachment:fixed!important;transform:translateZ(0);backface-visibility:hidden}
+      .app .main[data-overview-view],.app .main[data-room-view],.app .main[data-energy-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.32),rgba(5,9,14,.5)),url('${assetDirectoryUrl}room-overview-black-frosted.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+      .app .main[data-vehicles-view]{background-color:#090d12!important;background-image:linear-gradient(180deg,rgba(5,9,14,.34),rgba(5,9,14,.56)),url('${assetDirectoryUrl}vehicle-page-night.jpg')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
       .app .energy-summary-grid .summary-tile{position:relative!important;isolation:isolate;overflow:hidden;min-height:112px!important;padding:12px 13px 34px!important;gap:8px!important}
       .app .energy-summary-grid .summary-tile:before{display:block!important;content:"";position:absolute;inset:0 0 auto;height:2px;border-radius:inherit;background:linear-gradient(90deg,transparent,rgba(100,211,228,.6),transparent);pointer-events:none}
       .app .summary-tile-heading{display:flex;align-items:center;min-width:0;gap:9px!important}

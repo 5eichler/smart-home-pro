@@ -38,6 +38,63 @@ test("Entity-ID-Sammlungen filtern ungültige Einträge und Duplikate", () => {
   assert.deepEqual(result, ["light.hall", "sensor.temp"]);
 });
 
+test("State-Änderungen berücksichtigen nur sichtbare, registrierte Entitäten", () => {
+  const card = makeCard();
+  card._hiddenEntities = new Set(["sensor.hidden"]);
+  card._hiddenDevices = new Set(["hidden-device"]);
+  card._entities = [
+    { entity_id: "light.changed" },
+    { entity_id: "sensor.added" },
+    { entity_id: "sensor.hidden" },
+    { entity_id: "sensor.hidden_device", device_id: "hidden-device" },
+    { entity_id: "sensor.disabled", disabled_by: "user" },
+    { entity_id: "sensor.unchanged" },
+  ];
+  const previousStates = {
+    "light.changed": { state: "off" },
+    "sensor.hidden": { state: "1" },
+    "sensor.hidden_device": { state: "1" },
+    "sensor.disabled": { state: "1" },
+    "sensor.unchanged": { state: "1" },
+  };
+  const currentStates = {
+    "light.changed": { state: "on" },
+    "sensor.added": { state: "1" },
+    "sensor.hidden": { state: "2" },
+    "sensor.hidden_device": { state: "2" },
+    "sensor.disabled": { state: "2" },
+    "sensor.unchanged": previousStates["sensor.unchanged"],
+  };
+
+  assert.deepEqual(
+    card._changedEntities(previousStates, currentStates).map(entity => entity.entity_id),
+    ["light.changed", "sensor.added"],
+  );
+});
+
+test("Übersichts-Verbrauchswerte lassen sich auf betroffene Räume begrenzen", () => {
+  const card = makeCard();
+  const updatedAreas = [];
+  const cards = ["kitchen", "living"].map(areaId => ({
+    dataset: { areaCard: areaId },
+    querySelector: () => null,
+  }));
+  card.shadowRoot = {
+    querySelectorAll(selector) {
+      return selector === ".area-card[data-area-card]" ? cards : [];
+    },
+  };
+  card._areaEntities = areaId => {
+    updatedAreas.push(areaId);
+    return [];
+  };
+  card._roomDailyConsumptionText = () => "Keine Statistik";
+
+  card._updateRoomDailyConsumptionValues(new Set(["living"]));
+
+  assert.deepEqual(updatedAreas, ["living"]);
+});
+
 test("Service-Aufrufe erlauben nur die freigegebenen Dienste und Payloads", async () => {
   const card = makeCard();
   const calls = [];
