@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.1.37";
+const CARD_VERSION = "3.1.39";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1467,20 +1467,19 @@ class SmartHomeProCard extends HTMLElement {
     const safeIds = this._esc(JSON.stringify(ids));
     return `<article class="popup-device cover-group-control" aria-label="Gemeinsame Rollladensteuerung">
       <header class="cover-group-header">
-        <span class="cover-group-icon">${this._icon(icon,28)}</span>
+        <span class="cover-group-icon">${this._icon(icon,42)}</span>
         <div class="cover-group-heading"><strong>Rollläden</strong><small>${covers.length} ${covers.length === 1 ? "Rollladen" : "Rollläden"} · ${stateLabel}</small></div>
-        <div class="cover-group-position">${position !== null ? `<b data-cover-group-position-value>${position} %</b><small>Position</small>` : `<b>—</b><small>Keine Positionsdaten</small>`}</div>
+        <div class="cover-group-position">${position !== null ? `<b data-cover-group-position-value>${position} %</b>` : `<b>—</b>`}</div>
       </header>
       ${position !== null ? `<div class="cover-group-slider-wrap">
         <div class="cover-group-slider-labels"><span>Geschlossen</span><span>Geöffnet</span></div>
-        <input class="cover-group-slider" type="range" min="0" max="100" step="1" value="${position}" aria-label="Alle Rollläden gemeinsam positionieren" data-cover-group-position="${safeIds}">
+        <input class="cover-group-slider" type="range" min="0" max="100" step="1" value="${position}" aria-label="Alle Rollläden gemeinsam positionieren" data-cover-group-position="${safeIds}" style="--cover-position:${position}%">
       </div>` : `<div class="cover-group-no-position">Die Rollläden unterstützen keine gemeinsame Positionssteuerung.</div>`}
       <div class="cover-group-actions" aria-label="Alle Rollläden gleichzeitig steuern">
-        <button type="button" class="cover-command cover-open" data-cover-group-action="open_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:arrow-up",20)}<span>Öffnen</span></button>
-        <button type="button" class="cover-command cover-stop" data-cover-group-action="stop_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:stop",18)}<span>Stopp</span></button>
-        <button type="button" class="cover-command cover-close" data-cover-group-action="close_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:arrow-down",20)}<span>Schließen</span></button>
+        <button type="button" class="cover-command cover-open" aria-label="Alle Rollläden öffnen" title="Öffnen" data-cover-group-action="open_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:arrow-up",34)}</button>
+        <button type="button" class="cover-command cover-stop" aria-label="Alle Rollläden stoppen" title="Stopp" data-cover-group-action="stop_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:stop",30)}</button>
+        <button type="button" class="cover-command cover-close" aria-label="Alle Rollläden schließen" title="Schließen" data-cover-group-action="close_cover" data-cover-group-entities="${safeIds}">${this._icon("mdi:arrow-down",34)}</button>
       </div>
-      <div class="cover-group-footnote">${this._icon("mdi:home-outline",14)} Steuert alle Rollläden in diesem Raum</div>
     </article>`;
   }
 
@@ -2434,19 +2433,19 @@ class SmartHomeProCard extends HTMLElement {
       label: (this._settings.powerDistributionNames?.[group.deviceId] || group.name).trim(),
       valueText: wattsText(value)
     })).sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
-    const small = raw.filter(item => item.share <= 2);
-    const segments = raw.filter(item => item.share > 2);
-    if (small.length) {
-      const value = small.reduce((sum, item) => sum + item.value, 0);
-      const magnitude = small.reduce((sum, item) => sum + Math.abs(item.value), 0);
-      segments.push({ value, share: denominator > 0 ? magnitude / denominator * 100 : 0, color: "#8795a7", label: "Weitere Verbraucher", valueText: wattsText(value) });
+    const top = raw.slice(0, 4);
+    const other = raw.slice(4);
+    const segments = [...top];
+    if (other.length) {
+      const value = other.reduce((sum, item) => sum + item.value, 0);
+      const magnitude = other.reduce((sum, item) => sum + Math.abs(item.value), 0);
+      segments.push({ value, share: denominator > 0 ? magnitude / denominator * 100 : 0, color: "#8795a7", label: "Weitere Geräte", valueText: wattsText(value), aggregate: true });
     }
-    const remainder = Math.max(0, 100 - segments.reduce((sum, item) => sum + item.share, 0));
-    if (remainder > 0.1) {
-      const missing = Number.isFinite(houseWatts) && houseWatts >= totalWatts ? Math.max(0, houseWatts - totalWatts) : null;
-      segments.push({ value: missing, share: remainder, color: "#3e4a59", label: "Nicht einzeln erfasst", valueText: missing === null ? "– W" : wattsText(missing) });
-    }
-    if (!segments.length) segments.push({ value: null, share: 100, color: "#3e4a59", label: "Keine aktiven Sensoren", valueText: "– W" });
+    const measuredShare = raw.reduce((sum, item) => sum + item.share, 0);
+    const remainder = Math.max(0, 100 - measuredShare);
+    const missing = Number.isFinite(houseWatts) && houseWatts >= totalWatts ? Math.max(0, houseWatts - totalWatts) : null;
+    segments.push({ value: missing, share: remainder, color: "#3e4a59", label: "Nicht einzeln erfasst", valueText: missing === null ? "– W" : wattsText(missing), unaccounted: true });
+    if (!raw.length) segments.splice(0, segments.length, { value: null, share: 100, color: "#3e4a59", label: "Keine aktiven Sensoren", valueText: "– W" });
     const mode = this._powerDistributionMode || "percent";
     const centerX = 190, centerY = 190, radius = 91;
     const circumference = 2 * Math.PI * radius;
@@ -2457,17 +2456,16 @@ class SmartHomeProCard extends HTMLElement {
       offset += length;
       return ring;
     }).join("");
-    const orderedSegments = [
-      ...segments.filter(item => item.label !== "Nicht einzeln erfasst").sort((a, b) => Math.abs(b.value || 0) - Math.abs(a.value || 0)),
-      ...segments.filter(item => item.label === "Nicht einzeln erfasst")
+    const shown = item => mode === "percent" ? `${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : item.valueText;
+    const legend = segments.map(item => `<div class="distribution-legend-row" title="${this._esc(`${item.label}: ${item.valueText} · ${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`)}"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown(item))}</strong></div>`).join("");
+    const detailRows = [
+      ...raw.map((item, index) => ({ ...item, color: palette[index % palette.length] })),
+      ...(other.length ? [{ label: "Weitere Geräte", valueText: wattsText(other.reduce((sum, item) => sum + item.value, 0)), share: other.reduce((sum, item) => sum + item.share, 0), color: "#8795a7" }] : []),
+      { label: "Nicht einzeln erfasst", valueText: missing === null ? "– W" : wattsText(missing), share: remainder, color: "#3e4a59" }
     ];
-    const legend = orderedSegments.map((item, index) => {
-      const shown = mode === "percent" ? `${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : item.valueText;
-      const tooltip = item.tooltip || `${item.label}: ${shown}`;
-      return `<div class="distribution-legend-row" title="${this._esc(tooltip)}"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown)}</strong></div>`;
-    }).join("");
+    const popupRows = detailRows.map(item => `<div class="distribution-detail-row"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(item.valueText)}</strong><b>${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</b></div>`).join("");
     const houseText = Number.isFinite(houseWatts) ? wattsText(houseWatts) : "nicht verfügbar";
-    return `<section class="energy-distribution-panel"><header class="energy-distribution-head"><div><h2>Leistungsverteilung</h2><p>Hausverbrauch: ${houseText}</p></div><div class="energy-breakdown-mode" role="group" aria-label="Darstellung der Leistungsverteilung"><button type="button" data-power-distribution-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-power-distribution-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></header><div class="distribution-content"><div class="power-distribution-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Leistungsverteilung">${rings}</svg><div class="power-distribution-total"><strong>${Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W"}</strong><small>Hausverbrauch</small></div></div><div class="distribution-legend">${legend}</div><div class="distribution-trend-full">${this._distributionTrendMarkup(trendKey, "Leistungsverlauf · heute nach Stunden", "day", "W", "power")}</div></div></section>`;
+    return `<section class="energy-distribution-panel distribution-clickable" data-distribution-widget="power" tabindex="0" role="button" aria-label="Leistungsverteilung – vollständige Geräteliste öffnen"><header class="energy-distribution-head"><div><h2>Leistungsverteilung</h2><p>Hausverbrauch: ${houseText}</p></div><div class="energy-breakdown-mode" role="group" aria-label="Darstellung der Leistungsverteilung"><button type="button" data-power-distribution-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-power-distribution-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></header><div class="distribution-content"><div class="power-distribution-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Leistungsverteilung">${rings}</svg><div class="power-distribution-total"><strong>${Number.isFinite(houseWatts) ? wattsText(houseWatts) : "– W"}</strong><small>Hausverbrauch</small></div></div><div class="distribution-legend">${legend}</div><div class="distribution-trend-full">${this._distributionTrendMarkup(trendKey, "Leistungsverlauf · heute nach Stunden", "day", "W", "power")}</div></div><div class="distribution-details-backdrop" data-distribution-details hidden><section class="distribution-details-dialog" role="dialog" aria-modal="true" aria-label="Alle Geräte der Leistungsverteilung"><header><div><h3>Alle Geräte</h3><p>Leistung und Anteil am Hausverbrauch</p></div><button type="button" data-distribution-close aria-label="Schließen">${this._icon("mdi:close",20)}</button></header><div class="distribution-detail-list">${popupRows || `<p class="distribution-details-empty">Keine Messwerte verfügbar.</p>`}</div></section></div></section>`;
   }
 
   _updatePowerDistributionWidget() {
@@ -2677,28 +2675,17 @@ class SmartHomeProCard extends HTMLElement {
   _energyBreakdownMarkup(entities, statsKey, selectedGroups = [], trendKey = null, houseTotalKey = null) {
     const period = this._energyBreakdownPeriod;
     const isRoomDailySource = period === "day";
-    const stats = statsKey
-      ? (isRoomDailySource ? this._roomDailyEnergyStatsCache.get(statsKey) : this._energySummaryStatsCache.get(statsKey))
-      : null;
-    const loading = statsKey && (isRoomDailySource
-      ? this._roomDailyEnergyStatsLoading.has(statsKey)
-      : this._energySummaryStatsLoading.has(statsKey));
-    const failed = statsKey && (isRoomDailySource
-      ? this._roomDailyEnergyStatsErrors.has(statsKey)
-      : this._energySummaryStatsErrors.has(statsKey));
+    const stats = statsKey ? (isRoomDailySource ? this._roomDailyEnergyStatsCache.get(statsKey) : this._energySummaryStatsCache.get(statsKey)) : null;
+    const loading = statsKey && (isRoomDailySource ? this._roomDailyEnergyStatsLoading.has(statsKey) : this._energySummaryStatsLoading.has(statsKey));
+    const failed = statsKey && (isRoomDailySource ? this._roomDailyEnergyStatsErrors.has(statsKey) : this._energySummaryStatsErrors.has(statsKey));
     const readKwh = entity => {
       const entityId = typeof entity === "string" ? entity : entity?.entity_id;
       if (!entityId) return 0;
-      if (isRoomDailySource) {
-        const wh = stats?.values.get(entityId);
-        return Number.isFinite(wh) ? wh / 1000 : 0;
-      }
+      if (isRoomDailySource) { const wh = stats?.values.get(entityId); return Number.isFinite(wh) ? wh / 1000 : 0; }
       const reading = stats?.values.get(entityId);
       const wh = reading ? reading.positiveWh + reading.negativeWh : 0;
       return Number.isFinite(wh) ? wh / 1000 : 0;
     };
-
-    // Read the house total from its own independent statistics cache.
     const houseStats = houseTotalKey ? this._energySummaryStatsCache.get(houseTotalKey) : null;
     const houseLoading = houseTotalKey && this._energySummaryStatsLoading.has(houseTotalKey);
     const houseFailed = houseTotalKey && this._energySummaryStatsErrors.has(houseTotalKey);
@@ -2707,65 +2694,47 @@ class SmartHomeProCard extends HTMLElement {
     const houseReading = selectedHouseId ? houseStats?.values.get(selectedHouseId) : null;
     const houseWh = houseReading ? houseReading.positiveWh + houseReading.negativeWh : 0;
     const houseTotal = Number.isFinite(houseWh) && houseWh > 0 ? houseWh / 1000 : 0;
-
-    // Keep the shared selected-device list as the source of truth. Devices
-    // remain visible even when they have no energy sensor or no positive
-    // statistics for the selected period; only measured positive values
-    // contribute to the ring and the consumption totals.
-    const deviceRows = (selectedGroups || [])
-      .filter(group => this._sharedEnergyDeviceIds.has(group.deviceId))
-      .map(group => {
-        const energyEntities = (group.energyEntities || []).filter(entity => !this._isHidden(entity));
-        const kwh = energyEntities.reduce((sum, entity) => sum + readKwh(entity), 0);
-        const label = (this._settings.powerDistributionNames?.[group.deviceId] || group.name || "Gerät").trim();
-        const status = !energyEntities.length ? "Kein Energiesensor vorhanden" : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Statistik wird geladen" : Math.abs(kwh) <= 0.000001 ? "Kein Verbrauchswert im gewählten Zeitraum" : "";
-        return { id: group.deviceId, label, kwh, status, hasEnergySensor: energyEntities.length > 0 };
-      });
-    // The list and ring contain only individually selected devices.
-    // No synthetic "Weitere Verbraucher" or "Nicht einzeln erfasst" rows.
-    const rows = deviceRows.filter(item => Math.abs(item.kwh) > 0.000001)
-      .sort((a, b) => Math.abs(b.kwh) - Math.abs(a.kwh));
+    const deviceRows = (selectedGroups || []).filter(group => this._sharedEnergyDeviceIds.has(group.deviceId)).map(group => {
+      const energyEntities = (group.energyEntities || []).filter(entity => !this._isHidden(entity));
+      const kwh = energyEntities.reduce((sum, entity) => sum + readKwh(entity), 0);
+      const label = (this._settings.powerDistributionNames?.[group.deviceId] || group.name || "Gerät").trim();
+      const status = !energyEntities.length ? "Kein Energiesensor vorhanden" : failed ? "Statistik nicht verfügbar" : loading || !stats ? "Statistik wird geladen" : Math.abs(kwh) <= 0.000001 ? "Kein Verbrauchswert im gewählten Zeitraum" : "";
+      return { id: group.deviceId, label, kwh, status, hasEnergySensor: energyEntities.length > 0 };
+    });
+    const rows = deviceRows.filter(item => Math.abs(item.kwh) > 0.000001).sort((a, b) => Math.abs(b.kwh) - Math.abs(a.kwh));
+    const top = rows.slice(0, 4);
+    const other = rows.slice(4);
     const coveredKwh = rows.reduce((sum, item) => sum + Math.abs(item.kwh), 0);
     const unaccountedKwh = Math.max(0, houseTotal - coveredKwh);
     const total = houseTotal;
     const ringTotal = Math.max(total, coveredKwh);
-
     const periodLabel = period === "day" ? "heute" : period === "month" ? "diesen Monat" : "dieses Jahr";
     const mode = this._energyBreakdownMode;
     const palette = ["#45c8e8", "#8bd17c", "#f4bd55", "#aa91ed", "#ef8e9b", "#5c9de8", "#70c7ae", "#c2a46d", "#a4b5c8", "#d88b45", "#77a8d8", "#b3cf65"];
+    const displayItems = [
+      ...top.map((item, index) => ({ ...item, color: palette[index % palette.length], share: ringTotal > 0 ? Math.abs(item.kwh) / ringTotal * 100 : 0 })),
+      ...(other.length ? [{ id: "__other__", label: "Weitere Geräte", kwh: other.reduce((sum, item) => sum + item.kwh, 0), color: "#8795a7", share: ringTotal > 0 ? other.reduce((sum, item) => sum + Math.abs(item.kwh), 0) / ringTotal * 100 : 0, aggregate: true }] : []),
+      { id: "__unaccounted__", label: "Nicht einzeln erfasst", kwh: unaccountedKwh, color: "#3e4a59", share: ringTotal > 0 ? unaccountedKwh / ringTotal * 100 : 0, unaccounted: true }
+    ];
     const circumference = 2 * Math.PI * 91;
     let offset = 0;
     const centerX = 190, centerY = 190, radius = 91;
-    const ringItems = [...rows, ...(unaccountedKwh > 0.000001 ? [{ id: "__unaccounted__", label: "Nicht einzeln erfasst", kwh: unaccountedKwh, unaccounted: true }] : [])];
-    const rings = ringItems.map((item, index) => {
-      const share = ringTotal > 0 ? Math.abs(item.kwh) / ringTotal : 0;
-      const length = circumference * share;
-      const color = item.unaccounted ? "#3e4a59" : palette[index % palette.length];
-      const title = item.tooltip || `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
-      const ring = `<circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="${color}" stroke-width="19" stroke-dasharray="${length.toFixed(3)} ${(circumference - length).toFixed(3)}" stroke-dashoffset="${(-offset).toFixed(3)}" transform="rotate(-90 ${centerX} ${centerY})"><title>${this._esc(title)}</title></circle>`;
+    const rings = displayItems.map(item => {
+      const length = circumference * item.share / 100;
+      const ring = `<circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="${item.color}" stroke-width="19" stroke-dasharray="${length.toFixed(3)} ${(circumference - length).toFixed(3)}" stroke-dashoffset="${(-offset).toFixed(3)}" transform="rotate(-90 ${centerX} ${centerY})"><title>${this._esc(`${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`)}</title></circle>`;
       offset += length;
       return ring;
     }).join("");
-    const legendItems = [...rows, ...(unaccountedKwh > 0.000001 ? [{ id: "__unaccounted__", label: "Nicht einzeln erfasst", kwh: unaccountedKwh, unaccounted: true }] : [])];
-    const legendRows = legendItems.map((item, index) => {
-      const share = ringTotal > 0 ? Math.abs(item.kwh) / ringTotal : 0;
-      const color = item.unaccounted ? "#3e4a59" : palette[index % palette.length];
-      const shown = mode === "percent" ? `${(share * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : `${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
-      const tooltip = item.tooltip || `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
-      return `<div class="distribution-legend-row" title="${this._esc(tooltip)}"><i style="--segment-color:${color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown)}</strong></div>`;
-    });
-    // The energy device list shows only actual devices with an available,
-    // non-zero value. Loading/error/zero-value placeholders and the synthetic
-    // unaccounted remainder are deliberately excluded from the device list.
-    const legend = rows.map((item, index) => {
-      const share = ringTotal > 0 ? Math.abs(item.kwh) / ringTotal : 0;
-      const color = palette[index % palette.length];
-      const shown = mode === "percent" ? `${(share * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : `${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
-      const tooltip = `${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
-      return `<div class="distribution-legend-row" title="${this._esc(tooltip)}"><i style="--segment-color:${color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown)}</strong></div>`;
-    }).join("");
+    const shown = item => mode === "percent" ? `${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : `${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`;
+    const legend = displayItems.map(item => `<div class="distribution-legend-row" title="${this._esc(`${item.label}: ${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh · ${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`)}"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(shown(item))}</strong></div>`).join("");
+    const detailRows = [
+      ...rows.map((item, index) => ({ label: item.label, valueText: `${item.kwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`, share: ringTotal > 0 ? Math.abs(item.kwh) / ringTotal * 100 : 0, color: palette[index % palette.length] })),
+      ...(other.length ? [{ label: "Weitere Geräte", valueText: `${other.reduce((sum, item) => sum + item.kwh, 0).toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`, share: ringTotal > 0 ? other.reduce((sum, item) => sum + Math.abs(item.kwh), 0) / ringTotal * 100 : 0, color: "#8795a7" }] : []),
+      { label: "Nicht einzeln erfasst", valueText: `${unaccountedKwh.toLocaleString("de-DE", { maximumFractionDigits: 2 })} kWh`, share: ringTotal > 0 ? unaccountedKwh / ringTotal * 100 : 0, color: "#3e4a59" }
+    ];
+    const popupRows = detailRows.map(item => `<div class="distribution-detail-row"><i style="--segment-color:${item.color}"></i><span>${this._esc(item.label)}</span><strong>${this._esc(item.valueText)}</strong><b>${item.share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</b></div>`).join("");
     const status = !selectedHouseId ? "Bitte unter Einstellungen → Energie eine Leistungsquelle „Hausverbrauch“ auswählen." : houseFailed ? "Haus-Gesamtverbrauch: Statistik nicht verfügbar" : houseLoading || !houseStats ? "Lade Haus-Gesamtverbrauch …" : houseTotal <= 0 ? `Für ${periodLabel} liegt kein Haus-Gesamtverbrauch vor.` : !deviceRows.length ? "Keine Geräte ausgewählt." : failed ? "Gerätestatistiken nicht verfügbar" : loading || !stats ? "Lade Verbrauchsdaten …" : !rows.length ? `Für ${periodLabel} liegen keine von null abweichenden Einzelverbräuche vor.` : "";
-    return `<section class="energy-breakdown-panel"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : ""}<div class="distribution-content">${selectedHouseId ? `<div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div>` : ""}<div class="distribution-legend">${legend}</div><div class="distribution-trend-full">${this._distributionTrendMarkup(trendKey, `Energieverlauf · ${periodLabel}`, period)}</div></div></section>`;
+    return `<section class="energy-breakdown-panel distribution-clickable" data-distribution-widget="energy" tabindex="0" role="button" aria-label="Energieverteilung – vollständige Geräteliste öffnen"><header class="energy-breakdown-head"><div><h2>Energieverteilung</h2><p>Verteilung ${periodLabel}</p></div><div class="energy-breakdown-controls">${this._choiceControl("energy-breakdown-period", "Zeitraum für Energieverbrauch", period, [{value:"day",label:"Tag"},{value:"month",label:"Monat"},{value:"year",label:"Jahr"}])}<div class="energy-breakdown-mode" role="group" aria-label="Darstellung"><button type="button" data-energy-breakdown-mode data-value="percent" class="${mode === "percent" ? "selected" : ""}" aria-pressed="${mode === "percent"}">%</button><button type="button" data-energy-breakdown-mode data-value="value" class="${mode === "value" ? "selected" : ""}" aria-pressed="${mode === "value"}">Wert</button></div></div></header>${status ? `<p class="energy-breakdown-status">${status}</p>` : ""}<div class="distribution-content">${selectedHouseId ? `<div class="energy-breakdown-orbit"><svg viewBox="0 0 380 380" role="img" aria-label="Ringdiagramm der Energieverteilung für ${periodLabel}"><circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="rgba(180,200,220,.13)" stroke-width="19"/>${rings}</svg><div class="energy-breakdown-total"><strong>${total.toLocaleString("de-DE", { maximumFractionDigits: 2 })}</strong><small>kWh Haus gesamt</small></div></div>` : ""}<div class="distribution-legend">${legend}</div><div class="distribution-trend-full">${this._distributionTrendMarkup(trendKey, `Energieverlauf · ${periodLabel}`, period)}</div></div><div class="distribution-details-backdrop" data-distribution-details hidden><section class="distribution-details-dialog" role="dialog" aria-modal="true" aria-label="Alle Geräte der Energieverteilung"><header><div><h3>Alle Geräte</h3><p>Verbrauch und Anteil am Hausverbrauch · ${periodLabel}</p></div><button type="button" data-distribution-close aria-label="Schließen">${this._icon("mdi:close",20)}</button></header><div class="distribution-detail-list">${popupRows || `<p class="distribution-details-empty">Keine Messwerte verfügbar.</p>`}</div></section></div></section>`;
   }
 
   _energyView() {
@@ -3183,6 +3152,17 @@ class SmartHomeProCard extends HTMLElement {
 
   _bind() {
     this.shadowRoot.querySelectorAll("[data-choice-open]").forEach(trigger=>trigger.addEventListener("click",()=>this._openChoicePopup(trigger)));
+    this.shadowRoot.querySelectorAll("[data-distribution-widget]").forEach(panel => {
+      const backdrop = panel.querySelector("[data-distribution-details]");
+      const open = event => {
+        if (event.target.closest?.("button, input, select, [data-distribution-details]")) return;
+        if (backdrop) backdrop.hidden = false;
+      };
+      panel.addEventListener("click", open);
+      panel.addEventListener("keydown", event => { if (event.target === panel && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); if (backdrop) backdrop.hidden = false; } });
+      panel.querySelector("[data-distribution-close]")?.addEventListener("click", event => { event.stopPropagation(); if (backdrop) backdrop.hidden = true; });
+      backdrop?.addEventListener("click", event => { if (event.target === backdrop) backdrop.hidden = true; });
+    });
     this.shadowRoot.querySelectorAll("[data-energy-breakdown-mode]").forEach(el => el.addEventListener("click", () => this._applyChoice("energy-breakdown-mode", el.dataset.value)));
     this.shadowRoot.querySelectorAll("[data-power-distribution-mode]").forEach(el => el.addEventListener("click", () => {
       if (["percent", "value"].includes(el.dataset.value)) { this._powerDistributionMode = el.dataset.value; this._render(); }
@@ -3446,7 +3426,7 @@ class SmartHomeProCard extends HTMLElement {
     }));
     this.shadowRoot.querySelectorAll("[data-cover-group-position]").forEach(el => {
       const value = el.closest(".cover-group-control")?.querySelector("[data-cover-group-position-value]");
-      el.addEventListener("input", () => { if (value) value.textContent = `${Math.round(Number(el.value))} %`; });
+      el.addEventListener("input", () => { if (value) value.textContent = `${Math.round(Number(el.value))} %`; el.style.setProperty("--cover-position", `${Math.max(0,Math.min(100,Number(el.value)))}%`); });
       el.addEventListener("change", async () => {
         let ids = [];
         try { ids = JSON.parse(el.dataset.coverGroupPosition || "[]"); } catch (_) { return; }
@@ -4078,6 +4058,17 @@ class SmartHomeProCard extends HTMLElement {
 
 
       .distribution-legend-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;color:#dce8f4;font-size:12px;line-height:1.35}
+      .distribution-clickable{position:relative;cursor:pointer}
+      .distribution-clickable:focus-visible{outline:2px solid #45c8e8;outline-offset:3px}
+      .distribution-details-backdrop{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:14px;border-radius:inherit;background:rgba(3,9,17,.78);backdrop-filter:blur(7px)}
+      .distribution-details-backdrop[hidden]{display:none}
+      .distribution-details-dialog{width:min(620px,100%);max-height:min(78vh,560px);overflow:auto;border:1px solid rgba(69,200,232,.28);border-radius:16px;padding:16px;background:#101c2b;box-shadow:0 18px 55px rgba(0,0,0,.45);color:#eaf4ff;cursor:default}
+      .distribution-details-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid rgba(180,218,248,.16)}
+      .distribution-details-dialog h3{margin:0;font-size:16px}.distribution-details-dialog p{margin:4px 0 0;color:#9fb0c3;font-size:12px}
+      .distribution-details-dialog>header button{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:rgba(255,255,255,.08);color:#eaf4ff;cursor:pointer}
+      .distribution-detail-list{display:grid;gap:2px}.distribution-detail-row{display:grid;grid-template-columns:10px minmax(0,1fr) minmax(82px,auto) 58px;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid rgba(180,218,248,.08);font-size:12px}
+      .distribution-detail-row i{width:9px;height:9px;border-radius:50%;background:var(--segment-color)}.distribution-detail-row span{min-width:0;overflow-wrap:anywhere}.distribution-detail-row strong,.distribution-detail-row b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.distribution-detail-row b{color:#9fb0c3}.distribution-details-empty{color:#9fb0c3;font-size:13px}
+
       .distribution-legend-row i{width:9px;height:9px;border-radius:50%;background:var(--segment-color)}
       .distribution-legend-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .distribution-legend-row strong{color:#f1f7ff;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -4485,6 +4476,63 @@ class SmartHomeProCard extends HTMLElement {
       .app .cover-command ha-icon{--mdc-icon-size:21px}
       @media(max-width:520px){.app .cover-control{grid-template-columns:58px minmax(0,1fr);gap:9px;padding:10px!important}.app .cover-control-visual{height:92px}.app .cover-control-heading strong{font-size:13px}.app .cover-command{min-height:44px;font-size:9px}}
       @media(max-width:760px){.app .room-climate-cover-row{grid-template-columns:1fr}}
+      /* Rollladen-Gruppensteuerung – visuelles Layout nach freigegebenem Mockup */
+      .app .cover-group-control{
+        display:flex;flex-direction:column;gap:0;padding:24px!important;min-width:0;
+        border:1px solid rgba(151,166,190,.34);border-radius:26px;
+        background:linear-gradient(145deg,rgba(43,53,72,.96),rgba(22,29,43,.98))!important;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 12px 30px rgba(0,0,0,.24)!important;
+      }
+      .app .cover-group-header{display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;gap:22px;min-width:0;margin-bottom:28px}
+      .app .cover-group-icon{
+        display:grid;place-items:center;width:88px;height:88px;flex:0 0 88px;border-radius:25px;
+        color:#16c9f5;background:linear-gradient(145deg,rgba(21,179,235,.16),rgba(28,85,139,.22));
+        border:1px solid rgba(63,178,231,.12)
+      }
+      .app .cover-group-icon ha-icon{--mdc-icon-size:48px;color:#16c9f5}
+      .app .cover-group-heading{display:flex;flex-direction:column;gap:7px;min-width:0;padding-left:24px;border-left:2px solid rgba(169,184,207,.24)}
+      .app .cover-group-heading strong{font-size:clamp(20px,2.1vw,30px);line-height:1.15;font-weight:600;letter-spacing:-.02em;color:var(--primary-text-color,#f3f5fa)}
+      .app .cover-group-heading small{font-size:clamp(13px,1.35vw,19px);line-height:1.25;color:rgba(222,228,240,.78)}
+      .app .cover-group-position{display:flex;align-items:center;justify-content:flex-end;min-width:100px}
+      .app .cover-group-position>b{font-size:clamp(30px,3.2vw,52px);line-height:1;font-weight:650;font-variant-numeric:tabular-nums;color:#16d2ec}
+      .app .cover-group-slider-wrap{display:flex;flex-direction:column;gap:10px;padding:0 2px;margin-bottom:24px}
+      .app .cover-group-slider-labels{display:flex;justify-content:space-between;font-size:clamp(12px,1.2vw,17px);color:rgba(224,229,240,.82)}
+      .app .cover-group-slider{
+        appearance:none;-webkit-appearance:none;width:100%;height:14px;margin:0;padding:0;border:0;border-radius:999px;
+        background:linear-gradient(to right,#16d8e8 0%,#16d8e8 var(--cover-position,50%),rgba(112,126,151,.42) var(--cover-position,50%),rgba(112,126,151,.42) 100%);
+        accent-color:#16d8e8;cursor:pointer;touch-action:pan-y
+      }
+      .app .cover-group-slider::-webkit-slider-thumb{
+        appearance:none;-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
+        background:#f4f7fb;border:5px solid #20c9f1;box-shadow:0 1px 7px rgba(0,0,0,.3)
+      }
+      .app .cover-group-slider::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#f4f7fb;border:5px solid #20c9f1;box-shadow:0 1px 7px rgba(0,0,0,.3)}
+      .app .cover-group-slider:disabled{opacity:.55;cursor:wait}
+      .app .cover-group-no-position{padding:12px 14px;margin:0 0 20px;border-radius:12px;background:rgba(127,151,170,.10);font-size:13px;color:rgba(225,237,244,.68)}
+      .app .cover-group-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0}
+      .app .cover-group-actions .cover-command{
+        min-height:82px;display:flex;align-items:center;justify-content:center;gap:0;padding:12px;
+        border:1px solid rgba(151,166,190,.28);border-radius:20px;
+        background:linear-gradient(145deg,rgba(65,75,96,.45),rgba(34,42,59,.72));
+        color:var(--primary-text-color,#f4f6fb);cursor:pointer;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.06);transition:background .15s ease,transform .15s ease,border-color .15s ease
+      }
+      .app .cover-group-actions .cover-command:hover{background:rgba(90,110,139,.42);border-color:rgba(174,194,221,.4)}
+      .app .cover-group-actions .cover-command:active{transform:scale(.97)}
+      .app .cover-group-actions .cover-command ha-icon{--mdc-icon-size:38px;color:#f2f4f8}
+      .app .cover-group-actions .cover-open ha-icon{color:#f2f4f8}
+      .app .cover-group-actions .cover-stop ha-icon{--mdc-icon-size:32px}
+      @media(max-width:600px){
+        .app .cover-group-control{padding:17px!important;border-radius:20px}
+        .app .cover-group-header{grid-template-columns:62px minmax(0,1fr) auto;gap:12px;margin-bottom:22px}
+        .app .cover-group-icon{width:62px;height:62px;flex-basis:62px;border-radius:18px}
+        .app .cover-group-icon ha-icon{--mdc-icon-size:36px}
+        .app .cover-group-heading{padding-left:13px;gap:5px}
+        .app .cover-group-position{min-width:68px}
+        .app .cover-group-actions{gap:9px}
+        .app .cover-group-actions .cover-command{min-height:62px;border-radius:15px}
+        .app .cover-group-actions .cover-command ha-icon{--mdc-icon-size:30px}
+      }
       .top-info .internet-speed-indicator{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#8ce8f2;font-size:13px;font-weight:700;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
       .top-info .internet-speed-indicator ha-icon{color:#35d7ed;--mdc-icon-size:20px}
       .brand .dashboard-refresh,.brand .power-group-button,.topbar .open-contact-alert{box-sizing:border-box;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;flex:0 0 38px!important;display:inline-flex;align-items:center;justify-content:center}
@@ -4749,7 +4797,7 @@ class SmartHomeProCard extends HTMLElement {
       .energy-breakdown-orbit{position:relative;width:100%;max-width:460px;aspect-ratio:1;margin:0 auto}
       .energy-breakdown-orbit svg{display:block;width:100%;height:100%;overflow:visible}
       /* 3.1.33: Verteilungsringe 300 px; Position und Diagrammabstand weiter verdichtet. */
-      .distribution-content .power-distribution-orbit,.distribution-content .energy-breakdown-orbit{width:100%;max-width:300px!important;justify-self:center!important;transform:translateY(-60px)!important}
+      .distribution-content .power-distribution-orbit,.distribution-content .energy-breakdown-orbit{width:100%;max-width:300px!important;justify-self:center!important;transform:translateY(-50px)!important}
       @media(max-width:520px){.distribution-content .power-distribution-orbit,.distribution-content .energy-breakdown-orbit{max-width:300px!important}}
       .distribution-content .distribution-trend-full{margin-top:-80px!important}
       .energy-breakdown-panel .energy-breakdown-total{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;text-align:center}
