@@ -3911,7 +3911,6 @@ class SmartHomeProCard extends HTMLElement {
       .overview-mini{cursor:pointer;text-align:left;font:inherit;color:#fff!important}
       .energy-scene{position:relative}
       .energy-canvas-v2 .solar-source{position:relative;isolation:isolate;background:transparent!important;grid-column:1!important;grid-row:1!important;align-self:stretch!important}
-      .energy-canvas-v2 .solar-source:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#091521ed 0%,#091521b8 72%,#09152166),url('${assetDirectoryUrl}energy-solar.webp') center/cover no-repeat;pointer-events:none;display:none}
       .wallbox-source{grid-column:3;grid-row:2;min-height:142px;background-image:linear-gradient(90deg,#091521e8 0%,#091521b8 75%,#09152166),url('${assetDirectoryUrl}energy-wallbox.webp')!important;background-size:cover!important;background-position:center!important}
       .energy-directions{display:grid;gap:5px;margin-top:3px}
       .energy-directions span{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#c5d5e8}
@@ -4469,15 +4468,18 @@ class SmartHomeProCard extends HTMLElement {
       @media(max-width:760px){.app .room-climate-cover-row{grid-template-columns:1fr}}
       /* Gemeinsame Rollladensteuerung – dreizeilig, im Stil der Raumkacheln */
       .app .cover-group-control{
-        display:flex;flex-direction:column;gap:0;min-width:0;padding:16px!important;
+        display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+        grid-template-areas:"cover-header" "cover-slider" "cover-actions"!important;
+        gap:0!important;min-width:0;padding:16px!important;
         border:1px solid var(--divider-color,rgba(151,184,207,.22))!important;
         border-radius:18px!important;
         background:var(--card-background-color,rgba(35,48,65,.72))!important;
         box-shadow:var(--ha-card-box-shadow,0 4px 14px rgba(0,0,0,.12))!important;
       }
       .app .cover-group-header{
-        display:grid;grid-template-columns:48px 1px minmax(0,1fr) auto;align-items:center;
-        gap:13px;min-width:0;margin:0 0 15px
+        grid-area:cover-header;display:grid!important;
+        grid-template-columns:48px 1px minmax(0,1fr) auto!important;
+        align-items:center;gap:13px;min-width:0;width:100%;margin:0 0 15px
       }
       .app .cover-group-icon{
         display:grid;place-items:center;width:48px;height:48px;border-radius:13px;
@@ -4491,7 +4493,7 @@ class SmartHomeProCard extends HTMLElement {
       }
       .app .cover-group-position{display:flex;align-items:center;justify-content:flex-end;min-width:58px}
       .app .cover-group-position>b{font-size:clamp(21px,2vw,29px);line-height:1;font-weight:650;font-variant-numeric:tabular-nums;color:var(--accent-color,#03a9f4);white-space:nowrap}
-      .app .cover-group-slider-wrap{display:flex;flex-direction:column;gap:6px;width:100%;padding:0;margin:0 0 14px}
+      .app .cover-group-slider-wrap{grid-area:cover-slider;display:flex;flex-direction:column;gap:6px;width:100%;padding:0;margin:0 0 14px}
       .app .cover-group-slider-labels{display:flex;justify-content:space-between;font-size:11px;line-height:1.2;text-transform:lowercase;color:var(--secondary-text-color,rgba(224,229,240,.72))}
       .app .cover-group-slider{
         appearance:none;-webkit-appearance:none;display:block;width:100%;height:8px;margin:5px 0 7px;padding:0;
@@ -4506,8 +4508,8 @@ class SmartHomeProCard extends HTMLElement {
       }
       .app .cover-group-slider::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--primary-background-color,#f4f7fb);border:3px solid var(--accent-color,#03a9f4)}
       .app .cover-group-slider:disabled{opacity:.55;cursor:wait}
-      .app .cover-group-no-position{padding:9px 11px;margin:0 0 13px;border-radius:10px;background:var(--secondary-background-color,rgba(127,151,170,.10));font-size:12px;color:var(--secondary-text-color,rgba(225,237,244,.68))}
-      .app .cover-group-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;padding:0}
+      .app .cover-group-no-position{grid-area:cover-slider;padding:9px 11px;margin:0 0 13px;border-radius:10px;background:var(--secondary-background-color,rgba(127,151,170,.10));font-size:12px;color:var(--secondary-text-color,rgba(225,237,244,.68))}
+      .app .cover-group-actions{grid-area:cover-actions;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px;width:100%;padding:0}
       .app .cover-group-actions .cover-command{
         min-width:0;min-height:54px;display:flex;align-items:center;justify-content:center;padding:8px;
         border:1px solid var(--divider-color,rgba(151,184,207,.22));border-radius:13px;
@@ -4821,96 +4823,7 @@ class SmartHomeProCardEditor extends HTMLElement {
   render() {
     if (!this._config || !this.shadowRoot) return;
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
-    this.shadowRoot.innerHTML = `<style>div{display:grid;gap:8px}label{display:grid;gap:4px}
-      /* Gemeinsame Rollladensteuerung – an Home-Assistant-Tile-Controls angelehnt */
-      .app .cover-group-control{
-        display:flex;flex-direction:column;gap:14px;padding:16px!important;
-        border:1px solid var(--divider-color,rgba(127,151,170,.24));border-radius:16px;
-        background:var(--ha-card-background,var(--card-background-color,rgba(24,36,49,.62)))!important;
-        box-shadow:0 2px 8px rgba(0,0,0,.10)!important
-      }
-      .app .cover-group-header{display:flex;align-items:center;gap:12px;min-width:0}
-      .app .cover-group-heading{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
-      .app .cover-group-heading strong{font-size:15px;font-weight:600;letter-spacing:0}
-      .app .cover-group-heading small{font-size:12px;color:var(--secondary-text-color,rgba(225,237,244,.68))}
-      .app .cover-group-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:12px;background:var(--state-cover-active-color,rgba(3,169,244,.13));color:var(--state-cover-active-color,#03a9f4)}
-      .app .cover-group-position{display:flex;align-items:flex-end;flex-direction:column;gap:2px}
-      .app .cover-group-position>b{font-size:21px;line-height:1.1;font-weight:650;font-variant-numeric:tabular-nums;color:var(--primary-text-color,#f1f5f8)}
-      .app .cover-group-position>small{font-size:11px;color:var(--secondary-text-color,rgba(225,237,244,.62))}
-      .app .cover-group-slider-wrap{display:flex;flex-direction:column;gap:7px;padding:0 2px}
-      .app .cover-group-slider-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--secondary-text-color,rgba(225,237,244,.62))}
-      .app .cover-group-slider{width:100%;height:8px;margin:3px 0;accent-color:var(--state-cover-active-color,#03a9f4);cursor:pointer;touch-action:pan-y}
-      .app .cover-group-slider:disabled{opacity:.55;cursor:wait}
-      .app .cover-group-no-position{padding:10px 12px;border-radius:10px;background:var(--secondary-background-color,rgba(127,151,170,.10));font-size:12px;color:var(--secondary-text-color,rgba(225,237,244,.68))}
-      .app .cover-group-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:1px}
-      .app .cover-group-actions .cover-command{
-        min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;
-        border:1px solid var(--divider-color,rgba(127,151,170,.24));border-radius:11px;
-        background:var(--secondary-background-color,rgba(127,151,170,.10));
-        color:var(--primary-text-color,#edf4f8);font:inherit;font-size:13px;font-weight:600;
-        cursor:pointer;transition:background .15s ease,transform .15s ease
-      }
-      .app .cover-group-actions .cover-command:hover{background:var(--ha-card-background,rgba(127,151,170,.18))}
-      .app .cover-group-actions .cover-command:active{transform:scale(.97)}
-      .app .cover-group-actions .cover-open{color:var(--state-cover-active-color,#03a9f4)}
-      .app .cover-group-actions .cover-stop{color:var(--primary-text-color,#edf4f8)}
-      .app .cover-group-actions .cover-close{color:var(--primary-text-color,#edf4f8)}
-      .app .cover-group-footnote{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--secondary-text-color,rgba(195,220,234,.55));font-size:10px}
-      @media(max-width:520px){
-        .app .cover-group-control{padding:13px!important;gap:12px}
-        .app .cover-group-actions{gap:6px}
-        .app .cover-group-actions .cover-command{min-height:42px;font-size:12px}
-      }
-
-      /* v3.1.44: Robuste vertikale Anordnung – Flex-Spalte statt Grid-Zeilen. */
-      .app article.popup-device.cover-group-control{
-        display:flex!important;
-        flex-direction:column!important;
-        flex-wrap:nowrap!important;
-        align-items:stretch!important;
-        justify-content:flex-start!important;
-        gap:14px!important;
-        width:100%!important;
-        min-width:0!important;
-        box-sizing:border-box!important;
-      }
-      .app article.popup-device.cover-group-control>.cover-group-header{
-        order:1!important;
-        display:grid!important;
-        flex:0 0 auto!important;
-        grid-template-columns:48px 1px minmax(0,1fr) auto!important;
-        align-items:center!important;
-        width:100%!important;min-width:0!important;
-        margin:0!important;
-      }
-      .app article.popup-device.cover-group-control>.cover-group-slider-wrap,
-      .app article.popup-device.cover-group-control>.cover-group-no-position{
-        order:2!important;
-        display:flex!important;flex-direction:column!important;
-        flex:0 0 auto!important;
-        width:100%!important;min-width:0!important;
-        box-sizing:border-box!important;margin:0!important;
-      }
-      .app article.popup-device.cover-group-control>.cover-group-actions{
-        order:3!important;
-        display:grid!important;
-        flex:0 0 auto!important;
-        grid-template-columns:repeat(3,minmax(0,1fr))!important;
-        width:100%!important;min-width:0!important;
-        margin:0!important;
-      }
-      .app .cover-group-control .cover-group-slider-labels{
-        display:flex!important;justify-content:space-between!important;width:100%!important;
-      }
-      .app .cover-group-control .cover-group-slider{
-        display:block!important;width:100%!important;max-width:none!important;
-      }
-      @media(max-width:520px){
-        .app .cover-group-control>.cover-group-header{
-          grid-template-columns:42px 1px minmax(0,1fr) auto!important;gap:9px!important;
-        }
-      }
-</style><div><label>Titel<input id="title" value="${escapeHtml(this._config.title || "Smart Home Pro")}"></label><label>Wetter-Entität (optional)<input id="weather_entity" value="${escapeHtml(this._config.weather_entity || "")}" placeholder="weather.home"></label><label>Benutzername (optional)<input id="user_name" value="${escapeHtml(this._config.user_name || "")}" placeholder="Automatisch aus Home Assistant"></label></div>`;
+    this.shadowRoot.innerHTML = `<style>div{display:grid;gap:8px}label{display:grid;gap:4px}</style><div><label>Titel<input id="title" value="${escapeHtml(this._config.title || "Smart Home Pro")}"></label><label>Wetter-Entität (optional)<input id="weather_entity" value="${escapeHtml(this._config.weather_entity || "")}" placeholder="weather.home"></label><label>Benutzername (optional)<input id="user_name" value="${escapeHtml(this._config.user_name || "")}" placeholder="Automatisch aus Home Assistant"></label></div>`;
     this.shadowRoot.querySelectorAll("input").forEach(input => input.addEventListener("change", () => {
       this._config = { ...this._config, [input.id]: input.value };
       this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: this._config } }));
