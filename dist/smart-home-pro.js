@@ -2,7 +2,7 @@
  * Reads areas, devices and entity assignments from Home Assistant registries.
  * No access token or external service required.
  */
-const CARD_VERSION = "3.2.0";
+const CARD_VERSION = "3.2.2";
 
 const CATEGORY_DEFS = [
   { id: "light", label: "Licht", icon: "mdi:lightbulb-group", domains: ["light"] },
@@ -1319,9 +1319,24 @@ class SmartHomeProCard extends HTMLElement {
         <footer class="version-footer">Smart Home Pro · Version ${CARD_VERSION}</footer>
       </div>
     `;
+    const template = document.createElement("template");
+    template.innerHTML = appMarkup;
+    const nextApp = template.content.firstElementChild;
+    if (!nextApp) throw new Error("Dashboard-Markup konnte nicht erstellt werden.");
     const existingApp = this.shadowRoot.querySelector(".app");
-    if (existingApp) existingApp.outerHTML = appMarkup;
-    else this.shadowRoot.innerHTML = appMarkup;
+    const existingMain = existingApp?.querySelector(".main");
+    const nextMain = nextApp?.querySelector(".main");
+    if (existingMain && nextMain) {
+      // Reuse the main node so its page background survives full renders.
+      existingMain.innerHTML = nextMain.innerHTML;
+      for (const attribute of [...existingMain.attributes]) {
+        if (!nextMain.hasAttribute(attribute.name)) existingMain.removeAttribute(attribute.name);
+      }
+      for (const attribute of [...nextMain.attributes]) existingMain.setAttribute(attribute.name, attribute.value);
+      nextMain.replaceWith(existingMain);
+    }
+    if (existingApp) existingApp.replaceWith(nextApp);
+    else this.shadowRoot.append(nextApp);
     if (!this.shadowRoot.querySelector("style[data-smart-home-pro-styles]")) {
       const style = document.createElement("style");
       style.dataset.smartHomeProStyles = "";
@@ -2704,22 +2719,36 @@ class SmartHomeProCard extends HTMLElement {
     const loading = statsKey && this._energySummaryStatsLoading.has(statsKey);
     if (!data || !data.values?.length) return `<section class="distribution-trend"><h3>${this._esc(title)}</h3><p class="distribution-trend-empty">${loading ? "Lade Verlaufsdaten …" : "Keine Verlaufsstatistik verfügbar."}</p></section>`;
     const values = data.values;
-    const max = Math.max(0.001, ...values);
-    const width = 720, height = 190, left = 34, right = 10, top = 12, bottom = 32;
+    // Use a rounded scale with four readable intervals so the bar heights can
+    // be estimated from the visible Y-axis in both distribution widgets.
+    const rawMax = Math.max(0.001, ...values);
+    const roughStep = rawMax / 4;
+    const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+    const normalizedStep = roughStep / magnitude;
+    const niceFactor = normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 2.5 ? 2.5 : normalizedStep <= 5 ? 5 : 10;
+    const yStep = niceFactor * magnitude;
+    const yMax = Math.max(yStep, Math.ceil(rawMax / yStep) * yStep);
+    const width = 720, height = 190, left = 58, right = 10, top = 12, bottom = 32;
     const plotW = width-left-right, plotH=height-top-bottom;
     const slot = plotW / values.length;
     const barW = Math.max(2, slot * .68);
     const bars = values.map((value,index)=>{
-      const h = Math.max(0,value)/max*plotH;
+      const h = Math.max(0,value)/yMax*plotH;
       const x = left + index*slot + (slot-barW)/2;
       const y = top + plotH-h;
       const label = `${data.labels[index]}: ${value.toLocaleString("de-DE",{maximumFractionDigits:2})} ${valueLabel}`;
       return `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${barW.toFixed(2)}" height="${Math.max(1,h).toFixed(2)}" rx="3" class="distribution-trend-bar"><title>${this._esc(label)}</title></rect>`;
     }).join("");
+    const yTicks = Array.from({length:5},(_,index)=>{
+      const value = yMax - index*yStep;
+      const y = top + index*(plotH/4);
+      const formatted = value.toLocaleString("de-DE",{maximumFractionDigits:yStep < 1 ? 2 : yStep < 10 ? 1 : 0});
+      return `<line x1="${left}" y1="${y.toFixed(2)}" x2="${width-right}" y2="${y.toFixed(2)}" class="distribution-trend-gridline"/><text x="${left-8}" y="${(y+3.5).toFixed(2)}" text-anchor="end" class="distribution-trend-y-label">${this._esc(formatted)}</text>`;
+    }).join("");
     const tickEvery = period === "day" ? 3 : period === "month" ? 5 : 1;
     const labels = data.labels.map((label,index)=>index%tickEvery===0?`<text x="${(left+index*slot+slot/2).toFixed(2)}" y="${height-8}" text-anchor="middle">${this._esc(label)}</text>`:"").join("");
     const total = kind === "power" ? (values.filter(value=>value>0).reduce((sum,value)=>sum+value,0) / Math.max(1,values.filter(value=>value>0).length)) : values.reduce((sum,value)=>sum+value,0);
-    return `<section class="distribution-trend"><div class="distribution-trend-head"><h3>${this._esc(title)}</h3><strong>${total.toLocaleString("de-DE",{maximumFractionDigits:2})} ${this._esc(valueLabel)}</strong></div><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${this._esc(title)}"><line x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}" class="distribution-trend-axis"/>${bars}<g class="distribution-trend-labels">${labels}</g></svg></section>`;
+    return `<section class="distribution-trend"><div class="distribution-trend-head"><h3>${this._esc(title)}</h3><strong>${total.toLocaleString("de-DE",{maximumFractionDigits:2})} ${this._esc(valueLabel)}</strong></div><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${this._esc(title)} mit Y-Achse in ${this._esc(valueLabel)}"><g>${yTicks}</g><line x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}" class="distribution-trend-axis"/>${bars}<g class="distribution-trend-labels">${labels}</g></svg></section>`;
   }
 
   _energyBreakdownMarkup(entities, statsKey, selectedGroups = [], trendKey = null, houseTotalKey = null) {
@@ -4167,7 +4196,9 @@ class SmartHomeProCard extends HTMLElement {
       .distribution-trend svg{display:block;width:100%;height:auto;overflow:visible}
       .distribution-trend-bar{fill:#45c8e8;opacity:.82}
       .energy-breakdown-panel .distribution-trend-bar{fill:#8bd17c}
-      .distribution-trend-axis{stroke:rgba(190,210,230,.3);stroke-width:1}
+      .distribution-trend-axis{stroke:rgba(190,210,230,.55);stroke-width:1}
+      .distribution-trend-gridline{stroke:rgba(190,210,230,.14);stroke-width:1;stroke-dasharray:3 4}
+      .distribution-trend-y-label{fill:#9fb0c3;font-size:10px}
       .distribution-trend-labels{fill:#9fb0c3;font-size:10px}
       .distribution-trend-empty{margin:8px 0 2px;color:#9fb0c3;font-size:12px}
       .power-distribution-orbit{position:relative;width:100%;max-width:460px;aspect-ratio:1;margin:0 auto}
@@ -4609,7 +4640,7 @@ class SmartHomeProCard extends HTMLElement {
       .app .cover-group-no-position{grid-area:cover-slider;padding:9px 11px;margin:0 0 13px;border-radius:10px;background:var(--secondary-background-color,rgba(127,151,170,.10));font-size:12px;color:var(--secondary-text-color,rgba(225,237,244,.68))}
       .app .cover-group-actions{grid-area:cover-actions;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px;width:100%;padding:0}
       .app .cover-group-actions .cover-command{
-        min-width:0;min-height:54px;display:flex;align-items:center;justify-content:center;padding:8px;
+        min-width:0;min-height:46px;display:flex;align-items:center;justify-content:center;padding:6px;
         border:1px solid var(--divider-color,rgba(151,184,207,.22));border-radius:13px;
         background:var(--secondary-background-color,rgba(72,96,116,.22));
         color:var(--primary-text-color,#f4f6fb);cursor:pointer;
@@ -4626,7 +4657,7 @@ class SmartHomeProCard extends HTMLElement {
         .app .cover-group-icon ha-icon{--mdc-icon-size:25px}
         .app .cover-group-position{min-width:48px}
         .app .cover-group-actions{gap:6px}
-        .app .cover-group-actions .cover-command{min-height:48px;border-radius:11px}
+        .app .cover-group-actions .cover-command{min-height:42px;border-radius:11px}
       }
       .top-info .internet-speed-indicator{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#8ce8f2;font-size:13px;font-weight:700;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
       .top-info .internet-speed-indicator ha-icon{color:#35d7ed;--mdc-icon-size:20px}
