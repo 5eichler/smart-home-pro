@@ -1,6 +1,6 @@
 # Smart Home Pro -- Benutzerhandbuch
 
-**Version 3.1.44**
+**Version 3.1.45**
 
 Smart Home Pro ist eine Lovelace-Karte für Home Assistant. Sie bündelt
 Räume, Geräte, Energieinformationen und ausgewählte Fahrzeugdaten in
@@ -244,17 +244,15 @@ Auf schmalen Displays stehen Licht und Schalter untereinander.
 - **Kategoriefilter (Raumseite):** Über die Schaltflächen oben lässt sich
   die Ansicht auf eine Gerätekategorie einschränken; **Alle** zeigt
   wieder alles.
-- **Rollladensteuerung:** `cover`-Entitäten werden in einem eigenen
-  Bereich rechts neben der Heizungssteuerung angezeigt. Jede Rollladen-Kachel
-  besitzt eine grafisch hervorgehobene Statusanzeige, den Raumnamen bzw.
-  Entitätsnamen, die aktuelle Öffnungsposition in Prozent und – sofern
-  `current_position` bereitgestellt wird – einen Positionsregler von 0 bis
-  100 %. Die drei großen Bedienelemente **Öffnen**, **Stopp** und
-  **Schließen** rufen die entsprechenden Home-Assistant-Dienste auf.
-  Der Positionsregler übermittelt die gewählte Position über
-  `cover.set_cover_position`. Ist keine Position verfügbar, bleibt die
-  Bedienung über Öffnen, Stopp und Schließen möglich; der Regler wird dann
-  nicht angezeigt.
+- **Rollladensteuerung:** Die sichtbaren `cover`-Entitäten eines Raums
+  werden in einer gemeinsamen Steuerung rechts neben der Heizung
+  zusammengefasst. Oben stehen Icon, Trennlinie, Titel und der mittlere
+  Positionswert der verfügbaren Rollläden. In der Mitte befinden sich
+  der Regler mit den Beschriftungen **geschlossen** und **offen**; unten
+  sind die drei Schaltflächen zum Öffnen, Stoppen und Schließen. Der
+  Regler erscheint, wenn Positionswerte verfügbar sind, und setzt die
+  gewählte Position mit `cover.set_cover_position` für die sichtbaren
+  Rollläden. Ohne Positionswerte bleiben die drei Fahrbefehle nutzbar.
 - **Weitere Geräte (Raumseite):** Übrige Entitäten, nach Gerät gruppiert,
   z. B. Medien und Sensoren.
 - **Kopfzeile des Popups:** Summe der aktuellen Leistung und Summe der
@@ -557,8 +555,20 @@ Auswertung anderer Sensoren.
 - Beide Kreise in den Verteilungswidgets wurden gegenüber Version 3.1.30 zusätzlich um 30 Pixel nach oben verschoben.
 - Beide Verteilungskreise wurden weitere 20 Pixel nach oben verschoben (insgesamt translateY(-50px)). Der Abstand zwischen Ringbereich und Verlaufsdiagramm wurde um 50 Pixel reduziert.
 - Beide Verteilungskreise wurden weitere 10 Pixel nach oben verschoben (translateY(-60px)). Der innere Abstand zwischen den Kreisen und den Verlaufsdiagrammen wurde gegenüber Version 3.1.32 um weitere 30 Pixel reduziert.
-Mehrere Rollladensteuerungen eines Raums werden in der Raumansicht als gemeinsame Gruppensteuerung dargestellt. Öffnen, Stoppen und Schließen steuern alle sichtbaren Rollläden des Raums gleichzeitig. Über „Einzelsteuerungen anzeigen“ öffnet sich ein separates Popup mit den individuellen Positionsreglern und Bedienelementen. Die Gruppensteuerung verwendet Home-Assistant-Cover-Services mit einer validierten Liste von Entity-IDs.
-Raumkacheln zeigen Licht- und Schalter-Icons dauerhaft grau, wenn passende Geräte vorhanden, aber ausgeschaltet sind. Die Icon-Abstände wurden verkleinert. Rollladen- und Kamera-Icons erscheinen nur bei vorhandenen Geräten; Rollläden leuchten gelb, sobald mindestens ein Rollladen geschlossen ist, Kameras bei aktivem Status (on/streaming/recording bzw. `is_streaming=true`).
+- Mehrere Rollladensteuerungen eines Raums werden in Raumseite und
+  Raum-Popup gemeinsam bedient. Die Steuerung ist in drei Zeilen
+  gegliedert: Kopf mit Icon, Trennlinie, Titel und Positionswert; Regler
+  mit **geschlossen**/**offen**; darunter die Schaltflächen zum Öffnen,
+  Stoppen und Schließen. Die Fahrbefehle steuern alle sichtbaren
+  Rollläden des Raums gleichzeitig. Sind Positionswerte verfügbar, zeigt
+  der Regler deren Mittelwert und setzt die gewählte Position für die
+  Gruppe.
+- Raumkacheln zeigen Licht- und Schalter-Icons dauerhaft grau, wenn
+  passende Geräte vorhanden, aber ausgeschaltet sind. Die Icon-Abstände
+  wurden verkleinert. Rollladen- und Kamera-Icons erscheinen nur bei
+  vorhandenen Geräten; Rollläden leuchten gelb, sobald mindestens ein
+  Rollladen geschlossen ist, Kameras bei aktivem Status
+  (`on`/`streaming`/`recording` bzw. `is_streaming=true`).
 - Layout der Widgets **Leistungsverteilung** und **Energieverteilung** angepasst: Ringdiagramm oben links, Verlaufsdiagramm direkt darunter und Verbraucherliste rechts daneben über die gemeinsame Höhe.
 - Die Verlaufsdiagramme bleiben unter dem Ring in der linken Spalte; die Legende wird nicht mehr oberhalb des Verlaufs über die gesamte Widgetbreite angeordnet.
 - Auf schmalen Displays werden Ring, Verlauf und Liste responsiv untereinander dargestellt.
@@ -595,13 +605,11 @@ Layout der Leistungsverteilung und Energieverteilung fest auf die gewünschte An
 - Zusätzliche Wetterkennzahlen zeigen Windgeschwindigkeit und – sofern verfügbar – Windrichtung, Regenwahrscheinlichkeit, Luftfeuchtigkeit und Luftdruck.
 - Die Tagesvorhersage bleibt als kompakter Mehrtages-Ausblick erhalten; nicht von der Wetterintegration gelieferte Werte werden als „–“ angezeigt.
 - Raumkacheln und Energieverteilung verwenden dieselbe zentrale Berechnungsfunktion für kumulative `sum`-Langzeitstatistiken. Für den Tag werden 5-Minuten-Statistiken verwendet, für Monat und Jahr Tagesstatistiken; der letzte Zählerstand vor Periodenbeginn wird vom letzten verfügbaren Zählerstand im Zeitraum abgezogen. Der konfigurierte Hausverbrauchs-Leistungssensor wird weiterhin separat aus `mean`-Leistungsstatistiken in kWh integriert.
-- Einzelsteuerung der Rollläden in Raumseiten und
-  Raum-Popups modernisiert. Jede `cover`-Kachel zeigt Status und – sofern
-  vorhanden – die aktuelle Position in Prozent, bietet einen Slider zur
-  direkten Positionswahl sowie große Schaltflächen für **Öffnen**,
-  **Stopp** und **Schließen**. Die Positionswahl nutzt
-  `cover.set_cover_position`; fehlende Positionsattribute blenden nur den
-  Slider aus, nicht die drei Fahrbefehle.
+- Die Rollladensteuerung in Raumseiten und Raum-Popups fasst sichtbare
+  `cover`-Entitäten zusammen. Eine gemeinsame Positionsanzeige und ein
+  Slider ergänzen die Gruppenbefehle **Öffnen**, **Stopp** und
+  **Schließen**; ohne verfügbare Positionswerte bleibt die
+  Fahrbedienung erhalten.
 - Die Mitte des Rings **Leistungsverteilung** zeigt den aktuellen Wert des in den Einstellungen ausgewählten Hausverbrauchs-Leistungssensors statt der Summe der ausgewählten Einzelgeräte.
 - Leistungsverteilung und Energieverteilung zeigen die Anteile als Liste rechts neben dem Ringdiagramm.
 - Beschriftungen und Verbindungslinien rund um die Kreise wurden entfernt. Auf schmalen Displays wechselt die Darstellung untereinander.
